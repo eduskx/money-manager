@@ -157,6 +157,11 @@ export function TagesgeldEntryRow({
             <input type="hidden" name="id" value={id} />
             <button
               type="submit"
+              // onMouseDown verhindert, dass der Klick zuerst den Button
+              // fokussiert – sonst schaltet onFocus des Zeilen-<div> rowFocused
+              // auf true, der Mülleimer wird durch den Haken ersetzt und das
+              // Löschen (submit) fällt aus.
+              onMouseDown={(e) => e.preventDefault()}
               aria-label={`Zeile „${label}“ löschen`}
               className="inline-flex h-9 w-9 items-center justify-center rounded-md text-faint transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100"
             >
