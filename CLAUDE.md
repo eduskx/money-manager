@@ -130,16 +130,21 @@ User ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
     Neue umbenennbare Namen IMMER darüber lösen, nicht neu bauen.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
   Konto", „Neuer Block"), benannt wird danach per Stift. Kein Namensfeld vorab.
-- **Klappzustand der Blöcke** liegt am Nutzer (`User.collapsed String[]`,
-  gespeichert werden nur die *eingeklappten* Schlüssel; fehlt einer → offen).
-  Die Schlüssel sind **seitenbezogen**, nicht pro Monat: `dashboard:…`,
-  `vorlage:…`, `sparkonten:…`. So teilen sich im Dashboard alle Monate einen
-  Zustand (Ausgaben-Spalten über ihren **Namen** verknüpft, Sparkonto-Blöcke
-  über ihre Art `kind` bzw. bei eigenen über ihren Namen). Eine Komponente
-  dafür: der Hook **`src/components/useCollapse.ts`** (optimistisch + Server-
-  Action `setBlockCollapsed`, bewusst **ohne** `revalidatePath`). CollapsibleBlock,
-  BudgetColumn und TagesgeldBlockCard nehmen `collapseKey` + `defaultOpen` von
-  der jeweiligen Seite.
+- **Klappzustand der Blöcke** liegt **auf dem Gerät** (`localStorage`, Prefix
+  `collapse:`), nicht am Nutzer — gleiche Überlegung wie bei Hell/Dunkel: hängt
+  am Gerät und am Moment, nicht am Konto. Gespeichert wird nur der
+  *eingeklappte* Zustand (Wert `"1"`); fehlt der Schlüssel → offen. Die
+  Schlüssel sind **seitenbezogen**, nicht pro Monat: `dashboard:…`, `vorlage:…`,
+  `sparkonten:…`. So teilen sich im Dashboard alle Monate einen Zustand
+  (Ausgaben-Spalten über ihren **Namen** verknüpft, Sparkonto-Blöcke über ihre
+  Art `kind` bzw. bei eigenen über ihren Namen). Eine Komponente dafür: der Hook
+  **`src/components/useCollapse.ts`** — kein DB-Zugriff, keine Server-Action,
+  kein Netz. Server + erster Client-Render zeigen `defaultOpen`; ein `useEffect`
+  zieht den gespeicherten Zustand danach nach (vermeidet Hydration-Diskrepanz),
+  und `ready` hält die Transition-Animation aus, bis dieser Zustand einmal
+  ohne Animation sitzt — sonst klappte es beim Laden sichtbar herein.
+  CollapsibleBlock, BudgetColumn und TagesgeldBlockCard nehmen `collapseKey`
+  (bzw. `blockKey`) von der jeweiligen Seite; `defaultOpen` ist überall offen.
 - **Layout:** alle Flex-/Grid-Elemente in Eintragszeilen brauchen **`min-w-0`**,
   sonst überlaufen die Ausgaben-Spalten ineinander (war ein echter Bug).
 - Destruktives immer mit `ConfirmSubmit` (Rückfrage) und rot abgesetzt.
@@ -209,11 +214,16 @@ kein `bg-gray-50`, kein `emerald`.
 - **Farbwelten + Bento-Layout sind umgesetzt** (7 Welten, hell/dunkel,
   Palette-Dropdown mit Vorschau-Punkten) — der frühere `design`-Branch ist damit
   abgeschlossen.
-- **Aktueller Branch `small-additions`** (diese Session): Klappzustand pro Konto
-  gespeichert (`User.collapsed`, seitenbezogen), Farbwelten-Wähler als Dropdown
-  mit Vorschau-Punkten, Eingabefeld-Fläche in Ausgaben-Spalten (`onSunken`), und
-  die **Vorlage wirkt nicht mehr rückwirkend** (automatischer Sync +
-  `customized`-Flag entfernt; ein Monat übernimmt die Vorlage nur beim Import).
+- **Branch `small-additions`:** Klappzustand seitenbezogen gespeichert,
+  Farbwelten-Wähler als Dropdown mit Vorschau-Punkten, Eingabefeld-Fläche in
+  Ausgaben-Spalten (`onSunken`), und die **Vorlage wirkt nicht mehr rückwirkend**
+  (automatischer Sync + `customized`-Flag entfernt; ein Monat übernimmt die
+  Vorlage nur beim Import).
+- **Aktueller Branch `klappstatus`** (diese Session): Der Klappzustand wandert
+  von `User.collapsed` (DB) **aufs Gerät** (`localStorage`). `User.collapsed`,
+  die Server-Action `setBlockCollapsed` und alle `defaultOpen`/`collapsed`-Props
+  aus den Seiten sind entfernt; Migration `20260806120000_drop_user_collapsed`
+  lässt der Nutzer lokal laufen (Neon aus dieser Session geblockt).
 - **Bento-Layout ist umgesetzt** (nicht mehr nur Mockup): PC = Einnahmen oben
   links, Saldo oben rechts, Ausgaben volle Breite darunter. Handy = Saldo,
   Einnahmen, Ausgaben. Anteilsbalken (Anteil an den Einnahmen) unter den

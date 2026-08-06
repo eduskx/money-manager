@@ -103,7 +103,6 @@ export default async function VorlagePage() {
             view={view}
             totals={totals}
             scope="vorlage"
-            collapsed={user.collapsed}
           />
         </div>
       </div>

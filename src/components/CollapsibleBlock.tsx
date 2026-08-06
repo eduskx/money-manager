@@ -13,9 +13,9 @@ import { useCollapse } from "@/components/useCollapse";
 // `heading`   – die Überschrift (bleibt immer sichtbar, neben dem Pfeil).
 // `summary`   – optional, bleibt beim Einklappen ebenfalls sichtbar (z. B. die
 //               große Einnahmen-Zahl). Nur der `children`-Körper klappt weg.
-// `blockKey`  – stabiler Schlüssel, unter dem der Klappzustand am Nutzer hängt
-//               (z. B. "income", "saldo").
-// `defaultOpen` – Startzustand aus der DB (Schlüssel nicht eingeklappt = offen).
+// `blockKey`  – stabiler Schlüssel, unter dem der Klappzustand auf dem Gerät
+//               liegt (z. B. "dashboard:income", "dashboard:saldo").
+// `defaultOpen` – Startzustand, falls für den Schlüssel nichts gespeichert ist.
 export function CollapsibleBlock({
   heading,
   summary,
@@ -29,7 +29,7 @@ export function CollapsibleBlock({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const { open, toggle } = useCollapse(blockKey, defaultOpen);
+  const { open, toggle, ready } = useCollapse(blockKey, defaultOpen);
   const bodyId = useId();
 
   return (
@@ -56,9 +56,9 @@ export function CollapsibleBlock({
 
       <div
         id={bodyId}
-        className={`grid transition-all duration-300 ease-out motion-reduce:transition-none ${
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        }`}
+        className={`grid ${
+          ready ? "transition-all duration-300 ease-out motion-reduce:transition-none" : ""
+        } ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
         <div className="overflow-hidden">{children}</div>
       </div>

@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { TagesgeldKind } from "@prisma/client";
 
 import { auth } from "@/auth";
-import { getSessionUser } from "@/lib/user";
 import {
   computeTagesgeldTotals,
   getOrCreateTagesgeldBlocks,
@@ -53,16 +52,13 @@ export default async function SparkontoPage({
   const blocks = await getOrCreateTagesgeldBlocks(account.id);
   const totals = computeTagesgeldTotals(blocks);
 
-  // Klappzustand der Blöcke (aus User.collapsed). Der User kostet dank
-  // getSessionUser keine eigene Abfrage – das Layout hat ihn in derselben
-  // Anfrage schon geholt. Offen, solange der Schlüssel nicht drinsteht.
+  // Klapp-Schlüssel der Blöcke. Der gespeicherte Zustand liegt auf dem Gerät
+  // (localStorage) – die Seite vergibt nur die Namen, Lesen/Schreiben übernimmt
+  // der useCollapse-Hook in TagesgeldBlockCard.
   //
   // Die Schlüssel liegen seitenweit unter "sparkonten:" – der Klappzustand gilt
   // also fürs gesamte Sparkonten (über alle Konten hinweg), aber nur dort.
   // Standardblöcke hängen an ihrer Art (kind), eigene Blöcke an ihrem Namen.
-  const profile = await getSessionUser();
-  const collapsed = profile?.collapsed ?? [];
-  const isOpen = (key: string) => !collapsed.includes(key);
   const kindKey = (kind: TagesgeldKind) => `sparkonten:${kind}`;
   const customKey = (name: string) => `sparkonten:custom:${name}`;
 
@@ -146,7 +142,6 @@ export default async function SparkontoPage({
               sum={sumEntries(einnahmenYear)}
               addYear={year}
               collapseKey={kindKey(TagesgeldKind.EINNAHMEN)}
-              defaultOpen={isOpen(kindKey(TagesgeldKind.EINNAHMEN))}
               headerRight={
                 <YearSwitcher
                   accountId={account.id}
@@ -165,7 +160,6 @@ export default async function SparkontoPage({
               sum={sumEntries(ausgabenYear)}
               addYear={year}
               collapseKey={kindKey(TagesgeldKind.AUSGABEN)}
-              defaultOpen={isOpen(kindKey(TagesgeldKind.AUSGABEN))}
               headerRight={
                 <YearSwitcher
                   accountId={account.id}
@@ -183,7 +177,6 @@ export default async function SparkontoPage({
               entries={zurueck.entries}
               sum={sumEntries(zurueck.entries)}
               collapseKey={kindKey(TagesgeldKind.ZURUECKGELEGT)}
-              defaultOpen={isOpen(kindKey(TagesgeldKind.ZURUECKGELEGT))}
             />
           )}
 
@@ -197,7 +190,6 @@ export default async function SparkontoPage({
               deletable
               editableName
               collapseKey={customKey(b.name)}
-              defaultOpen={isOpen(customKey(b.name))}
             />
           ))}
 

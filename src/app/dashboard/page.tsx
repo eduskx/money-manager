@@ -206,7 +206,6 @@ export default async function DashboardPage({
               carry={comp.hasPrev ? comp.carry : null}
               carryLabel={carryLabel}
               scope="dashboard"
-              collapsed={profile?.collapsed ?? []}
             />
           ) : (
             <ImportTemplateTile year={year} month={month} />
