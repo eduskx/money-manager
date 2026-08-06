@@ -45,9 +45,9 @@ export function TagesgeldBlockCard({
   deletable?: boolean;
   editableName?: boolean; // eigene Blöcke: Name über den Stift bearbeitbar
   collapseKey: string; // Klapp-Schlüssel (seitenbezogen, von der Seite vergeben)
-  defaultOpen?: boolean; // Startzustand aus der DB
+  defaultOpen?: boolean; // Startzustand, falls dafür nichts gespeichert ist
 }) {
-  const { open, toggle } = useCollapse(collapseKey, defaultOpen);
+  const { open, toggle, ready } = useCollapse(collapseKey, defaultOpen);
   const bodyId = useId();
 
   return (
@@ -102,9 +102,9 @@ export function TagesgeldBlockCard({
           immer sichtbar (sie ist die Zusammenfassung des Blocks). */}
       <div
         id={bodyId}
-        className={`grid transition-all duration-300 ease-out motion-reduce:transition-none ${
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        }`}
+        className={`grid ${
+          ready ? "transition-all duration-300 ease-out motion-reduce:transition-none" : ""
+        } ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
         <div className="overflow-hidden">
           <div className="mt-3 space-y-0.5">

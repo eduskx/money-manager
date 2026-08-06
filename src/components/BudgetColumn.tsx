@@ -25,9 +25,9 @@ import { IconChevronRight, IconTrash } from "@/components/icons";
 //
 // `collapsible`: blendet einen Pfeil im Kopf ein, mit dem sich die Zeilen auf
 // jeder Breite sanft ein- und ausklappen lassen (Summe/Balken bleiben sichtbar).
-// Der Klappzustand hängt dann unter `collapseKey` am Nutzer (den vergibt die
-// Seite – seitenbezogen, nicht pro Monat); `defaultOpen` ist der Startzustand
-// aus der DB.
+// Der Klappzustand liegt dann unter `collapseKey` auf dem Gerät (den Schlüssel
+// vergibt die Seite – seitenbezogen, nicht pro Monat); `defaultOpen` ist der
+// Startzustand, falls dafür nichts gespeichert ist.
 export function BudgetColumn({
   section,
   entries,
@@ -52,7 +52,7 @@ export function BudgetColumn({
   // Für die nicht-klappbaren Blöcke (Einnahmen, Abzüge) läuft der Hook mit einem
   // leeren Schlüssel leer mit – ihr Pfeil steht ohnehin im umschließenden
   // CollapsibleBlock.
-  const { open, toggle } = useCollapse(collapseKey, defaultOpen);
+  const { open, toggle, ready } = useCollapse(collapseKey, defaultOpen);
   const bodyId = useId();
 
   // Ausgaben-Spalten sitzen auf `bg-sunken`; ihre Eingabefelder sollen dieselbe
@@ -127,9 +127,9 @@ export function BudgetColumn({
           Auf jeder Breite klappbar. */}
       <div
         id={bodyId}
-        className={`grid transition-all duration-300 ease-out motion-reduce:transition-none ${
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        }`}
+        className={`grid ${
+          ready ? "transition-all duration-300 ease-out motion-reduce:transition-none" : ""
+        } ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
       >
         <div className="overflow-hidden">
           <div className="space-y-0.5">

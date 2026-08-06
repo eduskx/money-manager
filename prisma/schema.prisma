@@ -64,13 +64,9 @@ model User {
   // gewählt" unterscheidbar, und der Standard lässt sich später an genau
   // einer Stelle im Code ändern.
   palette      Palette?
-  // Welche Blöcke der Nutzer eingeklappt hat – gespeichert als Liste von
-  // Schlüsseln (z. B. "income", "saldo" oder die id einer Ausgaben-Spalte bzw.
-  // eines Sparkonto-Blocks). Bewusst nur die EINGEKLAPPTEN: Fehlt ein Schlüssel,
-  // ist der Block offen – das ist der Normalfall und braucht keinen Eintrag.
-  // Verwaiste Schlüssel (gelöschte Spalte/Block) schaden nicht, sie werden
-  // einfach ignoriert.
-  collapsed    String[] @default([])
+  // Der Klappzustand der Blöcke liegt bewusst NICHT hier, sondern auf dem Gerät
+  // (localStorage, Prefix "collapse:"): Ob ein Block eingeklappt ist, hängt am
+  // Gerät und am Moment, nicht am Konto – gleiche Überlegung wie bei Hell/Dunkel.
   createdAt    DateTime @default(now())
 
   months          Month[]

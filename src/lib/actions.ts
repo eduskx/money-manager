@@ -193,39 +193,6 @@ export async function setPalette(palette: Palette) {
 // Klappzustand der Blöcke
 // ---------------------------------------------------------------------------
 
-// Merkt sich am Nutzer, ob ein Block ein- oder ausgeklappt ist.
-//
-// `key` ist ein stabiler Schlüssel: "income"/"saldo" für die festen Blöcke, die
-// id einer Ausgaben-Spalte bzw. eines Sparkonto-Blocks für die flexiblen.
-//
-// Bewusst OHNE revalidatePath: Der Klappzustand ist reine UI-Erinnerung. Die
-// Oberfläche hat lokal (optimistisch) schon umgeschaltet – ein Re-Render würde
-// nur flackern und nichts gewinnen. Gespeichert wird nur für den nächsten
-// Seitenaufruf.
-export async function setBlockCollapsed(key: string, collapsed: boolean) {
-  const userId = await requireUserId();
-
-  const k = key.trim();
-  if (!k) return;
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { collapsed: true },
-  });
-  if (!user) return;
-
-  // Set statt Array: doppelte Schlüssel gibt es so gar nicht erst, und
-  // add/delete ist genau die Sprache, die wir brauchen.
-  const set = new Set(user.collapsed);
-  if (collapsed) set.add(k);
-  else set.delete(k);
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: { collapsed: Array.from(set) },
-  });
-}
-
 // Nach einer Änderung: Monatsansicht UND Vorlage neu rendern. Der Eintrag kann
 // zu beidem gehören; beide Pfade zu revalidieren ist günstig und robust.
 function revalidateBudget() {
