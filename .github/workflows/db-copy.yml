@@ -46,12 +46,13 @@ jobs:
 
       - run: npm ci
 
-      - name: Install PostgreSQL 17 client
+      # pg_dump must be at least the source server's version (Neon runs 18).
+      - name: Install PostgreSQL 18 client
         run: |
           sudo apt-get install -y -q postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y -q postgresql-client-17
-          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          sudo apt-get install -y -q postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
 
       - name: Check secrets
         run: |
