@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 
+import { getActiveHousehold } from "@/lib/household";
+import { hasRole } from "@/lib/household-roles";
 import { DEFAULT_PALETTE } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
 import { PaletteSync } from "@/components/PaletteSync";
@@ -34,6 +36,9 @@ export default async function DashboardLayout({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  // Cached per request: the page asks for the same household anyway.
+  const household = await getActiveHousehold(user.id);
+  const canAdd = hasRole(household.role, "EDITOR");
 
   return (
     <>
@@ -45,7 +50,7 @@ export default async function DashboardLayout({
         Zum Inhalt springen
       </a>
       <div className="flex min-h-dvh flex-1 bg-canvas font-ui text-ink">
-        <Sidebar />
+        <Sidebar canAdd={canAdd} />
         {/* pb-36: room below the content for the floating tab bar and the
             home indicator, so the last card can scroll free of it. */}
         <main
@@ -55,7 +60,7 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
-      <MobileNav />
+      <MobileNav canAdd={canAdd} />
     </>
   );
 }

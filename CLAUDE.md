@@ -321,6 +321,13 @@ kein `bg-gray-50`, kein `emerald`.
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
+- **Plus-Knopf (FAB, Sidebar „Neuer Eintrag")**: `QuickAddSheet` legt bis
+  Session 7 einen **Eintrag** im Monat der Seite an (`?y=&m=`, sonst aktueller
+  Monat): Ausgabe in eine Spalte oder Einnahme (mit Edu entschieden). Optionen
+  lädt das Sheet beim Öffnen (`loadQuickAddOptions`), speichern über
+  `addQuickEntry` (gibt Zustand zurück, Regeln in `src/lib/quick-add.ts`).
+  Felder sind controlled, weil React ein `<form action>` nach jedem Submit
+  leert. Für VIEWER ausgeblendet. Session 7 macht daraus einen Umsatz.
 - **Farbwelten-Wähler = Dropdown** (`PaletteToggle`, war früher ein
   Durchschalt-Knopf), mit einem **Vorschau-Punkt je Welt**. Diese Punkte sind
   die **einzige weitere Ausnahme** von „Farbe nur als Rolle": Weil das Menü alle

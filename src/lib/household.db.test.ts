@@ -32,6 +32,8 @@ import { prisma } from "@/lib/prisma";
 import {
   addEntry,
   addExpenseColumn,
+  addQuickEntry,
+  loadQuickAddOptions,
   addSavingsAccount,
   addTagesgeldEntry,
   clearTemplate,
@@ -262,6 +264,47 @@ describe("an editor can change the shared household", () => {
     expect(imported).not.toBeNull();
     // Legacy column records who created it (rollback safety).
     expect(imported?.userId).toBe(ben.id);
+  });
+});
+
+describe("the add sheet (quick entry)", () => {
+  const idle = { status: "idle" } as const;
+  const expense = () =>
+    form({ kind: "EXPENSE", year: 2026, month: 12, label: "Bäcker", amount: "4,50", columnId: data.column.id });
+
+  it("lets an editor add an expense to a column of the active household", async () => {
+    actAs(ben.id);
+    const options = await loadQuickAddOptions(2026, 12);
+    expect(options).toEqual({ status: "ready", columns: [{ id: data.column.id, name: "Fixkosten" }] });
+
+    const result = await addQuickEntry(idle, expense());
+    expect(result.status).toBe("saved");
+    const row = await prisma.entry.findFirstOrThrow({ where: { label: "Bäcker" } });
+    expect(row).toMatchObject({ monthId: data.month.id, columnId: data.column.id, section: "EXPENSE" });
+    expect(Number(row.amount)).toBe(4.5);
+  });
+
+  it("reports a month that does not exist yet", async () => {
+    actAs(ben.id);
+    expect(await loadQuickAddOptions(2026, 11)).toEqual({ status: "missing" });
+    const result = await addQuickEntry(idle, form({ kind: "INCOME", year: 2026, month: 11, label: "Bonus", amount: "100" }));
+    expect(result).toEqual({ status: "error", message: "Diesen Monat gibt es noch nicht." });
+  });
+
+  it("refuses viewers", async () => {
+    actAs(vera.id);
+    expect(await loadQuickAddOptions(2026, 12)).toEqual({ status: "readonly" });
+    expect((await addQuickEntry(idle, expense())).status).toBe("error");
+    expect(await prisma.entry.count({ where: { monthId: data.month.id } })).toBe(1);
+  });
+
+  it("never writes into another household's column", async () => {
+    actAs(mallory.id);
+    await seedMonth(malloryHome.id);
+    // Mallory's own December exists, but the column id belongs to "Wir zwei".
+    const result = await addQuickEntry(idle, expense());
+    expect(result).toEqual({ status: "error", message: "Diese Spalte gibt es nicht mehr." });
+    expect(await prisma.entry.count({ where: { label: "Bäcker" } })).toBe(0);
   });
 });
 

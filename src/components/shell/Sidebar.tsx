@@ -2,14 +2,16 @@ import Link from "next/link";
 
 import { cx, focusRing } from "@/components/ui";
 
+import { SidebarAddButton } from "./SidebarAddButton";
 import { SidebarNav } from "./SidebarNav";
 
 /**
- * Desktop sidebar (prototype "Desktop"): brand and the four destinations.
+ * Desktop sidebar (prototype "Desktop"): brand, the four destinations and
+ * the add button (hidden for viewers).
  * The household switcher stays in the page header on every screen size,
  * so there is exactly one place to change the household.
  */
-export function Sidebar() {
+export function Sidebar({ canAdd }: { canAdd: boolean }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 lg:flex">
       <Link
@@ -25,6 +27,7 @@ export function Sidebar() {
         <span className="text-lg font-extrabold tracking-tight text-ink">Monatsblick</span>
       </Link>
       <SidebarNav />
+      {canAdd && <SidebarAddButton />}
     </aside>
   );
 }
