@@ -103,3 +103,39 @@ export function IconUser({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+// --- Tab-Bar-Icons aus dem Prototyp (Richtung C · Fokus), Strichstärke 2 ---
+
+export function IconHome({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+    </svg>
+  );
+}
+
+export function IconList({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </svg>
+  );
+}
+
+export function IconPie({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M21 12A9 9 0 1 1 12 3v9z" />
+      <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" />
+    </svg>
+  );
+}
+
+export function IconPiggy({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M19 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1.5a7 7 0 0 1-2.5 3V19h-3v-2h-3v2H7v-3.5A7 7 0 0 1 5 7a5 5 0 0 1 4-2h6a6 6 0 0 1 4 2z" />
+      <path d="M15 10h.01" />
+    </svg>
+  );
+}
