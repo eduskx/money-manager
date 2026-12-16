@@ -19,3 +19,40 @@ export function hasRole(role: HouseholdRole, min: HouseholdRole): boolean {
 export function rolesAtLeast(min: HouseholdRole): HouseholdRole[] {
   return (Object.keys(RANK) as HouseholdRole[]).filter((r) => hasRole(r, min));
 }
+
+/** German label for a role, as the UI shows it ("du bist Owner"). */
+export const ROLE_LABEL: Record<HouseholdRole, string> = {
+  OWNER: "Owner",
+  EDITOR: "Editor",
+  VIEWER: "Viewer",
+};
+
+/** Roles an invite may grant. OWNER is only ever handed over by an owner. */
+export const INVITABLE_ROLES = ["EDITOR", "VIEWER"] as const satisfies readonly HouseholdRole[];
+export type InvitableRole = (typeof INVITABLE_ROLES)[number];
+
+export function isInvitableRole(value: unknown): value is InvitableRole {
+  return (INVITABLE_ROLES as readonly unknown[]).includes(value);
+}
+
+export function isHouseholdRole(value: unknown): value is HouseholdRole {
+  return typeof value === "string" && value in RANK;
+}
+
+type Candidate = { id: string; role: HouseholdRole; createdAt: Date };
+
+/**
+ * Who takes over when a household is left without an OWNER (the last owner
+ * left or deleted the account). Decided with Edu: the longest-standing member
+ * with the highest remaining role, so EDITOR before VIEWER, then by join date.
+ * Returns null if an OWNER is still there or nobody is left.
+ */
+export function pickSuccessor(members: Candidate[]): Candidate | null {
+  if (members.length === 0 || members.some((m) => m.role === "OWNER")) return null;
+  return [...members].sort(
+    (a, b) =>
+      RANK[b.role] - RANK[a.role] ||
+      a.createdAt.getTime() - b.createdAt.getTime() ||
+      a.id.localeCompare(b.id),
+  )[0];
+}

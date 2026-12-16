@@ -20,11 +20,14 @@ import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
 import {
   deleteSoleHouseholds,
   getActiveHousehold,
+  handOverOwnership,
+  lockHousehold,
   memberOf,
   type HouseholdAccess,
 } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
+import { safeNextPath } from "@/lib/invites";
 import {
   createGuestUser,
   deleteExpiredGuests,
@@ -66,8 +69,13 @@ export async function register(
   const passwordHash = await bcrypt.hash(password, 10);
   await prisma.user.create({ data: { name, email, passwordHash } });
 
-  // Direkt einloggen und aufs Dashboard leiten.
-  await signIn("credentials", { email, password, redirectTo: "/dashboard" });
+  // Direkt einloggen und weiterleiten: aufs Dashboard oder zurück zur
+  // Einladung, über die jemand gekommen ist (nur geprüfte eigene Pfade).
+  await signIn("credentials", {
+    email,
+    password,
+    redirectTo: safeNextPath(formData.get("next")),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -121,7 +129,7 @@ export async function authenticate(
     await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      redirectTo: "/dashboard",
+      redirectTo: safeNextPath(formData.get("next")),
     });
   } catch (error) {
     // Auth.js signalisiert einen erfolgreichen Redirect ebenfalls über eine
@@ -151,7 +159,7 @@ async function requireUserId(): Promise<string> {
 // Für Actions, die direkt im aktuellen Haushalt etwas anlegen oder löschen
 // (Monat importieren, Konto anlegen …): Haushalt + Schreibrecht, sonst null.
 // Ein VIEWER bekommt null und die Action bricht still ab – die Oberfläche
-// bietet ihm die Knöpfe ohnehin nicht an (ab Session 4).
+// sperrt ihm die Bedienelemente ohnehin (ReadOnlyScope).
 async function requireEditableHousehold(): Promise<{
   userId: string;
   household: HouseholdAccess;
@@ -929,9 +937,16 @@ export async function deleteAccount(
   // Erst die Haushalte, die nur ihm gehören (samt Monaten, Einträgen und
   // Sparkonten per Cascade), dann den User selbst – seine Mitgliedschaften
   // in geteilten Haushalten verschwinden per Cascade, deren Daten bleiben.
+  // War er dort der letzte Owner, übernimmt das dienstälteste Mitglied.
   await prisma.$transaction(async (tx) => {
     await deleteSoleHouseholds(tx, userId);
+    const shared = await tx.membership.findMany({
+      where: { userId },
+      select: { householdId: true },
+    });
+    for (const { householdId } of shared) await lockHousehold(tx, householdId);
     await tx.user.delete({ where: { id: userId } });
+    for (const { householdId } of shared) await handOverOwnership(tx, householdId);
   });
 
   await signOut({ redirectTo: "/login" });
