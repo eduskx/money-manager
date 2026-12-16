@@ -1,0 +1,150 @@
+// Pure rules behind the transaction inbox: which merchant a transaction
+// belongs to, and where a categorization rule puts it.
+// Client-safe: no Prisma, no Node APIs. The database side lives in
+// src/lib/transactions.ts.
+
+/** A section a transaction can be assigned to (mirrors Prisma's `Section`). */
+export type AssignSection = "INCOME" | "EXPENSE" | "RUECKLAGE";
+
+/** What a rule (or a manual tap) does with a transaction. */
+export type RuleTarget =
+  | { ignore: true }
+  | { ignore: false; section: "INCOME" | "RUECKLAGE" }
+  | { ignore: false; section: "EXPENSE"; columnName: string };
+
+/** The resolved assignment inside one concrete month. */
+export type Assignment =
+  | { ignored: true }
+  | { ignored: false; section: AssignSection; columnId: string | null };
+
+// Words that say nothing about the merchant: legal forms, store suffixes,
+// and the "sagt danke" that REWE and others print on card statements.
+const NOISE = new Set([
+  "ag",
+  "co",
+  "danke",
+  "de",
+  "ek",
+  "eg",
+  "filiale",
+  "gmbh",
+  "inc",
+  "kg",
+  "ltd",
+  "markt",
+  "mbh",
+  "ohg",
+  "sagt",
+  "sarl",
+  "sa",
+  "se",
+  "und",
+  "ug",
+]);
+
+// Payment services that sit between the payer and the real merchant. A rule
+// on "PayPal" would send every PayPal purchase into one column, so these
+// only get a key when the purpose names the merchant.
+const INTERMEDIARIES = /\b(paypal|klarna|sofort|giropay|stripe|adyen)\b/i;
+
+// DKB books PayPal direct debits as "… Ihr Einkauf bei <Händler>".
+const PURCHASE_AT = /ihr einkauf bei\s+(.+)$/i;
+
+/** At most this many significant words make up a key. */
+const KEY_WORDS = 2;
+
+/**
+ * Normalized merchant key: lower case, letters only, noise words dropped,
+ * the first two significant words. "REWE Markt GmbH" and "REWE SAGT DANKE
+ * 4711" both become "rewe"; "Deutsche Bahn" stays apart from "Deutsche
+ * Bank AG". Returns null when nothing meaningful is left.
+ */
+export function normalizeMerchant(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const words = text
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "") // ä → a, so "Bäcker" and "Baecker" are close
+    .replace(/[^a-z]+/g, " ")
+    .split(" ")
+    .filter((w) => w.length > 1 && !NOISE.has(w));
+  if (words.length === 0) return null;
+  return words.slice(0, KEY_WORDS).join(" ");
+}
+
+/**
+ * The key a rule is stored under for this transaction. Uses the
+ * counterparty, except for payment services, where only a merchant named in
+ * the purpose counts. Null means: no rule can be learned or applied.
+ */
+export function merchantKey(
+  counterparty: string | null | undefined,
+  purpose: string | null | undefined,
+): string | null {
+  if (counterparty && INTERMEDIARIES.test(counterparty)) {
+    const merchant = purpose?.match(PURCHASE_AT)?.[1];
+    return normalizeMerchant(merchant);
+  }
+  return normalizeMerchant(counterparty);
+}
+
+/** `YYYY-MM-DD` → its budget month. */
+export function monthOfIsoDate(iso: string): { year: number; month: number } {
+  const [year, month] = iso.split("-").map(Number);
+  return { year, month };
+}
+
+/** Finds a column by name, ignoring case and surrounding spaces. */
+export function findColumnByName<T extends { name: string }>(
+  columns: readonly T[],
+  name: string,
+): T | null {
+  const wanted = name.trim().toLocaleLowerCase("de-DE");
+  return columns.find((c) => c.name.trim().toLocaleLowerCase("de-DE") === wanted) ?? null;
+}
+
+/**
+ * Where a rule puts a transaction in a given month. Null when the month has
+ * no column of that name (renamed or deleted): the transaction then stays
+ * in the inbox instead of landing somewhere wrong.
+ */
+export function resolveTarget(
+  target: RuleTarget,
+  columns: readonly { id: string; name: string }[],
+): Assignment | null {
+  if (target.ignore) return { ignored: true };
+  if (target.section !== "EXPENSE") {
+    return { ignored: false, section: target.section, columnId: null };
+  }
+  const column = findColumnByName(columns, target.columnName);
+  return column ? { ignored: false, section: "EXPENSE", columnId: column.id } : null;
+}
+
+/**
+ * Turns a stored rule row into a target. Rows that do not make sense
+ * (EXPENSE without a column name, no section) yield null and are skipped.
+ */
+export function ruleTarget(rule: {
+  ignore: boolean;
+  section: AssignSection | null;
+  columnName: string | null;
+}): RuleTarget | null {
+  if (rule.ignore) return { ignore: true };
+  if (rule.section === "EXPENSE") {
+    return rule.columnName ? { ignore: false, section: "EXPENSE", columnName: rule.columnName } : null;
+  }
+  if (rule.section === "INCOME" || rule.section === "RUECKLAGE") {
+    return { ignore: false, section: rule.section };
+  }
+  return null;
+}
+
+/**
+ * Money that counts for the budget, as a positive number per section: an
+ * expense of -12,50 € counts 12,50 €, a refund of +5 € in the same column
+ * lowers it by 5 €. Income is counted as booked (+).
+ */
+export function actualAmount(section: AssignSection, signedAmount: number): number {
+  return section === "INCOME" ? signedAmount : -signedAmount;
+}
