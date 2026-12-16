@@ -121,6 +121,7 @@ model Household {
   activeFor       User[]            @relation("ActiveHousehold")
   transactions    Transaction[]
   categoryRules   CategoryRule[]
+  merchantGuesses MerchantGuess[]
   bankConnections BankConnection[]
 }
 
@@ -345,6 +346,22 @@ model Transaction {
   @@index([monthId])
   @@index([columnId])
   @@index([ruleId])
+}
+
+// Merchants the optional Claude step was already asked about (see
+// src/lib/ai-categorize.ts), so a merchant costs at most one request per
+// household. A confident answer also becomes a CategoryRule; an unsure one
+// (columnName null) is only remembered here.
+model MerchantGuess {
+  id         String   @id @default(cuid())
+  key        String
+  columnName String?
+  createdAt  DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, key])
 }
 
 // "REWE → Lebensmittel": learned from the first manual assignment of a

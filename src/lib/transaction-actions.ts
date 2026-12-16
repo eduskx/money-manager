@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { scheduleClaudeCategorization } from "@/lib/ai-categorize";
 import { auth } from "@/auth";
 import { getActiveHousehold, type HouseholdAccess } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
@@ -69,6 +70,7 @@ export async function importTransactions(
       bytes: new Uint8Array(await file.arrayBuffer()),
     });
     revalidateDashboard();
+    scheduleClaudeCategorization(ctx.household.id);
     return { status: "done", summary };
   } catch (error) {
     if (error instanceof ImportFormatError) return { status: "error", message: error.message };

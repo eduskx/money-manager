@@ -271,8 +271,17 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `Transaction.autoReason` (PLAN | MERCHANT_LIST | BEFORE_PLAN), shown as
   automatic, cleared by any manual decision. Never learns a rule. Runs
   after CSV import, after every bank sync (whole inbox) and after a month
-  import. Free and local by Edu's choice; an optional Claude step may
-  follow, active only with `ANTHROPIC_API_KEY`.
+  import. Free and local by Edu's choice.
+- **Optional Claude step** (`src/lib/ai-categorize.ts`): off unless Vercel
+  has `ANTHROPIC_API_KEY`, and then only for households with a member in
+  `AI_CATEGORIZE_EMAILS` (no guests, strangers can't spend the key).
+  `AI_CATEGORIZE_MODEL` overrides the model (default `claude-opus-5-5`,
+  effort low). Runs via `after()` once a sync or CSV import has answered,
+  sends ONLY merchant display names + column names (no amounts, dates,
+  IBANs, purposes), asks each merchant once per household
+  (`MerchantGuess`), and turns a sure answer into a `CategoryRule`
+  (`createMany` + `skipDuplicates`, never over a manual rule). Errors log
+  the HTTP status only.
 - Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
   lower it).
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
