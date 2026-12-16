@@ -213,11 +213,11 @@ Die Oberfläche kennt nur **Rollen**, nie Farbwerte: `bg-canvas`, `bg-surface`,
 in `globals.css`**, je Welt und Modus. Neue UI immer über die Rollen bauen —
 kein `bg-gray-50`, kein `emerald`.
 
-- **7 Farbwelten** (Graphit · Indigo · Marine · Salbei · Pflaume · Sand · Rosé), jede
+- **8 Farbwelten** (Morgen/Abend · Graphit · Indigo · Marine · Salbei · Pflaume · Sand · Rosé), jede
   mit Hell- und Dunkel-Satz. Quelle der Werte ist das Artefakt der Entwürfe;
   Abweichungen davon sind Fehler, keine Freiheit.
 - **`User.palette` ist nullbar**: `null` = „nie gewählt" → es gilt
-  `DEFAULT_PALETTE` (Graphit) aus `src/lib/palette.ts`. Bewusst **kein**
+  `DEFAULT_PALETTE` (Morgen/Abend) aus `src/lib/palette.ts`. Bewusst **kein**
   DB-Default — sonst wäre „nie gewählt" nicht von „genau das gewählt"
   unterscheidbar. Standard ändern = eine Zeile dort (+ der `:root`-Block in
   `globals.css`), keine Migration.
@@ -241,7 +241,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **Farbwelten-Wähler = Dropdown** (`PaletteToggle`, war früher ein
   Durchschalt-Knopf), mit einem **Vorschau-Punkt je Welt**. Diese Punkte sind
   die **einzige weitere Ausnahme** von „Farbe nur als Rolle": Weil das Menü alle
-  7 Welten gleichzeitig zeigt, stehen ihre Akzentwerte als `.swatch-<welt>`-
+  8 Welten gleichzeitig zeigt, stehen ihre Akzentwerte als `.swatch-<welt>`-
   Klassen (hell **und** dunkel) in `globals.css`. Ändert sich ein `--accent`,
   gehört der passende Swatch mitgeändert. **Nicht** in eine Komponente ziehen,
   und nicht als „toten Code" entfernen.
@@ -266,11 +266,9 @@ kein `bg-gray-50`, kein `emerald`.
   global respektiert. Abstände = Tailwinds 4-px-Raster.
 - **Bedeutungs-Rollen `positive` / `warning`** je Welt. Überzogen = `warning`
   (weiches Bernstein), **nie Rot**. Rot bleibt Löschen/Fehler.
-- **Farbwelt Morgen (hell) / Abend (dunkel)** steht als `[data-palette="morgen"]`
-  in `globals.css`, ist aber **noch nicht wählbar und nicht Standard**: Dafür
-  braucht das Prisma-Enum `Palette` den Wert `MORGEN` (Migration) +
-  `DEFAULT_PALETTE`, `:root`-Fallback, Swatch und Label. Folgt nach der
-  DB-Session 2b.
+- **Farbwelt Morgen (hell) / Abend (dunkel)** = `Palette.MORGEN`, steht als
+  `[data-palette="morgen"]` in `globals.css` und ist **`DEFAULT_PALETTE`**
+  (auch der `:root`-Fallback). Steht im Menü an erster Stelle.
 - **Vorschau: `/design`** (öffentlich, `noindex`, nur Beispieldaten, braucht
   keine DB) zeigt alle Bausteine in Morgen/Abend.
 

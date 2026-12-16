@@ -10,6 +10,7 @@ import type { Palette } from "@prisma/client";
 
 // Reihenfolge des Durchschaltens. Entspricht der Auswahl aus den Entwürfen.
 export const PALETTE_ORDER = [
+  "MORGEN",
   "GRAPHIT",
   "INDIGO",
   "MARINE",
@@ -26,9 +27,10 @@ export const PALETTE_ORDER = [
 // ändert ein Wechsel hier den Start-Zustand für alle, die nie gewählt haben –
 // ohne Migration und ohne jemandem seine Wahl zu überschreiben.
 // Gegenstück in globals.css: der :root-Block ohne data-palette.
-export const DEFAULT_PALETTE: Palette = "GRAPHIT";
+export const DEFAULT_PALETTE: Palette = "MORGEN";
 
 export const PALETTE_LABELS: Record<Palette, string> = {
+  MORGEN: "Morgen",
   GRAPHIT: "Graphit",
   INDIGO: "Indigo",
   MARINE: "Marine",
