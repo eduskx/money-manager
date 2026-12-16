@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
@@ -7,6 +7,16 @@ import { InlineScript } from "@/components/InlineScript";
 export const metadata: Metadata = {
   title: "Monatsblick",
   description: "Behalte deine Finanzen im Blick.",
+  appleWebApp: { title: "Monatsblick", statusBarStyle: "default" },
+};
+
+// Browser and status bar color follow the default world's canvas
+// (Morgen light, Abend dark), so the app chrome blends into the page.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c2128" },
+  ],
 };
 
 // Läuft synchron beim Parsen der Seite – also VOR dem ersten Paint, damit beim

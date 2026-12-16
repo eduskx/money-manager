@@ -492,6 +492,12 @@ kein `bg-gray-50`, kein `emerald`.
 - **Farbwelt Morgen (hell) / Abend (dunkel)** = `Palette.MORGEN`, steht als
   `[data-palette="morgen"]` in `globals.css` und ist **`DEFAULT_PALETTE`**
   (auch der `:root`-Fallback). Steht im Menü an erster Stelle.
+- **App-Icon „Money Bunny" + PWA** (Edus Idee): weißer Hase mit €-Münze auf
+  Petrol. Master `public/icons/money-bunny.svg`, Favicon `src/app/icon.svg`,
+  `src/app/apple-icon.png`, PNGs 192/512 + maskable (Motiv auf 78 %
+  verkleinert, Android schneidet rund zu). `src/app/manifest.ts` macht die App
+  installierbar (Chrome braucht seit v108 keinen Service Worker mehr).
+  Prüfen: CDP `Page.getInstallabilityErrors` gegen `next start` muss leer sein.
 - **Vorschau: `/design`** (öffentlich, `noindex`, nur Beispieldaten, braucht
   keine DB) zeigt alle Bausteine in Morgen/Abend.
 
