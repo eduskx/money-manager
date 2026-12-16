@@ -1,0 +1,98 @@
+name: Copy database
+
+# One-off move of all app data from the old database (Neon) to the new one
+# (Supabase). Run manually from the Actions tab. Needs two repository secrets:
+#   SOURCE_DATABASE_URL  direct (non-pooled) URL of the old database
+#   TARGET_DATABASE_URL  session-pooler URL (port 5432) of the new database
+#
+# Steps: create the schema on the target with `prisma migrate deploy` (so the
+# migration history is identical), copy the rows (data only, no schema), then
+# compare row counts per table. The run fails on any difference.
+#
+# Safety:
+# - The source is only read.
+# - The target must be empty: the run stops if any app table has rows.
+# - No dump is uploaded as an artifact. This repo is public, and artifacts of
+#   public repos can be downloaded by any GitHub user.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "copy" to run'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-copy
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    if: inputs.confirm == 'copy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE: ${{ secrets.SOURCE_DATABASE_URL }}
+      TARGET: ${{ secrets.TARGET_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Check secrets
+        run: |
+          test -n "$SOURCE" || { echo "SOURCE_DATABASE_URL missing"; exit 1; }
+          test -n "$TARGET" || { echo "TARGET_DATABASE_URL missing"; exit 1; }
+          psql "$SOURCE" -Atc "select 'source ' || version()"
+          psql "$TARGET" -Atc "select 'target ' || version()"
+
+      - name: Create schema on target
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.TARGET_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.TARGET_DATABASE_URL }}
+
+      - name: Make sure the target is empty
+        run: |
+          rows=$(psql "$TARGET" -Atc 'select (select count(*) from "User") + (select count(*) from "Month") + (select count(*) from "SavingsAccount")')
+          echo "rows in target: $rows"
+          test "$rows" = "0" || { echo "Target is not empty, stopping."; exit 1; }
+
+      - name: Copy data
+        run: |
+          pg_dump "$SOURCE" --data-only --schema=public \
+            --exclude-table=public._prisma_migrations \
+            --no-owner --no-privileges --file=/tmp/data.sql
+          psql "$TARGET" --single-transaction -v ON_ERROR_STOP=1 -q -f /tmp/data.sql
+          rm /tmp/data.sql
+
+      - name: Compare row counts
+        run: |
+          query="select string_agg(t || '=' || c, ' ' order by t) from (
+            select 'User' t, count(*) c from \"User\" union all
+            select 'Month', count(*) from \"Month\" union all
+            select 'Entry', count(*) from \"Entry\" union all
+            select 'ExpenseColumn', count(*) from \"ExpenseColumn\" union all
+            select 'SavingsAccount', count(*) from \"SavingsAccount\" union all
+            select 'TagesgeldBlock', count(*) from \"TagesgeldBlock\" union all
+            select 'TagesgeldEntry', count(*) from \"TagesgeldEntry\") x"
+          src=$(psql "$SOURCE" -Atc "$query")
+          dst=$(psql "$TARGET" -Atc "$query")
+          echo "source: $src"
+          echo "target: $dst"
+          { echo "| | rows |"; echo "|---|---|"; echo "| source | $src |"; echo "| target | $dst |"; } >> "$GITHUB_STEP_SUMMARY"
+          test "$src" = "$dst" || { echo "Row counts differ."; exit 1; }
