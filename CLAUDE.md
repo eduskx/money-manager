@@ -134,6 +134,22 @@ User ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
   Beim Label-Speichern wird die Formel unverändert mitgeschickt, sonst geht sie
   verloren. Betragsfelder haben `inputMode="text"` (Operatoren tippbar).
 
+**`src/lib/import/`** (client-sicher, **kein** Prisma, noch ohne UI/DB)
+- CSV-Import-Schicht für Session 7: `parseStatement(text)` erkennt das Format
+  und liefert `ImportedTransaction[]` (Betrag in **Cent als Integer**, Datum
+  ISO, `kind ∈ payment|transfer|currency-conversion`) plus `skipped`.
+  Bytes vorher über `decodeCsvBytes` (UTF-8 mit BOM, sonst Windows-1252).
+- Unterstützt: **DKB Giro + Kreditkarte** (Format ab 2023) und **PayPal
+  „Aktivitäten herunterladen" (deutsch)**. Neue Bank = eigener Parser +
+  Eintrag in `PARSERS` (`index.ts`). Vorgemerkte bzw. nicht abgeschlossene
+  Zeilen und PayPal-`Memo`-Zeilen werden übersprungen.
+- **Dedup-Schlüssel `externalId`:** PayPal = Transaktionscode. DKB hat keine
+  IDs → Inhalts-Hash + Vorkommens-Zähler (zwei gleiche Kaffees am selben Tag
+  bleiben zwei). PayPal-Bankaufladungen sind `transfer`, damit sie nicht
+  doppelt zählen (echter Abgleich Bank ↔ PayPal folgt in Session 9).
+- Testdaten in `__fixtures__/` sind **rein synthetisch** (IBANs mit
+  Prüfziffer 00, Mustermann-Namen). Nie echte Auszüge committen.
+
 ## Konventionen
 
 - **Secrets nur in `.env`** (gitignored). Schema-Änderungen **immer als
