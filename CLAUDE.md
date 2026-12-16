@@ -55,6 +55,14 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   dann migrieren: Bricht der Build, bleibt die DB unberührt; bricht die
   Migration, bricht der Deploy und Vercel serviert weiter den alten Stand.
   Eine Migration geht also mit dem **Merge nach `main`** live, nicht vorher.
+- **Backup / restore (`npm run db:backup`, `npm run db:restore`).** Backup reads
+  `DATABASE_URL` in ONE read-only REPEATABLE READ transaction and writes
+  `backups/<timestamp>/` (git-ignored): one CSV per table (Postgres COPY CSV
+  dialect, unquoted empty = NULL), `manifest.json` (row counts, restore order,
+  latest migration) and, if `pg_dump` is installed, `database.dump`. Tables and
+  columns are introspected, so new models need no script change. Restore writes
+  ONLY to `RESTORE_DATABASE_URL`, requires the same migration and empty tables,
+  and runs in one transaction. Never commit or upload backups (public repo).
 - **Previews haben eine eigene Datenbank**: Supabase-Projekt
   `monatsblick-preview` (Frankfurt), Vercel-Env-Vars `DATABASE_URL`,
   `DIRECT_URL`, `AUTH_SECRET` nur mit Target *Preview*. Nur Testdaten (Gast-
