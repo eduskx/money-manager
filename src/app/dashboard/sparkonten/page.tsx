@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { loadAccountSummaries, MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
 import { getActiveHousehold } from "@/lib/household";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import {
   addSavingsAccount,
   deleteSavingsAccount,
@@ -66,7 +67,7 @@ export default async function SparkontenPage() {
           {/* Eigene Zeile auf dem Handy, kompakt rechts ab sm – siehe
               Dashboard. */}
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            {canAdd && (
+            {canAdd && household.role !== "VIEWER" && (
               <form action={addSavingsAccount}>
                 <button type="submit" className={headerButton}>
                   <IconPlus className="h-4 w-4" />
@@ -77,6 +78,8 @@ export default async function SparkontenPage() {
             <HeaderTools />
           </div>
         </header>
+
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
         {/* Konten */}
         <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -133,6 +136,7 @@ export default async function SparkontenPage() {
             </article>
           ))}
         </section>
+        </ReadOnlyScope>
       </div>
     </main>
   );

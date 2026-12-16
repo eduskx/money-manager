@@ -20,6 +20,12 @@ import type { HouseholdRole, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { hasRole, pickSuccessor, rolesAtLeast } from "@/lib/household-roles";
+import {
+  hashInviteToken,
+  inviteState,
+  isPlausibleToken,
+  type InviteState,
+} from "@/lib/invites";
 
 /** Prisma-Filter: Haushalte, in denen `userId` mindestens `minRole` hat. */
 export function memberOf(
@@ -218,4 +224,95 @@ export async function deleteSoleHouseholds(
       memberships: { some: { userId }, every: { userId } },
     },
   });
+}
+
+export type HouseholdMember = {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  initial: string;
+  role: HouseholdRole;
+};
+
+export type OpenInvite = { id: string; role: HouseholdRole; expiresAt: Date };
+
+/**
+ * Mitglieder und offene Einladungen eines Haushalts für die Verwaltungsseite.
+ * Erwartet eine vorher geprüfte Mitgliedschaft (getActiveHousehold); die
+ * Einladungen bekommt nur, wer sie auch verwalten darf (Owner).
+ */
+export async function loadHouseholdDetails(
+  householdId: string,
+  includeInvites: boolean,
+): Promise<{ members: HouseholdMember[]; invites: OpenInvite[] }> {
+  const [memberships, invites] = await Promise.all([
+    prisma.membership.findMany({
+      where: { householdId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        role: true,
+        user: { select: { id: true, name: true, email: true, isGuest: true } },
+      },
+    }),
+    includeInvites
+      ? prisma.householdInvite.findMany({
+          where: {
+            householdId,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, role: true, expiresAt: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    members: memberships.map((m) => ({
+      membershipId: m.id,
+      userId: m.user.id,
+      // A guest's e-mail is a random placeholder, never worth showing.
+      name: m.user.name?.trim() || (m.user.isGuest ? "Gast" : m.user.email),
+      email: m.user.isGuest ? "" : m.user.email,
+      initial: initialOf(m.user.name, m.user.email),
+      role: m.role,
+    })),
+    invites,
+  };
+}
+
+export type InvitePreview = {
+  householdName: string;
+  inviterName: string | null;
+  role: HouseholdRole;
+  state: InviteState;
+};
+
+/**
+ * Was die Einladungsseite zeigt, bevor jemand annimmt. Wer den Token hat,
+ * darf Haushaltsname, Einladenden und Rolle sehen – mehr nicht.
+ */
+export async function loadInvitePreview(token: string): Promise<InvitePreview | null> {
+  if (!isPlausibleToken(token)) return null;
+  const invite = await prisma.householdInvite.findUnique({
+    where: { tokenHash: hashInviteToken(token) },
+    select: {
+      role: true,
+      acceptedAt: true,
+      revokedAt: true,
+      expiresAt: true,
+      household: { select: { name: true } },
+      createdBy: { select: { name: true } },
+    },
+  });
+  if (!invite) return null;
+  return {
+    householdName: invite.household.name,
+    inviterName: invite.createdBy?.name?.trim() || null,
+    role: invite.role,
+    state: inviteState(invite),
+  };
 }

@@ -137,7 +137,7 @@ export async function createInvite(
   if (!isInvitableRole(role)) return { error: "Bitte wähle eine Rolle." };
 
   const access = await requireMembership(user.id, householdId, "OWNER");
-  if (!access) return { error: "Nur Owner können einladen." };
+  if (!access) return { error: "Nur Inhaber können einladen." };
 
   const open = await prisma.householdInvite.count({
     where: {
@@ -270,7 +270,7 @@ export async function changeMemberRole(
     where: { id: membershipId, household: memberOf(user.id, "OWNER") },
     select: { householdId: true },
   });
-  if (!target) return { error: "Nur Owner können Rollen ändern." };
+  if (!target) return { error: "Nur Inhaber können Rollen ändern." };
 
   const ok = await prisma.$transaction(async (tx) => {
     await lockHousehold(tx, target.householdId);
@@ -285,7 +285,7 @@ export async function changeMemberRole(
     if (error instanceof LastOwnerError) return false;
     throw error;
   });
-  if (!ok) return { error: "Ein Haushalt braucht mindestens einen Owner." };
+  if (!ok) return { error: "Ein Haushalt braucht mindestens einen Inhaber." };
 
   revalidateDashboard();
   return { ok: "Rolle geändert." };
@@ -384,7 +384,7 @@ export async function deleteHousehold(
   const user = await requireUser();
   const householdId = String(formData.get("householdId") ?? "");
   const access = await requireMembership(user.id, householdId, "OWNER");
-  if (!access) return { error: "Nur Owner können einen Haushalt löschen." };
+  if (!access) return { error: "Nur Inhaber können einen Haushalt löschen." };
 
   const mine = await prisma.membership.count({ where: { userId: user.id } });
   if (mine <= 1) {

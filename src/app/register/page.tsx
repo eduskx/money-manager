@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
 import Link from "next/link";
+import { NextField } from "@/components/NextField";
 import { register } from "@/lib/actions";
 import {
   fieldClass,
@@ -35,6 +36,9 @@ export default function RegisterPage() {
         </div>
 
         <form action={formAction} className="mt-6 space-y-4">
+          <Suspense fallback={null}>
+            <NextField />
+          </Suspense>
           <div>
             <label htmlFor="name" className={labelClass}>
               Name

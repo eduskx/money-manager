@@ -137,6 +137,14 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `/einladung/<token>`; Login/Register leiten über `next` zurück
   (`safeNextPath`, nur eigene Pfade, kein Open Redirect). Actions in
   `src/lib/household-actions.ts`, Regeln in `src/lib/invites.ts`.
+- **UI dazu** (`src/components/household/`): `HouseholdTitle` +
+  `HouseholdSwitcher` (Titel mit Avataren, Sheet „Haushalt wählen" wie
+  Prototyp C), `InviteSheet` (Rolle wählen, Link teilen/kopieren),
+  `MemberRoleSelect`, `HouseholdDangerZone`. **`ReadOnlyScope`** legt für
+  VIEWER ein `<fieldset disabled>` um den Seiteninhalt: Der Browser sperrt
+  damit alle Felder und Knöpfe darin auf einmal, ohne Prop durch jede Zeile
+  (Nebenwirkung: auch Klapp-Knöpfe sind gesperrt). UI-Rollennamen deutsch:
+  Inhaber / Bearbeiter / Betrachter (`ROLE_LABEL`).
 - **Letzter Owner geht** (Austritt oder Konto löschen): Das dienstälteste
   Mitglied wird Owner, EDITOR vor VIEWER (`pickSuccessor`,
   `handOverOwnership`, mit Edu entschieden). Mitgliedschafts-Änderungen
@@ -349,6 +357,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/sparkonten` | Übersicht: Name + Saldo je Konto |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto mit seinen Blöcken, `?year=` |
 | `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
+| `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
+| `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |
 
 ## Stand & offene Punkte
 

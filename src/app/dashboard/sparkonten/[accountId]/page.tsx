@@ -10,6 +10,7 @@ import {
   sumEntries,
 } from "@/lib/tagesgeld";
 import { getActiveHousehold } from "@/lib/household";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { formatEuro } from "@/lib/format";
 import { TagesgeldBlockCard } from "@/components/TagesgeldBlockCard";
 import { AddCustomBlock } from "@/components/AddCustomBlock";
@@ -95,6 +96,8 @@ export default async function SparkontoPage({
 
           <HeaderTools />
         </header>
+
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
         {/* Saldo-Übersicht. Der Kontostand ist die gefüllte Kachel – dasselbe
             Signal wie der Saldo im Dashboard. */}
@@ -197,6 +200,7 @@ export default async function SparkontoPage({
 
           <AddCustomBlock accountId={account.id} />
         </section>
+        </ReadOnlyScope>
       </div>
     </main>
   );
