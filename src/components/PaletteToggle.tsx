@@ -8,7 +8,7 @@ import { IconCheck, IconPalette } from "@/components/icons";
 
 // Öffnet ein Menü mit allen Farbwelten – die aktive ist mit einem Haken
 // markiert. Früher schaltete der Knopf im Kreis eine weiter; das war schnell,
-// aber bei sieben Welten zum Ansteuern einer bestimmten umständlich.
+// aber bei acht Welten zum Ansteuern einer bestimmten umständlich.
 //
 // Beim Auswählen passiert zweierlei, und die Reihenfolge ist Absicht:
 //  1. data-palette auf <html> sofort setzen -> die Farben wechseln unmittelbar,

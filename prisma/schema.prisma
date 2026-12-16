@@ -35,6 +35,8 @@ enum Palette {
   PFLAUME
   SAND
   ROSE
+  // Morgen (hell) / Abend (dunkel): Standard seit dem Design-System.
+  MORGEN
 }
 
 // Ein Benutzerkonto. Das Passwort wird niemals im Klartext gespeichert,

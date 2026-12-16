@@ -35,36 +35,36 @@
    (ganz unten) --accent im Teilbaum umdefiniert – die Kachel braucht deshalb
    eine Referenz auf ihre Füllung, die davon unberührt bleibt. */
 
-/* Fallback ohne data-palette = der Standard aus DEFAULT_PALETTE (Graphit).
+/* Fallback ohne data-palette = der Standard aus DEFAULT_PALETTE (Morgen/Abend).
    Greift, solange das Attribut fehlt – ändert sich der Standard dort, gehört
-   dieser Block mitgeändert. */
+   dieser Block mitgeändert. Werte = [data-palette="morgen"] weiter unten. */
 :root {
-  --canvas: #f4f4f5;
-  --surface: #ffffff;
-  --sunken: #f0f0f1;
-  --ink: #111113;
-  --muted: #62626b;
-  --faint: #9a9aa2;
-  --accent: #202024;
+  --canvas: #f7f4ee;
+  --surface: #fffdf9;
+  --sunken: #efeae1;
+  --ink: #2b2a26;
+  --muted: #665f55;
+  --faint: #a39b8f;
+  --accent: #3f7f72;
   --on-accent: #ffffff;
-  --saldo: #202024;
+  --saldo: #3f7f72;
   --on-saldo: #ffffff;
-  --line: #e3e3e6;
-  --line-soft: #f0f0f1;
+  --line: #e7e0d4;
+  --line-soft: #efeae1;
 }
 :root.dark {
-  --canvas: #0c0c0e;
-  --surface: #151517;
-  --sunken: #1b1b1e;
-  --ink: #eeeef0;
-  --muted: #9c9ca4;
-  --faint: #6f6f78;
-  --accent: #ececee;
-  --on-accent: #111113;
-  --saldo: #ececee;
-  --on-saldo: #111113;
-  --line: #26262a;
-  --line-soft: #1d1d20;
+  --canvas: #1c2128;
+  --surface: #242a33;
+  --sunken: #2c333d;
+  --ink: #e6e9ed;
+  --muted: #a3acb8;
+  --faint: #77818d;
+  --accent: #8cc0b0;
+  --on-accent: #14201c;
+  --saldo: #8cc0b0;
+  --on-saldo: #14201c;
+  --line: #333b46;
+  --line-soft: #2c333d;
 }
 
 /* --- Graphit: monochrom, die Zahlen sind die einzige Farbe --- */
@@ -298,10 +298,7 @@
    Hell = „Morgen" (warmes Papier, Salbei-Petrol), dunkel = „Abend" (Schiefer,
    Mint). Quelle der Werte: design/monatsblick-prototype/src/common.js.
 
-   Noch NICHT wählbar und noch nicht Standard: Dafür braucht das Prisma-Enum
-   `Palette` einen neuen Wert (= Migration), und die DB-Arbeit läuft gerade in
-   einer eigenen Session. Bis dahin nutzt nur die Komponenten-Vorschau (/design)
-   diese Welt.
+   Standard für alle, die nie eine Welt gewählt haben (DEFAULT_PALETTE).
 
    Bewusst ohne `:root` im Selektor: So lässt sich die Welt auch auf einen
    Teilbaum legen (die Vorschau setzt data-palette auf ein <div>). Der zweite
@@ -457,6 +454,12 @@
    Werte wie --accent der jeweiligen Welt (hell/dunkel); ändert sich dort eine,
    gehört sie hier mitgeändert. Das bleibt die einzige Ausnahme von „Farben nur
    als Rolle". */
+.swatch-morgen {
+  background-color: #3f7f72;
+}
+.dark .swatch-morgen {
+  background-color: #8cc0b0;
+}
 .swatch-graphit {
   background-color: #202024;
 }
