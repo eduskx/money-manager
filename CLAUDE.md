@@ -298,8 +298,11 @@ so CSV import and bank sync both get it.
   hash fallback), so reconnecting never duplicates.
 - Only the **owner** syncs, renews, removes; must still be EDITOR. Sync is
   **user-initiated only** (PSU headers, no cron: Terms forbid automated
-  devices, banks allow ~4 background fetches/day). Auto on page open at most
-  every 4 h, button at most every minute.
+  devices, banks allow ~4 background fetches/day). `BankAutoRefresh` in the
+  dashboard layout syncs on every cold start (module flag, reset by reload
+  or a killed app) and after the app was hidden ≥ 15 min
+  (`auto-refresh.ts`, `visibilitychange`), never while hidden. Server
+  throttle: auto 2 min, button 1 min.
 - First fetch starts after the last DKB CSV booking of the same IBAN (CSV and
   bank ids differ). The other direction (CSV of an already synced account)
   is caught at insert time, see "Reconciliation".

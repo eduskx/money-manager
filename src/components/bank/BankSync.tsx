@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { startBankConnection, syncBank, type ConnectState } from "@/lib/bank/actions";
@@ -13,9 +13,9 @@ import { ConnectSheet } from "./ConnectSheet";
 
 /**
  * Bank part of the Umsätze tab (approved mockup): one card per connection
- * with its status and "↻", or the prompt to connect a bank. Opening the
- * page fetches new transactions once; the server limits that to every
- * 4 hours, the button to once a minute.
+ * with its status and "↻", or the prompt to connect a bank. Automatic
+ * fetching lives in BankAutoRefresh (dashboard layout); the button is
+ * limited to once a minute by the server.
  */
 export function BankSync({
   connections,
@@ -26,8 +26,6 @@ export function BankSync({
 }) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
-  const autoRan = useRef(false);
-  const anyActive = connections.some((c) => c.state.kind !== "expired");
 
   function sync(auto: boolean) {
     startTransition(async () => {
@@ -53,14 +51,6 @@ export function BankSync({
       }
     });
   }
-
-  useEffect(() => {
-    if (autoRan.current || !anyActive) return;
-    autoRan.current = true;
-    sync(true);
-    // Once per page view; `sync` is stable enough for that.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anyActive]);
 
   return (
     <>

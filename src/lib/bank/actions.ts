@@ -30,8 +30,12 @@ import {
   type SyncSummary,
 } from "./sync";
 
-/** Automatic sync when a page opens: at most every 4 hours. */
-const AUTO_SYNC_INTERVAL_MS = 4 * 60 * 60 * 1000;
+/**
+ * Automatic sync (app start, return after 15 min, see auto-refresh.ts): the
+ * member is present, so PSU headers lift the bank's daily limit. Two
+ * minutes only absorb quick reloads.
+ */
+const AUTO_SYNC_INTERVAL_MS = 2 * 60 * 1000;
 /** "Jetzt abrufen": at most once a minute (gentle on the bank). */
 const MANUAL_SYNC_INTERVAL_MS = 60 * 1000;
 /** A PEM key is a few KB; anything far larger is not one. */
@@ -206,7 +210,7 @@ export async function startBankConnection(
 
 /**
  * Fetches new transactions of the member's own connections in the active
- * household. `auto` = triggered by opening a page (rarely), otherwise the
+ * household. `auto` = started by the app (BankAutoRefresh), otherwise the
  * member pressed "Jetzt abrufen".
  */
 export async function syncBank(auto = false): Promise<SyncSummary | null> {
