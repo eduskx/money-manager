@@ -49,9 +49,9 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   Migrationen. **Migrationen werden deshalb von Hand geschrieben** (offline mit
   `npx prisma migrate diff --from-empty --to-schema-datamodel … --script` als
   Vorlage für exakte Namen).
-- **Prod migriert sich selbst.** `vercel.json` ruft `scripts/vercel-build.sh`
-  auf: `prisma generate` → `next build` → **nur bei `VERCEL_ENV=production`**
-  `prisma migrate deploy` (über `DIRECT_URL`, nicht den Pooler). Erst bauen,
+- **Prod und Preview migrieren sich selbst.** `vercel.json` ruft
+  `scripts/vercel-build.sh` auf: `prisma generate` → `next build` → **bei
+  `VERCEL_ENV=production` oder `preview`** `prisma migrate deploy` (über `DIRECT_URL`, nicht den Pooler). Erst bauen,
   dann migrieren: Bricht der Build, bleibt die DB unberührt; bricht die
   Migration, bricht der Deploy und Vercel serviert weiter den alten Stand.
   Eine Migration geht also mit dem **Merge nach `main`** live, nicht vorher.
@@ -63,10 +63,27 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   columns are introspected, so new models need no script change. Restore writes
   ONLY to `RESTORE_DATABASE_URL`, requires the same migration and empty tables,
   and runs in one transaction. Never commit or upload backups (public repo).
-- **Preview-Deploys migrieren nie** und haben **kein `DATABASE_URL`** (nur
-  Production). Es gibt nur eine Datenbank; ein ungemergter Branch darf das
-  Prod-Schema nicht ändern. Folge: Previews bauen, laufen zur Laufzeit aber
-  nicht gegen eine DB. Eigene Preview-DB ist offen (Session 2b).
+- **Previews haben eine eigene Datenbank**: Supabase-Projekt
+  `monatsblick-preview` (Frankfurt), Vercel-Env-Vars `DATABASE_URL`,
+  `DIRECT_URL`, `AUTH_SECRET` nur mit Target *Preview*. Nur Testdaten (Gast-
+  Login legt sie an). Alle Branches teilen sie: Eine Migration aus einem
+  ungemergten Branch landet dort sofort. Bei Konflikten die Preview-DB leeren.
+  **Nie** ein Env-Var mit Target Preview auf die Prod-DB zeigen lassen.
+- **Supabase-Verbindung für Prisma:** eigene Rolle `prisma` (nicht
+  `postgres`), angelegt mit `scripts/supabase-setup.sql`. Pooler-Host
+  `aws-0-eu-central-1.pooler.supabase.com` (`aws-1-…` meldet „tenant not
+  found"). `DATABASE_URL` = Transaction-Pooler Port 6543 mit
+  `?pgbouncer=true&connection_limit=1` (sonst „prepared statement already
+  exists"), `DIRECT_URL` = Session-Pooler Port 5432 (die direkte
+  `db.<ref>.supabase.co`-Adresse ist nur IPv6, Vercel-Builds und GitHub
+  Actions sind IPv4). Die Data-API-Rollen `anon`/`authenticated` haben auf
+  `public` keine Rechte (`revoke all on schema public`): Die App spricht nur
+  über Prisma mit der DB, und ohne das wären die Tabellen über die
+  öffentliche REST-API lesbar.
+- **`/api/health`** (öffentlich, keine Nutzerdaten): ein `SELECT 1`, meldet
+  Kaltstart der Function und DB-Laufzeit. Ziel des **Keepalive**
+  (`.github/workflows/keepalive.yml`, alle 6 h; Supabase Free pausiert nach
+  7 Tagen Inaktivität) und der manuellen **Latency probe**.
 - **Migrationen abwärtskompatibel schreiben** (expand/contract): Zwischen
   Migration und Umschalten auf den neuen Build läuft kurz der alte Code gegen
   das neue Schema. Spalten erst hinzufügen, später in einem eigenen PR
@@ -141,6 +158,22 @@ User ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
   zum Ergebnis: Ruhezustand zeigt das Ergebnis, beim Fokus erscheint die Formel.
   Beim Label-Speichern wird die Formel unverändert mitgeschickt, sonst geht sie
   verloren. Betragsfelder haben `inputMode="text"` (Operatoren tippbar).
+
+**`src/lib/import/`** (client-sicher, **kein** Prisma, noch ohne UI/DB)
+- CSV-Import-Schicht für Session 7: `parseStatement(text)` erkennt das Format
+  und liefert `ImportedTransaction[]` (Betrag in **Cent als Integer**, Datum
+  ISO, `kind ∈ payment|transfer|currency-conversion`) plus `skipped`.
+  Bytes vorher über `decodeCsvBytes` (UTF-8 mit BOM, sonst Windows-1252).
+- Unterstützt: **DKB Giro + Kreditkarte** (Format ab 2023) und **PayPal
+  „Aktivitäten herunterladen" (deutsch)**. Neue Bank = eigener Parser +
+  Eintrag in `PARSERS` (`index.ts`). Vorgemerkte bzw. nicht abgeschlossene
+  Zeilen und PayPal-`Memo`-Zeilen werden übersprungen.
+- **Dedup-Schlüssel `externalId`:** PayPal = Transaktionscode. DKB hat keine
+  IDs → Inhalts-Hash + Vorkommens-Zähler (zwei gleiche Kaffees am selben Tag
+  bleiben zwei). PayPal-Bankaufladungen sind `transfer`, damit sie nicht
+  doppelt zählen (echter Abgleich Bank ↔ PayPal folgt in Session 9).
+- Testdaten in `__fixtures__/` sind **rein synthetisch** (IBANs mit
+  Prüfziffer 00, Mustermann-Namen). Nie echte Auszüge committen.
 
 ## Konventionen
 
@@ -283,8 +316,9 @@ kein `bg-gray-50`, kein `emerald`.
   wirksam). Echte Verifizierung bräuchte einen Mail-Dienst (Resend/SMTP) +
   Token-Flow — bewusst vertagt.
 - **Deployment ist live** (Vercel + Neon, Production-Deploy bei jedem Merge
-  nach `main`). Env-Vars in Vercel: `DATABASE_URL` + `AUTH_SECRET`
-  (Production), `DIRECT_URL` (Production + Preview). Migrationen laufen
+  nach `main`). Env-Vars in Vercel: `DATABASE_URL`, `DIRECT_URL`,
+  `AUTH_SECRET` je einmal für Production und einmal für Preview (eigene
+  Preview-DB, siehe oben). Migrationen laufen
   automatisch im Production-Build (siehe „Umgebung & Verifikation").
 - **Gast-Modus ist umgesetzt** (`src/lib/guest.ts`). Zweck: Recruitern die App
   ohne Registrierung zeigen. Entschieden gegen eine reine localStorage-Lösung
