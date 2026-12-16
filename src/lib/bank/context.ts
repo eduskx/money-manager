@@ -60,7 +60,7 @@ export async function psuContext(): Promise<PsuContext> {
   const h = await headers();
   return {
     ipAddress: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "0.0.0.0",
-    userAgent: h.get("user-agent") || "Monatsblick",
+    userAgent: h.get("user-agent") || "Bunney",
   };
 }
 

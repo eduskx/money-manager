@@ -243,7 +243,7 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
       </span>
       <h1 className="mt-4 text-headline">Euer Haushalt ist bereit</h1>
       <p className="mt-1.5 text-body text-muted">
-        Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
+        Drei Schritte, dann zeigt Bunney, was euch jeden Monat bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
         <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Ausgaben-Spalten als Vorlage" current />

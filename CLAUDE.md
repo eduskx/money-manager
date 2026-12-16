@@ -2,6 +2,10 @@
 
 # Money Manager — Projektkontext
 
+App name in the UI: **Bunney** (until 2026-12-16 "Monatsblick"; pun on bunny +
+money, matching the Money Bunny logo). Domain, Vercel/Supabase projects and the
+repo still carry the old names.
+
 Persönliche Finanz-Tracking-App. Herzensprojekt des Nutzers, der damit auch
 **TypeScript lernen** möchte (kommt von React/Next.js). Antworten & Kommentare
 auf **Deutsch**. Erklärend, nicht nur abliefern — der Nutzer will verstehen.

@@ -74,7 +74,7 @@ function AppStep({ onSaved, keyOnly }: { onSaved: () => void; keyOnly: boolean }
   return (
     <form action={formAction}>
       <p className="mx-1 text-callout text-muted">
-        Monatsblick liest dein Konto über deine eigene, kostenlose Enable-Banking-App. Nur lesen, keine Überweisungen.
+        Bunney liest dein Konto über deine eigene, kostenlose Enable-Banking-App. Nur lesen, keine Überweisungen.
       </p>
 
       <details className="mt-3 rounded-tile bg-sunken px-4 py-1">

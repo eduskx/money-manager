@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// Web app manifest: makes Monatsblick installable as a PWA.
+// Web app manifest: makes Bunney installable as a PWA.
 //
 // The icon is the "Money Bunny" (white bunny with a euro coin on the Morgen
 // accent petrol). public/icons/money-bunny.svg is the master; the PNGs are
@@ -8,8 +8,8 @@ import type { MetadataRoute } from "next";
 // because Android crops maskable icons to a circle or squircle.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Monatsblick",
-    short_name: "Monatsblick",
+    name: "Bunney",
+    short_name: "Bunney",
     description: "Behalte deine Finanzen im Blick.",
     lang: "de",
     start_url: "/dashboard",

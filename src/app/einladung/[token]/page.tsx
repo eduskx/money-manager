@@ -10,7 +10,7 @@ import { buttonClasses, Card } from "@/components/ui";
 // Invite links carry a secret: keep them out of search engines and out of
 // the Referer header of anything the page might link to.
 export const metadata: Metadata = {
-  title: "Einladung · Monatsblick",
+  title: "Einladung · Bunney",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -51,7 +51,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
               Bitte um einen neuen Link.
             </p>
             <Link href="/dashboard" className={buttonClasses({ variant: "outline", block: true, className: "mt-6" })}>
-              Zu Monatsblick
+              Zu Bunney
             </Link>
           </>
         ) : (

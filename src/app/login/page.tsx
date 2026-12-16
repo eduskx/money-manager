@@ -46,7 +46,7 @@ export default function LoginPage() {
             €
           </span>
           <div>
-            <h1 className="text-2xl font-semibold text-ink">Monatsblick</h1>
+            <h1 className="text-2xl font-semibold text-ink">Bunney</h1>
             <p className="text-sm text-muted">
               Melde dich an, um deine Finanzen zu sehen.
             </p>

@@ -24,7 +24,7 @@ export function Sidebar({ canAdd }: { canAdd: boolean }) {
             <path d="M12 4a8 8 0 0 1 8 8" />
           </svg>
         </span>
-        <span className="text-lg font-extrabold tracking-tight text-ink">Monatsblick</span>
+        <span className="text-lg font-extrabold tracking-tight text-ink">Bunney</span>
       </Link>
       <SidebarNav />
       {canAdd && <SidebarAddButton />}
