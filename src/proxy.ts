@@ -7,6 +7,9 @@ import { authConfig } from "@/auth.config";
 export default NextAuth(authConfig).auth;
 
 export const config = {
-  // Alle Pfade außer statischen Dateien und der Auth-API prüfen.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  // Only the dashboard is protected (see `authorized` in auth.config.ts), so
+  // the proxy only runs there. Running it on every path cost a function
+  // invocation (and its cold start) even for public pages like /login, where
+  // `authorized` always answers "yes".
+  matcher: ["/dashboard/:path*"],
 };
