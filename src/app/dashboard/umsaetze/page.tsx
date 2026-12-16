@@ -7,6 +7,8 @@ import { getMonth, isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/li
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { prisma } from "@/lib/prisma";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
+import { loadBankStatus } from "@/lib/bank/actions";
+import { BankSync } from "@/components/bank/BankSync";
 import { IconList } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
@@ -33,13 +35,15 @@ export default async function UmsaetzePage({
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, user] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, user, bank] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
     hasTransactions(household.id),
     prisma.user.findUnique({ where: { id: session.user.id }, select: { isGuest: true } }),
+    // Only members allowed to use bank sync get anything back here.
+    canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
   ]);
   const columns = budgetMonth
     ? await prisma.expenseColumn.findMany({
@@ -68,6 +72,8 @@ export default async function UmsaetzePage({
         {any && canEdit && <ImportButton showSample={isGuest} />}
       </div>
 
+      {bank.enabled && <BankSync connections={bank.connections} hasCredential={bank.hasCredential} />}
+
       {!any ? (
         <Card padding="lg" className="mt-4 text-center">
           <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
@@ -79,7 +85,7 @@ export default async function UmsaetzePage({
           </p>
           {canEdit && (
             <div className="mt-5">
-              <ImportButton variant="primary" block showSample={isGuest} />
+              <ImportButton variant={bank.enabled ? "outline" : "primary"} block showSample={isGuest} />
             </div>
           )}
         </Card>
