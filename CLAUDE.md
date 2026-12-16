@@ -41,7 +41,21 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 - Aus manchen Sessions ist `neon.tech` per Egress-Policy geblockt → dort keine
   Migrationen. **Migrationen werden deshalb von Hand geschrieben** (offline mit
   `npx prisma migrate diff --from-empty --to-schema-datamodel … --script` als
-  Vorlage für exakte Namen) und vom Nutzer lokal ausgeführt.
+  Vorlage für exakte Namen).
+- **Prod migriert sich selbst.** `vercel.json` ruft `scripts/vercel-build.sh`
+  auf: `prisma generate` → `next build` → **nur bei `VERCEL_ENV=production`**
+  `prisma migrate deploy` (über `DIRECT_URL`, nicht den Pooler). Erst bauen,
+  dann migrieren: Bricht der Build, bleibt die DB unberührt; bricht die
+  Migration, bricht der Deploy und Vercel serviert weiter den alten Stand.
+  Eine Migration geht also mit dem **Merge nach `main`** live, nicht vorher.
+- **Preview-Deploys migrieren nie** und haben **kein `DATABASE_URL`** (nur
+  Production). Es gibt nur eine Datenbank; ein ungemergter Branch darf das
+  Prod-Schema nicht ändern. Folge: Previews bauen, laufen zur Laufzeit aber
+  nicht gegen eine DB. Eigene Preview-DB ist offen (Session 2b).
+- **Migrationen abwärtskompatibel schreiben** (expand/contract): Zwischen
+  Migration und Umschalten auf den neuen Build läuft kurz der alte Code gegen
+  das neue Schema. Spalten erst hinzufügen, später in einem eigenen PR
+  entfernen. Destruktive Schritte (DROP, Datenumbau) im PR ausdrücklich nennen.
 
 ## Datenmodell (`prisma/schema.prisma`)
 
@@ -222,8 +236,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **Aktueller Branch `klappstatus`** (diese Session): Der Klappzustand wandert
   von `User.collapsed` (DB) **aufs Gerät** (`localStorage`). `User.collapsed`,
   die Server-Action `setBlockCollapsed` und alle `defaultOpen`/`collapsed`-Props
-  aus den Seiten sind entfernt; Migration `20260806120000_drop_user_collapsed`
-  lässt der Nutzer lokal laufen (Neon aus dieser Session geblockt).
+  aus den Seiten sind entfernt (Migration `20260806120000_drop_user_collapsed`).
 - **Bento-Layout ist umgesetzt** (nicht mehr nur Mockup): PC = Einnahmen oben
   links, Saldo oben rechts, Ausgaben volle Breite darunter. Handy = Saldo,
   Einnahmen, Ausgaben. Anteilsbalken (Anteil an den Einnahmen) unter den
@@ -231,8 +244,10 @@ kein `bg-gray-50`, kein `emerald`.
 - **E-Mail-Änderung ohne Verifizierungs-Mail** (passwortgeschützt, sofort
   wirksam). Echte Verifizierung bräuchte einen Mail-Dienst (Resend/SMTP) +
   Token-Flow — bewusst vertagt.
-- **Deployment** wurde angefangen, aber nicht abgeschlossen (Vercel + Neon;
-  nötig wären `DATABASE_URL` und `AUTH_SECRET` als Env-Vars).
+- **Deployment ist live** (Vercel + Neon, Production-Deploy bei jedem Merge
+  nach `main`). Env-Vars in Vercel: `DATABASE_URL` + `AUTH_SECRET`
+  (Production), `DIRECT_URL` (Production + Preview). Migrationen laufen
+  automatisch im Production-Build (siehe „Umgebung & Verifikation").
 - **Gast-Modus ist umgesetzt** (`src/lib/guest.ts`). Zweck: Recruitern die App
   ohne Registrierung zeigen. Entschieden gegen eine reine localStorage-Lösung
   (wäre eine zweite Implementierung der halben App und würde ausgerechnet die
