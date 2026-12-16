@@ -81,6 +81,8 @@ model User {
   invitesCreated  HouseholdInvite[] @relation("InviteCreatedBy")
   invitesAccepted HouseholdInvite[] @relation("InviteAcceptedBy")
 
+  transactionsCreated Transaction[] @relation("TransactionCreatedBy")
+
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
 }
@@ -115,6 +117,8 @@ model Household {
   savingsAccounts SavingsAccount[]
   invites         HouseholdInvite[]
   activeFor       User[]            @relation("ActiveHousehold")
+  transactions    Transaction[]
+  categoryRules   CategoryRule[]
 }
 
 // Verbindet einen Nutzer mit einem Haushalt, samt Rolle.
@@ -178,10 +182,11 @@ model Month {
   isTemplate Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  householdId String
-  household   Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  entries     Entry[]
-  columns     ExpenseColumn[]
+  householdId  String
+  household    Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  entries      Entry[]
+  columns      ExpenseColumn[]
+  transactions Transaction[]
 
   // LEGACY (expand/contract): früher der Besitzer. Wird weiter mit dem
   // anlegenden Nutzer befüllt, damit ein Rollback auf den alten Build die
@@ -231,11 +236,116 @@ model ExpenseColumn {
   position  Int      @default(0)
   createdAt DateTime @default(now())
 
-  monthId String
-  month   Month   @relation(fields: [monthId], references: [id], onDelete: Cascade)
-  entries Entry[]
+  monthId      String
+  month        Month         @relation(fields: [monthId], references: [id], onDelete: Cascade)
+  entries      Entry[]
+  transactions Transaction[]
 
   @@index([monthId])
+}
+
+// -----------------------------------------------------------------------------
+// Umsätze (Session 7): what really happened, next to the plan
+// -----------------------------------------------------------------------------
+
+// Where a transaction came from. One value per supported export, plus
+// MANUAL for amounts typed in with the "+" button.
+enum TransactionSource {
+  MANUAL
+  DKB_GIRO
+  DKB_CARD
+  PAYPAL
+}
+
+// What a transaction means for the budget (see src/lib/import/types.ts).
+// TRANSFER and CURRENCY_CONVERSION are imported as ignored: money moved
+// between own accounts is no spending.
+enum TransactionKind {
+  PAYMENT
+  TRANSFER
+  CURRENCY_CONVERSION
+}
+
+// One booked transaction ("Umsatz") of a household. The month's entries stay
+// the PLAN; transactions are the ACTUAL ("Ist") and never change the plan or
+// the carry-over chain.
+//
+// Assignment ("Zuordnung") = monthId + section (+ columnId for EXPENSE). A
+// transaction is in the inbox ("zu prüfen") while it is not ignored and has
+// no complete assignment. Deleting the month or the column sets the
+// reference to null, which puts the transaction back into the inbox instead
+// of deleting real bank data.
+model Transaction {
+  id               String            @id @default(cuid())
+  source           TransactionSource
+  kind             TransactionKind   @default(PAYMENT)
+  // Dedup key, unique per household: re-importing an overlapping export
+  // adds nothing twice. Imports: the parser's externalId (PayPal code or
+  // content hash). Manual: a random id.
+  externalId       String
+  // Own account the export belongs to (IBAN or card), if the file says so.
+  account          String?
+  bookingDate      DateTime          @db.Date
+  valueDate        DateTime?         @db.Date
+  // Signed: negative = money out.
+  amount           Decimal           @db.Decimal(12, 2)
+  currency         String            @default("EUR")
+  counterparty     String?
+  counterpartyIban String?
+  purpose          String?
+  bookingText      String?
+  // Marked as not relevant for the budget (transfer, refund pair, …).
+  ignored          Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  monthId  String?
+  month    Month?         @relation(fields: [monthId], references: [id], onDelete: SetNull)
+  section  Section?
+  columnId String?
+  column   ExpenseColumn? @relation(fields: [columnId], references: [id], onDelete: SetNull)
+
+  // The rule that assigned it, if any (shown as "automatisch zugeordnet").
+  ruleId String?
+  rule   CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  // Who imported or typed it. Kept when that member leaves (SetNull).
+  createdById String?
+  createdBy   User?   @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([householdId, externalId])
+  @@index([householdId, bookingDate])
+  @@index([monthId])
+  @@index([columnId])
+  @@index([ruleId])
+}
+
+// "REWE → Lebensmittel": learned from the first manual assignment of a
+// merchant, applied to every new transaction of that merchant.
+//
+// Columns are per month (each month is its own copy), so a rule names the
+// column by NAME and finds it again in each month, the same way the
+// collapse state links columns across months.
+model CategoryRule {
+  id         String   @id @default(cuid())
+  // Normalized merchant key, see merchantKey() in src/lib/transaction-rules.ts.
+  key        String
+  // The counterparty as first seen, for display.
+  label      String
+  ignore     Boolean  @default(false)
+  section    Section?
+  columnName String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  householdId  String
+  household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([householdId, key])
 }
 
 // -----------------------------------------------------------------------------

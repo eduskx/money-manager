@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  actualAmount,
+  findColumnByName,
+  merchantKey,
+  monthOfIsoDate,
+  normalizeMerchant,
+  resolveTarget,
+  ruleTarget,
+} from "./transaction-rules";
+
+describe("normalizeMerchant", () => {
+  it("drops legal forms, store words and numbers", () => {
+    expect(normalizeMerchant("REWE Markt GmbH")).toBe("rewe");
+    expect(normalizeMerchant("REWE SAGT DANKE 4711")).toBe("rewe");
+    expect(normalizeMerchant("Muster Supermarkt GmbH")).toBe("muster supermarkt");
+  });
+
+  it("keeps two words, so similar names stay apart", () => {
+    expect(normalizeMerchant("Deutsche Bahn")).toBe("deutsche bahn");
+    expect(normalizeMerchant("Deutsche Bank AG")).toBe("deutsche bank");
+    expect(normalizeMerchant("Beispiel Stadtwerke Nord Süd")).toBe("beispiel stadtwerke");
+  });
+
+  it("folds umlauts, ß and punctuation", () => {
+    expect(normalizeMerchant("Café Beispiel")).toBe("cafe beispiel");
+    expect(normalizeMerchant("Bäckerei Groß")).toBe("backerei gross");
+    expect(normalizeMerchant("DM-Drogerie Markt")).toBe("dm drogerie");
+  });
+
+  it("returns null when nothing meaningful is left", () => {
+    expect(normalizeMerchant(null)).toBeNull();
+    expect(normalizeMerchant("")).toBeNull();
+    expect(normalizeMerchant("GmbH 123 / AG")).toBeNull();
+  });
+});
+
+describe("merchantKey", () => {
+  it("uses the counterparty for normal payments", () => {
+    expect(merchantKey("REWE Markt GmbH", "Kartenzahlung")).toBe("rewe");
+  });
+
+  it("takes the merchant from the purpose for PayPal debits", () => {
+    expect(
+      merchantKey("PayPal Europe S.a.r.l. et Cie S.C.A", "1040 PP.4711.PP . Beispiel Shop, Ihr Einkauf bei Beispiel Shop"),
+    ).toBe("beispiel shop");
+  });
+
+  it("learns nothing from a payment service without a merchant", () => {
+    expect(merchantKey("PayPal Europe S.a.r.l. et Cie S.C.A", "Abbuchung")).toBeNull();
+    expect(merchantKey("Klarna Bank AB", null)).toBeNull();
+  });
+});
+
+describe("monthOfIsoDate", () => {
+  it("reads year and month", () => {
+    expect(monthOfIsoDate("2026-03-27")).toEqual({ year: 2026, month: 3 });
+  });
+});
+
+describe("findColumnByName", () => {
+  const columns = [
+    { id: "a", name: "Fixkosten" },
+    { id: "b", name: " Essen / Leben " },
+  ];
+
+  it("ignores case and surrounding spaces", () => {
+    expect(findColumnByName(columns, "fixkosten")?.id).toBe("a");
+    expect(findColumnByName(columns, "essen / leben")?.id).toBe("b");
+    expect(findColumnByName(columns, "Freizeit")).toBeNull();
+  });
+});
+
+describe("resolveTarget", () => {
+  const columns = [{ id: "c1", name: "Lebensmittel" }];
+
+  it("finds the column by name in the month", () => {
+    expect(resolveTarget({ ignore: false, section: "EXPENSE", columnName: "Lebensmittel" }, columns)).toEqual({
+      ignored: false,
+      section: "EXPENSE",
+      columnId: "c1",
+    });
+  });
+
+  it("returns null when the month has no such column", () => {
+    expect(resolveTarget({ ignore: false, section: "EXPENSE", columnName: "Freizeit" }, columns)).toBeNull();
+  });
+
+  it("needs no column for income, savings and ignore", () => {
+    expect(resolveTarget({ ignore: false, section: "INCOME" }, [])).toEqual({
+      ignored: false,
+      section: "INCOME",
+      columnId: null,
+    });
+    expect(resolveTarget({ ignore: true }, [])).toEqual({ ignored: true });
+  });
+});
+
+describe("ruleTarget", () => {
+  it("turns stored rows into targets", () => {
+    expect(ruleTarget({ ignore: true, section: null, columnName: null })).toEqual({ ignore: true });
+    expect(ruleTarget({ ignore: false, section: "EXPENSE", columnName: "Fixkosten" })).toEqual({
+      ignore: false,
+      section: "EXPENSE",
+      columnName: "Fixkosten",
+    });
+    expect(ruleTarget({ ignore: false, section: "RUECKLAGE", columnName: null })).toEqual({
+      ignore: false,
+      section: "RUECKLAGE",
+    });
+  });
+
+  it("skips rows that make no sense", () => {
+    expect(ruleTarget({ ignore: false, section: "EXPENSE", columnName: null })).toBeNull();
+    expect(ruleTarget({ ignore: false, section: null, columnName: null })).toBeNull();
+  });
+});
+
+describe("actualAmount", () => {
+  it("counts spending positive and refunds negative", () => {
+    expect(actualAmount("EXPENSE", -12.5)).toBe(12.5);
+    expect(actualAmount("EXPENSE", 5)).toBe(-5);
+    expect(actualAmount("RUECKLAGE", -100)).toBe(100);
+    expect(actualAmount("INCOME", 2450)).toBe(2450);
+  });
+});

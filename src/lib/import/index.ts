@@ -9,6 +9,12 @@ import { ImportFormatError, type ParseResult } from "./types";
 export { decodeCsvBytes } from "./csv";
 export * from "./types";
 
+/**
+ * Largest export we accept: a year of a busy account is a few hundred KB.
+ * Server actions need a body limit above this (next.config.ts).
+ */
+export const MAX_IMPORT_BYTES = 1_500_000;
+
 type Parser = {
   matches: (text: string) => boolean;
   parse: (text: string) => ParseResult;

@@ -114,6 +114,8 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 ```
 User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
                                         │         └─ ExpenseColumn
+                                        ├─ Transaction ── (monthId, columnId, ruleId)
+                                        ├─ CategoryRule
                                         └─ SavingsAccount ── TagesgeldBlock ── TagesgeldEntry
 ```
 
@@ -236,6 +238,32 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   doppelt zählen (echter Abgleich Bank ↔ PayPal folgt in Session 9).
 - Testdaten in `__fixtures__/` sind **rein synthetisch** (IBANs mit
   Prüfziffer 00, Mustermann-Namen). Nie echte Auszüge committen.
+
+**Transactions (`src/lib/transactions.ts`, session 7)**
+- `Transaction` = what really happened (**Ist**), belongs to a household.
+  Entries stay the **plan**; transactions never change the plan or the
+  carry-over chain. Amount signed (`Decimal(12,2)`, negative = out).
+- Dedup: `@@unique([householdId, externalId])`, insert with
+  `createManyAndReturn({ skipDuplicates })` in chunks of 500. Re-importing an
+  overlapping export adds nothing twice. Imports are deliberately not one DB
+  transaction: retrying is safe because of the dedup key.
+- Assignment = `monthId` + `section` (+ `columnId` for EXPENSE). Default
+  month = booking month; a manual assignment may move it (salary on the 28th
+  for next month). **Inbox** = `INBOX_WHERE`: not ignored and no complete
+  assignment. Deleting a month/column sets the FK to null (back to inbox,
+  bank data is never deleted with the plan).
+- PayPal top-ups (`TRANSFER`) and FX legs are imported as `ignored`.
+- **Rules** (`CategoryRule`, `src/lib/transaction-rules.ts`, client-safe):
+  key = `merchantKey()` (normalized counterparty, 2 significant words; for
+  PayPal/Klarna only the merchant from "Ihr Einkauf bei …", else no key).
+  A rule names the column by **name** (columns are per month) and is learned
+  from a manual assignment (`learn`, replaces an older rule), then applied to
+  the rest of the inbox. Rules only ever touch inbox rows, never a manual
+  decision. Month missing or column renamed → stays in the inbox.
+- Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
+  lower it).
+- Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
+  `2mb` in `next.config.ts`. Never log file contents.
 
 ## Konventionen
 
