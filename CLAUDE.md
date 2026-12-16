@@ -20,7 +20,14 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 
 ## Umgebung & Verifikation — WICHTIG
 
-- **Verifikation = `npm run lint` + `npm run build`.** Beides muss grün sein.
+- **Verifikation = `npm run lint` + `npm run typecheck` + `npm test` +
+  `npm run build`.** Alles muss grün sein. Dieselben Schritte laufen in der
+  CI (`.github/workflows/ci.yml`) bei jedem PR und jedem Push auf `main`,
+  ohne DB und ohne Secrets.
+- **Tests:** Vitest, Dateien `src/**/*.test.ts` neben dem Code. Abgedeckt sind
+  die reine Logik: Formel-Parser (`calc.test.ts`) und Übertrags-Kette
+  (`month.test.ts`, mockt `@/lib/prisma`). Neue Geschäftslogik bekommt Tests.
+  `typecheck` ruft vorher `next typegen` auf (`next-env.d.ts` ist gitignored).
 - **Live-Klicktest geht über den Gast-Login.** Echte Konten brauchen ein
   Passwort (gibt der Assistent nicht ein), der Knopf „Als Gast anmelden" aber
   nicht — darüber kann der Assistent das Dashboard selbst öffnen und prüfen (so
