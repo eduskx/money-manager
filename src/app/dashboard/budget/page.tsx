@@ -1,0 +1,199 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { auth } from "@/auth";
+import { getActiveHousehold } from "@/lib/household";
+import { deleteAllMonths, deleteCurrentMonth } from "@/lib/actions";
+import {
+  computeTotals,
+  flattenEntries,
+  getMonth,
+  isMonthAfter,
+  loadMonthChain,
+  loadMonthView,
+  maxSelectableMonth,
+  monthKey,
+  previousMonth,
+} from "@/lib/month";
+import { BudgetBoard } from "@/components/BudgetBoard";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { ImportTemplateTile } from "@/components/ImportTemplateTile";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
+import { AppHeader } from "@/components/shell/AppHeader";
+import { MonthChip } from "@/components/shell/MonthChip";
+import { buttonClasses } from "@/components/ui";
+import { formatEuro } from "@/lib/format";
+import { monthQuery, parseMonthParams } from "@/lib/month-params";
+
+const monthYear = new Intl.DateTimeFormat("de-DE", {
+  month: "long",
+  year: "numeric",
+});
+
+// Der Budget-Tab: der Monat zum Bearbeiten (Einnahmen, Ausgaben-Spalten,
+// Saldo). Der Monat kommt aus dem Monats-Chip im Kopf (?y=&m=), die Vorlage
+// hängt als Unterseite daran.
+// searchParams ist in Next 16 asynchron.
+export default async function BudgetPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ y?: string; m?: string }>;
+}) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+
+  // Jahr/Monat aus der URL, sonst der aktuelle Monat.
+  const now = new Date();
+  const { year, month } = parseMonthParams(await searchParams, now);
+
+  // Beschränkung: maximal ein Monat über den echten aktuellen Monat hinaus.
+  // Weiter entfernte Monate werden gar nicht erst angelegt, sondern auf den
+  // Grenz-Monat umgeleitet.
+  const maxMonthValue = maxSelectableMonth();
+  if (isMonthAfter(year, month, maxMonthValue)) {
+    redirect(`/dashboard/budget${monthQuery(maxMonthValue)}`);
+  }
+
+  // Der Haushalt, den der Nutzer gerade sieht: Ihm gehören die Monate, und er
+  // liefert `carryOver` für die Kette unten. Die Mitgliedschaft ist damit
+  // geprüft – alles Weitere filtert über household.id.
+  const household = await getActiveHousehold(session.user.id);
+  const carryOver = household.carryOver;
+
+  // Monat und Kette holen.
+  //
+  // `budgetMonth` kann null sein: Ein Monat existiert erst, wenn der Nutzer
+  // auf „Vorlage importieren" geklickt hat. Bloßes Durchblättern legt nichts
+  // mehr an.
+  //
+  // Die Kette hängt nur am Haushalt, nicht am Monat – sie läuft deshalb schon
+  // hier mit, statt auf den Monat zu warten.
+  const [budgetMonth, chain] = await Promise.all([
+    getMonth(household.id, year, month),
+    loadMonthChain(household.id, carryOver),
+  ]);
+
+  //   view  = die Ansicht dieses einen Monats (Spalten + Zeilen); entfällt,
+  //           wenn der Monat noch gar nicht existiert
+  //   chain = alle Monate durchgerechnet -> liefert den „Vormonat"-Übertrag
+  //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
+  //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
+  //           Monats-Chip, welche Monate schon erzeugt sind.
+  const view = budgetMonth ? await loadMonthView(budgetMonth.id) : null;
+
+  const comp =
+    chain.get(monthKey(year, month)) ??
+    // Fallback (sollte für einen existierenden Monat nicht vorkommen).
+    (view
+      ? {
+          ...computeTotals(flattenEntries(view)),
+          carry: 0,
+          hasPrev: false,
+          carryFrom: null,
+        }
+      : null);
+
+  // Welche Monate gibt es schon? Format „2026-7" – dasselbe wie monthKey().
+  const generatedKeys = Array.from(chain.keys());
+
+  // Beschriftung der Übertrags-Zeile. Kommt der Übertrag aus dem direkten
+  // Kalender-Vormonat, heißt sie wie gewohnt „Vormonat". Kommt er über eine
+  // Lücke (Monate dazwischen gelöscht oder nie erzeugt), steht die Quelle
+  // dran – sonst hieße die Zeile „Vormonat" und zeigte eine Zahl aus einem
+  // ganz anderen Monat.
+  const prevOf = previousMonth(year, month);
+  const carryLabel =
+    comp?.carryFrom &&
+    !(
+      comp.carryFrom.year === prevOf.year &&
+      comp.carryFrom.month === prevOf.month
+    )
+      ? `Übertrag aus ${monthYear.format(
+          new Date(comp.carryFrom.year, comp.carryFrom.month - 1),
+        )}`
+      : undefined; // undefined -> Standard „Vormonat"
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px]">
+        <AppHeader
+          tool={
+            <MonthChip
+              year={year}
+              month={month}
+              maxYear={maxMonthValue.year}
+              maxMonth={maxMonthValue.month}
+              generatedKeys={generatedKeys}
+            />
+          }
+        />
+
+        <div className="mt-6 px-1">
+          <h1 className="text-title">Budget</h1>
+          <p className="mt-1 text-callout text-muted tabular-nums">
+            {comp
+              ? `Ausgaben ${formatEuro(comp.ausgaben)} · Rücklagen ${formatEuro(comp.ruecklagen)}`
+              : monthYear.format(new Date(year, month - 1))}
+          </p>
+        </div>
+
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
+        {/* Entweder das Budget – oder, wenn der Monat noch nicht erzeugt
+            wurde, die gestrichelte Import-Kachel. */}
+        <div className="mt-6">
+          {budgetMonth && view && comp ? (
+            <BudgetBoard
+              monthId={budgetMonth.id}
+              view={view}
+              totals={comp}
+              carry={comp.hasPrev ? comp.carry : null}
+              carryLabel={carryLabel}
+              scope="dashboard"
+            />
+          ) : (
+            <ImportTemplateTile year={year} month={month} />
+          )}
+        </div>
+        </ReadOnlyScope>
+
+        {/* Die Vorlage gehört zum Budget (Prototyp C): Grundlage für jeden
+            neuen Monat. */}
+        <Link
+          href="/dashboard/vorlage"
+          className={buttonClasses({ variant: "outline", size: "lg", block: true, className: "mt-6 lg:mx-auto lg:max-w-sm" })}
+        >
+          Vorlage bearbeiten
+        </Link>
+
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
+        {/* Löschoptionen – bewusst dezent und vom Rest abgesetzt. Nur zu
+            sehen, wenn es etwas zu löschen gibt: Auf einem leeren Monat wäre
+            „Diesen Monat löschen" ein Knopf ohne Wirkung. */}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+          {budgetMonth && (
+            <form action={deleteCurrentMonth}>
+              <input type="hidden" name="year" value={year} />
+              <input type="hidden" name="month" value={month} />
+              <ConfirmSubmit
+                message={`„${monthYear.format(new Date(year, month - 1))}“ wirklich löschen? Alle Einträge dieses Monats gehen verloren. Du bleibst auf dem Monat und kannst die Vorlage neu importieren.`}
+                className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              >
+                Diesen Monat löschen
+              </ConfirmSubmit>
+            </form>
+          )}
+
+          {generatedKeys.length > 0 && (
+            <form action={deleteAllMonths}>
+              <ConfirmSubmit
+                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren – die Vorlage bleibt. Jeder Monat zeigt danach wieder „Vorlage importieren“; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
+                className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              >
+                Alle Monate löschen
+              </ConfirmSubmit>
+            </form>
+          )}
+        </div>
+        </ReadOnlyScope>
+    </div>
+  );
+}

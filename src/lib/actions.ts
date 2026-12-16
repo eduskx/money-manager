@@ -224,11 +224,11 @@ export async function setPalette(palette: Palette) {
 // Klappzustand der Blöcke
 // ---------------------------------------------------------------------------
 
-// Nach einer Änderung: Monatsansicht UND Vorlage neu rendern. Der Eintrag kann
-// zu beidem gehören; beide Pfade zu revalidieren ist günstig und robust.
+// Nach einer Änderung: alle Seiten unter /dashboard neu rendern. Ein Eintrag
+// zeigt sich auf Start, im Budget und (als Vorlage) in der Vorlage; die
+// Layout-Ebene deckt alle drei ab, ohne jede Route einzeln zu nennen.
 function revalidateBudget() {
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/vorlage");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function addEntry(formData: FormData) {
@@ -453,8 +453,8 @@ export async function deleteAllMonths() {
   });
 
   const now = new Date();
-  revalidatePath("/dashboard");
-  redirect(`/dashboard?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
+  revalidateBudget();
+  redirect(`/dashboard/budget?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
 }
 
 // Den gerade angezeigten Monat löschen. Man BLEIBT auf dem Monat – der zeigt
@@ -479,7 +479,7 @@ export async function deleteCurrentMonth(formData: FormData) {
     where: { householdId: ctx.household.id, isTemplate: false, year, month },
   });
 
-  revalidatePath("/dashboard");
+  revalidateBudget();
 }
 
 // Leert die Vorlage vollständig: Einträge UND Ausgaben-Spalten.
@@ -774,9 +774,8 @@ export async function updateProfileName(
     data: { name: parsed.data.name },
   });
 
-  // Der Anzeigename wird im Dashboard-Header aus der DB gelesen.
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/profil");
+  // Der Anzeigename (Avatar-Initiale) steht im Kopf jeder Dashboard-Seite.
+  revalidatePath("/dashboard", "layout");
   return { ok: "Anzeigename gespeichert." };
 }
 
@@ -847,8 +846,7 @@ export async function updateEmail(
     data: { email: parsed.data.email },
   });
 
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/profil");
+  revalidatePath("/dashboard", "layout");
   return { ok: "E-Mail-Adresse geändert. Beim nächsten Login gilt die neue Adresse." };
 }
 

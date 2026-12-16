@@ -7,6 +7,7 @@ export { Chip, SegmentedControl } from "./Chip";
 export { AmountField, TextField } from "./Field";
 export { ProgressBar, ProgressRing } from "./Progress";
 export { Sheet } from "./Sheet";
-export { TabBar } from "./TabBar";
+export { Skeleton, SkeletonScreen } from "./Skeleton";
+export { isNavItemActive, TabBar } from "./TabBar";
 export type { TabItem } from "./TabBar";
 export { cx } from "./cx";
