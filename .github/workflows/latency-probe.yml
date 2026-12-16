@@ -1,0 +1,25 @@
+name: Latency probe
+
+# Manual measurement of the slow first request after idle.
+# Run it from the Actions tab; the result table lands in the job summary.
+on:
+  workflow_dispatch:
+    inputs:
+      idle_minutes:
+        description: "Idle waits in minutes before each round (space separated)"
+        default: "0 6 12"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_URL: ${{ vars.APP_URL || 'https://monatsblick.vercel.app' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Probe
+        run: sh scripts/latency-probe.sh "$APP_URL" ${{ inputs.idle_minutes }} | tee -a "$GITHUB_STEP_SUMMARY"
