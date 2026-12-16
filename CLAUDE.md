@@ -13,7 +13,7 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 ## Stack
 
 - Next.js 16 (App Router, `proxy.ts` statt `middleware.ts`), TypeScript
-- Prisma 6 + PostgreSQL (Neon). **Bewusst Prisma 6**, nicht 7 (7 verlangt
+- Prisma 6 + PostgreSQL (Supabase, Frankfurt; bis 16.12.2026 Neon). **Bewusst Prisma 6**, nicht 7 (7 verlangt
   Driver-Adapter-Config, für den Einstieg zu komplex).
 - Auth.js v5 (NextAuth), Credentials-Provider (E-Mail/Passwort), JWT-Sessions.
 - Tailwind CSS v4 (klassenbasierter Dark-Mode via `@custom-variant`).
@@ -80,6 +80,14 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   `public` keine Rechte (`revoke all on schema public`): Die App spricht nur
   über Prisma mit der DB, und ohne das wären die Tabellen über die
   öffentliche REST-API lesbar.
+- **Rückweg Supabase → Neon (bis ca. 30.12.2026 möglich):** Production lief bis
+  16.12.2026 auf Neon (PostgreSQL 18); die Neon-DB bleibt 2 Wochen unverändert
+  als Fallback. Rückgängig machen = in Vercel die beiden Production-Env-Vars
+  `DATABASE_URL` und `DIRECT_URL` wieder auf die alten Neon-Werte setzen (Edu
+  hat sie in einer Notiz) und neu deployen. Achtung: Was danach auf Supabase
+  geschrieben wurde, ist auf Neon nicht vorhanden. Merkhilfe Ports:
+  `DATABASE_URL` = **6543** (Transaction-Pooler), `DIRECT_URL` = **5432**
+  (Session-Pooler).
 - **`/api/health`** (öffentlich, keine Nutzerdaten): ein `SELECT 1`, meldet
   Kaltstart der Function und DB-Laufzeit. Ziel des **Keepalive**
   (`.github/workflows/keepalive.yml`, alle 6 h; Supabase Free pausiert nach
@@ -313,7 +321,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **E-Mail-Änderung ohne Verifizierungs-Mail** (passwortgeschützt, sofort
   wirksam). Echte Verifizierung bräuchte einen Mail-Dienst (Resend/SMTP) +
   Token-Flow — bewusst vertagt.
-- **Deployment ist live** (Vercel + Neon, Production-Deploy bei jedem Merge
+- **Deployment ist live** (Vercel + Supabase, Production-Deploy bei jedem Merge
   nach `main`). Env-Vars in Vercel: `DATABASE_URL`, `DIRECT_URL`,
   `AUTH_SECRET` je einmal für Production und einmal für Preview (eigene
   Preview-DB, siehe oben). Migrationen laufen
