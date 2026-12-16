@@ -282,6 +282,18 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   (`MerchantGuess`), and turns a sure answer into a `CategoryRule`
   (`createMany` + `skipDuplicates`, never over a manual rule). Errors log
   the HTTP status only.
+- **Rules page** (`/dashboard/umsaetze/regeln`, `src/lib/category-rules.ts`,
+  actions in `category-rule-actions.ts`, UI `RuleList`, Edu chose grouped):
+  one section per target (plan column order, then Einnahme, Rücklage,
+  Ignorieren), count per rule, search from 8 rules. Changing a rule's target moves the
+  transactions that rule assigned (`ruleId`), in the month they count for;
+  a month without the new column sends them back to the inbox. Manual
+  assignments never move. Delete keeps existing assignments (FK SetNull),
+  toast offers undo (`restoreRule`). A rule pointing to a column the newest
+  month lacks is flagged in `warning`. Plan and merchant-list guesses never
+  create rules; rules from the optional Claude step show "Vorschlag von
+  Claude" (a `MerchantGuess` with the same key and column, no extra column).
+  Deleting one keeps the guess, so Claude is not asked again.
 - Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
   lower it).
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
