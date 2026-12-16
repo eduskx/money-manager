@@ -1,0 +1,26 @@
+name: Keepalive
+
+# Free database tiers pause idle projects (Supabase Free: after 7 days of low
+# activity). One real query a day through /api/health keeps the database
+# active. A failed run means the app or the database is down: GitHub emails
+# the repo owner about failed scheduled runs.
+#
+# Caveat: in a public repo GitHub disables scheduled workflows after 60 days
+# without repository activity. Re-enable it in the Actions tab if that happens.
+on:
+  schedule:
+    - cron: "17 5 * * *" # daily, 05:17 UTC (off the full hour, less queueing)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_URL: ${{ vars.APP_URL || 'https://monatsblick.vercel.app' }}
+    steps:
+      - name: Ping /api/health
+        run: |
+          curl -sS --fail --retry 3 --retry-delay 20 --max-time 30 "$APP_URL/api/health"
