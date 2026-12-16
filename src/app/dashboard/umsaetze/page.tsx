@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
@@ -6,17 +7,18 @@ import { hasRole } from "@/lib/household-roles";
 import { getMonth, isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/lib/month";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { prisma } from "@/lib/prisma";
+import { countRules } from "@/lib/category-rules";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSync } from "@/components/bank/BankSync";
-import { IconList } from "@/components/icons";
+import { IconChevronRight, IconList } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { ImportButton } from "@/components/transactions/ImportSheet";
 import { InboxList } from "@/components/transactions/InboxList";
 import { formatMonth } from "@/components/transactions/labels";
 import { TransactionList } from "@/components/transactions/TransactionList";
-import { Card } from "@/components/ui";
+import { Card, cx, focusRing } from "@/components/ui";
 
 // Umsätze tab (prototype C): first the inbox ("zu prüfen") across all
 // months, then the done transactions of the month in the month chip.
@@ -35,7 +37,7 @@ export default async function UmsaetzePage({
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, user, bank] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
@@ -44,6 +46,7 @@ export default async function UmsaetzePage({
     prisma.user.findUnique({ where: { id: session.user.id }, select: { isGuest: true } }),
     // Only members allowed to use bank sync get anything back here.
     canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
+    countRules(household.id),
   ]);
   const columns = budgetMonth
     ? await prisma.expenseColumn.findMany({
@@ -114,6 +117,25 @@ export default async function UmsaetzePage({
               </Card>
             )}
           </section>
+
+          {ruleCount > 0 && (
+            <Link
+              href="/dashboard/umsaetze/regeln"
+              className={cx(
+                "mt-6 flex min-h-14 items-center gap-3 rounded-card bg-surface px-4 py-3",
+                "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken",
+                focusRing,
+              )}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold">Regeln</span>
+                <span className="block text-caption text-muted">
+                  {ruleCount === 1 ? "1 Händler" : `${ruleCount} Händler`} ordnet Monatsblick automatisch zu
+                </span>
+              </span>
+              <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
+            </Link>
+          )}
         </>
       )}
     </div>
