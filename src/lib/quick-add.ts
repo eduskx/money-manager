@@ -1,6 +1,6 @@
 // Input rules of the add sheet (the "+" button). Client-safe: no Prisma.
-// Until imported transactions exist (session 7), the sheet creates a plain
-// entry in a month: an expense in one of its columns, or an income.
+// The sheet records a manual transaction (Ist) in a month: an expense in one
+// of its columns, or an income. The plan (entries) is not touched.
 
 import { z } from "zod";
 
@@ -68,4 +68,19 @@ export function parseQuickEntry(
       columnId: kind === "EXPENSE" ? (columnId ?? null) : null,
     },
   };
+}
+
+/**
+ * Booking date of a manual transaction for the month the sheet shows: today
+ * when that month is the current one, otherwise the last day of a past
+ * month or the first day of a future month (closest to today). UTC
+ * midnight, as stored in the `@db.Date` column.
+ */
+export function manualBookingDate(year: number, month: number, now: Date): Date {
+  const current = now.getFullYear() * 12 + now.getMonth();
+  const selected = year * 12 + (month - 1);
+  if (selected === current) {
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  }
+  return selected < current ? new Date(Date.UTC(year, month, 0)) : new Date(Date.UTC(year, month - 1, 1));
 }

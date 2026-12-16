@@ -125,3 +125,26 @@ describe("actualAmount", () => {
     expect(actualAmount("INCOME", 2450)).toBe(2450);
   });
 });
+
+describe("displayName", () => {
+  it("shows the merchant behind a PayPal debit", async () => {
+    const { displayName } = await import("./transaction-rules");
+    expect(displayName("PayPal Europe S.a.r.l. et Cie S.C.A", "1040 PP.4711.PP . Shop, Ihr Einkauf bei Beispiel Shop")).toBe("Beispiel Shop");
+    expect(displayName("PayPal Europe S.a.r.l. et Cie S.C.A", "Abbuchung")).toBe("PayPal Europe S.a.r.l. et Cie S.C.A");
+    expect(displayName("REWE Markt GmbH", null)).toBe("REWE Markt GmbH");
+    expect(displayName(null, null)).toBeNull();
+  });
+});
+
+describe("closestColumnByAmount", () => {
+  it("picks the column with the most similar typical amount", async () => {
+    const { closestColumnByAmount } = await import("./transaction-rules");
+    const history = new Map([
+      ["fixkosten", [-890, -62, -13.99, -10.99]],
+      ["essen", [-48.2, -23.75, -31.4]],
+    ]);
+    expect(closestColumnByAmount(-4.8, history)).toBe("essen");
+    expect(closestColumnByAmount(-950, history)).toBe("fixkosten");
+    expect(closestColumnByAmount(-10, new Map())).toBeNull();
+  });
+});

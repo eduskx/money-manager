@@ -89,6 +89,44 @@ export function merchantKey(
   return normalizeMerchant(counterparty);
 }
 
+/**
+ * Name to show for a transaction: the real merchant for PayPal debits
+ * ("Beispiel Shop" instead of "PayPal Europe S.a.r.l. et Cie S.C.A").
+ */
+export function displayName(
+  counterparty: string | null | undefined,
+  purpose: string | null | undefined,
+): string | null {
+  if (counterparty && INTERMEDIARIES.test(counterparty)) {
+    const merchant = purpose?.match(PURCHASE_AT)?.[1]?.trim();
+    if (merchant) return merchant;
+  }
+  return counterparty?.trim() || null;
+}
+
+/**
+ * The column whose typical amount is closest to `amount` (median, compared
+ * on a log scale: 5 € vs 50 € is as far as 50 € vs 500 €). Used for the
+ * inbox suggestion when the merchant is new: a 4,80 € bakery lands next to
+ * the groceries rather than next to the rent. Null without history.
+ */
+export function closestColumnByAmount(amount: number, history: ReadonlyMap<string, number[]>): string | null {
+  const target = Math.log(Math.max(Math.abs(amount), 0.01));
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  for (const [name, amounts] of history) {
+    if (amounts.length === 0) continue;
+    const sorted = amounts.map((a) => Math.abs(a)).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const distance = Math.abs(Math.log(Math.max(median, 0.01)) - target);
+    if (distance < bestDistance) {
+      best = name;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 /** `YYYY-MM-DD` → its budget month. */
 export function monthOfIsoDate(iso: string): { year: number; month: number } {
   const [year, month] = iso.split("-").map(Number);

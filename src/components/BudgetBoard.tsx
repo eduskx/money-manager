@@ -32,12 +32,15 @@ export function BudgetBoard({
   carry = null,
   carryLabel = "Vormonat",
   scope,
+  actuals,
 }: {
   monthId: string;
   view: MonthView;
   totals: Totals;
   carry?: number | null;
   carryLabel?: string;
+  /** Actual spending per column id (real months only, not the template). */
+  actuals?: Record<string, number>;
   // Der Klapp-Bereich: "dashboard" oder "vorlage". Er steckt in jedem Schlüssel,
   // damit der Klappzustand seitenweit gilt – im Dashboard über alle Monate
   // hinweg (die Monate hängen also zusammen), aber getrennt von der Vorlage.
@@ -238,6 +241,7 @@ export function BudgetBoard({
                   monthId={monthId}
                   sum={sum}
                   share={share(sum)}
+                  actual={actuals ? (actuals[c.id] ?? 0) : undefined}
                   collapsible
                   collapseKey={columnKey(c.name)}
                 />

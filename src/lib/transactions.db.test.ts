@@ -399,3 +399,31 @@ describe("authorization (server actions)", () => {
     expect(await countInbox(home.id)).toBe(5);
   });
 });
+
+describe("guest demo statement", () => {
+  it("parses as a DKB export and the demo rules assign most of a full month", async () => {
+    const { buildDemoStatement, DEMO_RULES } = await import("@/lib/demo-statement");
+    const { merchantKey } = await import("@/lib/transaction-rules");
+    const march = await prisma.month.create({ data: { householdId: home.id, year: 2026, month: 3 } });
+    await prisma.expenseColumn.createMany({
+      data: [
+        { monthId: march.id, name: "Fixkosten" },
+        { monthId: march.id, name: "Einkäufe / Essen / Leben" },
+      ],
+    });
+    await prisma.categoryRule.createMany({
+      data: DEMO_RULES.map((r) => ({
+        householdId: home.id,
+        key: merchantKey(r.counterparty, null) ?? "",
+        label: r.counterparty,
+        section: r.section,
+        columnName: "columnName" in r ? r.columnName : null,
+      })),
+    });
+
+    const text = buildDemoStatement(2026, 3, new Date(2026, 5, 1));
+    const summary = await importStatement({ householdId: home.id, userId: anna.id, bytes: Buffer.from(text) });
+    expect(summary).toMatchObject({ source: "dkb-giro", added: 12, autoAssigned: 8 });
+    expect(await countInbox(home.id)).toBe(4);
+  });
+});

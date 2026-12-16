@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
-import { Prisma, Section, type Palette } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+
+import { Prisma, Section, TransactionSource, type Palette } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
 import { readAmountInput } from "@/lib/calc";
-import { parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
+import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
   importMonthFromTemplate,
   isMonthAfter,
@@ -18,6 +20,7 @@ import {
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
+import { applyRules } from "@/lib/transactions";
 import {
   deleteSoleHouseholds,
   getActiveHousehold,
@@ -439,6 +442,8 @@ export async function importTemplate(formData: FormData) {
     year,
     month,
   );
+  // Waiting transactions of this month can now find their columns.
+  await applyRules(prisma, ctx.household.id);
   revalidateBudget();
 }
 
@@ -985,8 +990,8 @@ export async function loadQuickAddOptions(
   return target ? { status: "ready", columns: target.columns } : { status: "missing" };
 }
 
-// Legt aus dem Sheet einen Eintrag im gewählten Monat des aktiven Haushalts
-// an: Ausgabe in eine Spalte oder Einnahme. Gibt anders als die übrigen
+// Legt aus dem Sheet einen manuellen Umsatz im gewählten Monat des aktiven
+// Haushalts an: Ausgabe in eine Spalte oder Einnahme. Gibt anders als die übrigen
 // Actions einen Zustand zurück, weil das Sheet Erfolg und Fehler anzeigt.
 export async function addQuickEntry(
   _prev: QuickAddState,
@@ -1024,24 +1029,20 @@ export async function addQuickEntry(
     return { status: "error", message: "Diese Spalte gibt es nicht mehr." };
   }
 
-  const section = e.kind === "EXPENSE" ? Section.EXPENSE : Section.INCOME;
-  const last = await prisma.entry.aggregate({
-    where:
-      section === Section.EXPENSE
-        ? { monthId: target.id, columnId: e.columnId }
-        : { monthId: target.id, section },
-    _max: { position: true },
-  });
-
-  await prisma.entry.create({
+  // Since session 7 the "+" records what really happened: a manual
+  // transaction (Ist), assigned right away. The plan stays as it is.
+  await prisma.transaction.create({
     data: {
+      householdId: ctx.household.id,
+      createdById: ctx.userId,
+      source: TransactionSource.MANUAL,
+      externalId: `manual:${randomUUID()}`,
+      bookingDate: manualBookingDate(e.year, e.month, new Date()),
+      amount: new Prisma.Decimal((e.kind === "EXPENSE" ? -e.amount : e.amount).toFixed(2)),
+      counterparty: e.label,
       monthId: target.id,
-      section,
+      section: e.kind === "EXPENSE" ? Section.EXPENSE : Section.INCOME,
       columnId: e.columnId,
-      label: e.label,
-      amount: new Prisma.Decimal(e.amount.toFixed(2)),
-      formula: e.formula,
-      position: (last._max.position ?? -1) + 1,
     },
   });
 

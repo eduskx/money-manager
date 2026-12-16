@@ -272,16 +272,25 @@ describe("the add sheet (quick entry)", () => {
   const expense = () =>
     form({ kind: "EXPENSE", year: 2026, month: 12, label: "Bäcker", amount: "4,50", columnId: data.column.id });
 
-  it("lets an editor add an expense to a column of the active household", async () => {
+  it("lets an editor record an expense (a manual transaction) in a column of the active household", async () => {
     actAs(ben.id);
     const options = await loadQuickAddOptions(2026, 12);
     expect(options).toEqual({ status: "ready", columns: [{ id: data.column.id, name: "Fixkosten" }] });
 
     const result = await addQuickEntry(idle, expense());
     expect(result.status).toBe("saved");
-    const row = await prisma.entry.findFirstOrThrow({ where: { label: "Bäcker" } });
-    expect(row).toMatchObject({ monthId: data.month.id, columnId: data.column.id, section: "EXPENSE" });
-    expect(Number(row.amount)).toBe(4.5);
+    const row = await prisma.transaction.findFirstOrThrow({ where: { counterparty: "Bäcker" } });
+    expect(row).toMatchObject({
+      householdId: shared.id,
+      source: "MANUAL",
+      monthId: data.month.id,
+      columnId: data.column.id,
+      section: "EXPENSE",
+      createdById: ben.id,
+    });
+    expect(Number(row.amount)).toBe(-4.5);
+    // The plan stays as it was.
+    expect(await prisma.entry.count({ where: { monthId: data.month.id } })).toBe(1);
   });
 
   it("reports a month that does not exist yet", async () => {
@@ -295,7 +304,7 @@ describe("the add sheet (quick entry)", () => {
     actAs(vera.id);
     expect(await loadQuickAddOptions(2026, 12)).toEqual({ status: "readonly" });
     expect((await addQuickEntry(idle, expense())).status).toBe("error");
-    expect(await prisma.entry.count({ where: { monthId: data.month.id } })).toBe(1);
+    expect(await prisma.transaction.count()).toBe(0);
   });
 
   it("never writes into another household's column", async () => {
@@ -304,7 +313,7 @@ describe("the add sheet (quick entry)", () => {
     // Mallory's own December exists, but the column id belongs to "Wir zwei".
     const result = await addQuickEntry(idle, expense());
     expect(result).toEqual({ status: "error", message: "Diese Spalte gibt es nicht mehr." });
-    expect(await prisma.entry.count({ where: { label: "Bäcker" } })).toBe(0);
+    expect(await prisma.transaction.count()).toBe(0);
   });
 });
 
@@ -333,6 +342,11 @@ describe("guest seed", () => {
     expect(active.role).toBe("OWNER");
     expect(await prisma.month.count({ where: { householdId: active.id } })).toBeGreaterThan(1);
     expect(await prisma.savingsAccount.count({ where: { householdId: active.id } })).toBe(1);
+    // Demo transactions through the real import path, most assigned by rules.
+    const transactions = await prisma.transaction.findMany({ where: { householdId: active.id } });
+    expect(transactions.length).toBeGreaterThan(0);
+    expect(transactions.some((t) => t.ruleId !== null)).toBe(true);
+    expect(await prisma.categoryRule.count({ where: { householdId: active.id } })).toBe(7);
   });
 });
 

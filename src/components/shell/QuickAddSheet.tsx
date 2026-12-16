@@ -16,9 +16,9 @@ const KINDS = [
 ] as const;
 
 /**
- * The add sheet behind the "+" button (prototype C). Until imported
- * transactions exist it creates an entry in the month the page shows
- * (?y=&m=, otherwise the current month): an expense in a column or an income.
+ * The add sheet behind the "+" button (prototype C). It records a manual
+ * transaction (Ist) in the month the page shows (?y=&m=, otherwise the
+ * current month): an expense in a column or an income. The plan stays.
  * It loads the month's columns when it opens, because the button lives in
  * the layout and does not know the page's data.
  */
@@ -83,7 +83,7 @@ export function QuickAddSheet({
   const noColumns = kind === "EXPENSE" && options?.status === "ready" && columns.length === 0;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Neuer Eintrag">
+    <Sheet open={open} onClose={onClose} title="Neuer Umsatz">
       <p className="mx-1 -mt-1 mb-4 text-caption text-muted">für {monthLabel}</p>
 
       {options === null || (loading && options.status !== "ready") ? (
@@ -110,7 +110,7 @@ export function QuickAddSheet({
           <input type="hidden" name="month" value={month} />
           {kind === "EXPENSE" && columnId && <input type="hidden" name="columnId" value={columnId} />}
 
-          <SegmentedControl label="Art des Eintrags" options={KINDS} value={kind} onChange={setKind} />
+          <SegmentedControl label="Art des Umsatzes" options={KINDS} value={kind} onChange={setKind} />
 
           <AmountField
             label="Betrag in Euro"

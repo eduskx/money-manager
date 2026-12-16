@@ -1,30 +1,115 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 
+import { auth } from "@/auth";
+import { getActiveHousehold } from "@/lib/household";
+import { hasRole } from "@/lib/household-roles";
+import { getMonth, isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/lib/month";
+import { monthQuery, parseMonthParams } from "@/lib/month-params";
+import { prisma } from "@/lib/prisma";
+import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
 import { IconList } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
-import { buttonClasses, Card } from "@/components/ui";
+import { MonthChip } from "@/components/shell/MonthChip";
+import { ImportButton } from "@/components/transactions/ImportSheet";
+import { InboxList } from "@/components/transactions/InboxList";
+import { formatMonth } from "@/components/transactions/labels";
+import { TransactionList } from "@/components/transactions/TransactionList";
+import { Card } from "@/components/ui";
 
-// Umsätze tab. Imported transactions and the review inbox arrive with the
-// CSV import (session 7); until then this is the designed empty state, with
-// the way to where amounts are entered today.
-export default function UmsaetzePage() {
+// Umsätze tab (prototype C): first the inbox ("zu prüfen") across all
+// months, then the done transactions of the month in the month chip.
+export default async function UmsaetzePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ y?: string; m?: string }>;
+}) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+
+  const now = new Date();
+  const { year, month } = parseMonthParams(await searchParams, now);
+  const max = maxSelectableMonth();
+  if (isMonthAfter(year, month, max)) redirect(`/dashboard/umsaetze${monthQuery(max)}`);
+
+  const household = await getActiveHousehold(session.user.id);
+  const canEdit = hasRole(household.role, "EDITOR");
+  const [inbox, list, budgetMonth, chain, any, user] = await Promise.all([
+    loadInbox(household.id),
+    loadMonthTransactions(household.id, year, month),
+    getMonth(household.id, year, month),
+    loadMonthChain(household.id, household.carryOver),
+    hasTransactions(household.id),
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { isGuest: true } }),
+  ]);
+  const columns = budgetMonth
+    ? await prisma.expenseColumn.findMany({
+        where: { monthId: budgetMonth.id },
+        select: { id: true, name: true },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      })
+    : null;
+  const isGuest = Boolean(user?.isGuest);
+
   return (
     <div className="mx-auto max-w-[640px]">
-      <AppHeader />
-      <h1 className="mx-1 mt-6 text-title">Umsätze</h1>
-      <Card padding="lg" className="mt-4 text-center">
-        <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
-          <IconList className="h-7 w-7" />
-        </span>
-        <h2 className="mt-4 text-section">Noch keine Umsätze</h2>
-        <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
-          Bald holt Monatsblick deine Umsätze aus der Bank oder einer CSV-Datei. Bis dahin trägst du
-          Beträge im Budget ein.
-        </p>
-        <Link href="/dashboard/budget" className={buttonClasses({ block: true, className: "mt-5" })}>
-          Zum Budget
-        </Link>
-      </Card>
+      <AppHeader
+        tool={
+          <MonthChip
+            year={year}
+            month={month}
+            maxYear={max.year}
+            maxMonth={max.month}
+            generatedKeys={Array.from(chain.keys())}
+          />
+        }
+      />
+      <div className="mx-1 mt-6 flex items-center justify-between gap-3">
+        <h1 className="text-title">Umsätze</h1>
+        {any && canEdit && <ImportButton showSample={isGuest} />}
+      </div>
+
+      {!any ? (
+        <Card padding="lg" className="mt-4 text-center">
+          <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
+            <IconList className="h-7 w-7" />
+          </span>
+          <h2 className="mt-4 text-section">Noch keine Umsätze</h2>
+          <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
+            Hol sie aus deiner Bank, dann musst du nichts mehr abtippen.
+          </p>
+          {canEdit && (
+            <div className="mt-5">
+              <ImportButton variant="primary" block showSample={isGuest} />
+            </div>
+          )}
+        </Card>
+      ) : (
+        <>
+          {inbox.total > 0 && (
+            <section aria-labelledby="inbox-heading" className="mt-4">
+              <h2 id="inbox-heading" className="mx-1 mb-2.5 text-callout font-semibold text-muted">
+                {inbox.total === 1 ? "1 Umsatz zu prüfen" : `${inbox.total} Umsätze zu prüfen`}
+              </h2>
+              <InboxList items={inbox.items} readOnly={!canEdit} />
+            </section>
+          )}
+
+          <section aria-labelledby="list-heading" className="mt-6">
+            <h2 id="list-heading" className="mx-1 mb-2.5 text-section">
+              {formatMonth(year, month)}
+            </h2>
+            {list.length > 0 ? (
+              <TransactionList items={list} year={year} month={month} columns={columns} readOnly={!canEdit} />
+            ) : (
+              <Card className="text-callout text-muted">
+                {inbox.total > 0
+                  ? "Noch nichts zugeordnet. Was du oben zuordnest, erscheint hier."
+                  : "In diesem Monat gibt es keine Umsätze."}
+              </Card>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

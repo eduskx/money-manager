@@ -15,6 +15,9 @@ import {
   templateHasEntries,
 } from "@/lib/month";
 import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
+import { hasRole } from "@/lib/household-roles";
+import { loadInbox, loadMonthActuals } from "@/lib/transactions";
+import { InboxList } from "@/components/transactions/InboxList";
 import { ImportTemplateTile } from "@/components/ImportTemplateTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { IconChevronRight, IconHome } from "@/components/icons";
@@ -26,8 +29,8 @@ const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 
 // Start (prototype C): one number up top. The ring shows how much of the
 // income is already planned, its centre what stays free this month. Below
-// it the key figures and the plan per expense column. Editing happens in
-// the Budget tab; this page only reads.
+// it the key figures, the first transaction to review, and plan against
+// actual per expense column. Editing happens in the Budget and Umsätze tabs.
 export default async function StartPage({
   searchParams,
 }: {
@@ -48,7 +51,11 @@ export default async function StartPage({
     loadMonthChain(household.id, household.carryOver),
     templateHasEntries(household.id),
   ]);
-  const view = budgetMonth ? await loadMonthView(budgetMonth.id) : null;
+  const [view, actuals, inbox] = await Promise.all([
+    budgetMonth ? loadMonthView(budgetMonth.id) : null,
+    budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
+    loadInbox(household.id, 1),
+  ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
 
@@ -99,30 +106,31 @@ export default async function StartPage({
             />
             <div className="mt-5 grid grid-cols-3 gap-2">
               <StatTile label="Einnahmen" value={formatEuro(comp.income)} className="lg:bg-sunken" />
-              <StatTile label="Ausgaben" value={formatEuro(comp.ausgaben)} className="lg:bg-sunken" />
+              <StatTile label="Ausgegeben" value={formatEuro(actuals?.expenses ?? 0)} className="lg:bg-sunken" />
               <StatTile
                 label="Verplant"
                 value={comp.income > 0 ? `${Math.round(((comp.ausgaben + comp.ruecklagen) / comp.income) * 100)} %` : "–"}
                 className="lg:bg-sunken"
               />
             </div>
+            <InboxTeaser items={inbox.items} total={inbox.total} readOnly={!hasRole(household.role, "EDITOR")} />
           </section>
 
           <section aria-labelledby="plan-heading" className="mt-6 lg:mt-0">
             <h2 id="plan-heading" className="mx-1 mb-3 text-section lg:sr-only">
-              Plan
+              Plan und Ist
             </h2>
             <Card padding="lg" className="flex flex-col gap-4">
               {view.columns.map((c) => (
                 <PlanRow
                   key={c.id}
                   name={c.name}
-                  amount={c.entries.reduce((sum, e) => sum + e.amount, 0)}
-                  income={comp.income}
+                  plan={c.entries.reduce((sum, e) => sum + e.amount, 0)}
+                  actual={actuals?.byColumn[c.id] ?? 0}
                 />
               ))}
               {comp.ruecklagen > 0 && (
-                <PlanRow name="Rücklagen" amount={comp.ruecklagen} income={comp.income} />
+                <PlanRow name="Rücklagen" plan={comp.ruecklagen} actual={actuals?.ruecklagen ?? 0} />
               )}
               <Link
                 href={`/dashboard/budget${monthQuery(selected)}`}
@@ -168,21 +176,61 @@ function Hero({
   );
 }
 
-function PlanRow({ name, amount, income }: { name: string; amount: number; income: number }) {
-  const share = income > 0 ? Math.round((amount / income) * 100) : 0;
+/**
+ * Plan against actual for one column (prototype C): the bar fills with
+ * what was spent, the right side says what is left or how far over. Over
+ * plan is amber, never red.
+ */
+function PlanRow({ name, plan, actual }: { name: string; plan: number; actual: number }) {
+  const over = actual > plan;
+  const rest = over ? `${formatEuro(actual - plan)} drüber` : `${formatEuro(plan - actual)} übrig`;
   return (
     <div>
       <div className="flex justify-between gap-3 text-callout">
         <span className="min-w-0 truncate font-semibold">{name}</span>
-        <span className="shrink-0 tabular-nums">{formatEuro(amount)}</span>
+        <span className={cx("shrink-0 tabular-nums", over ? "font-semibold text-warning" : "text-muted")}>{rest}</span>
       </div>
       <ProgressBar
-        value={amount}
-        max={income}
+        value={actual}
+        max={plan}
         label={name}
-        valueText={`${formatEuro(amount)}, ${share} % der Einnahmen`}
+        valueText={`${formatEuro(actual)} von ${formatEuro(plan)} ausgegeben, ${rest}`}
         className="mt-2"
       />
+      <div className="mt-1 text-caption text-faint tabular-nums">
+        {formatEuro(actual)} von {formatEuro(plan)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The first transaction to review, right on the start page (prototype C),
+ * or a calm "all done" once the inbox is empty. Hidden while the household
+ * has never had a transaction.
+ */
+function InboxTeaser({
+  items,
+  total,
+  readOnly,
+}: {
+  items: Awaited<ReturnType<typeof loadInbox>>["items"];
+  total: number;
+  readOnly: boolean;
+}) {
+  if (total === 0) return null;
+  return (
+    <div className="mt-5">
+      <div className="mx-1 mb-2 flex items-center justify-between">
+        <h2 className="text-body font-bold">{total === 1 ? "1 Umsatz zu prüfen" : `${total} Umsätze zu prüfen`}</h2>
+        <Link
+          href="/dashboard/umsaetze"
+          className={cx("flex min-h-11 items-center rounded-field px-2 text-callout font-semibold text-accent hover:bg-sunken", focusRing)}
+        >
+          Alle
+        </Link>
+      </div>
+      <InboxList items={items} limit={1} readOnly={readOnly} large />
     </div>
   );
 }
@@ -199,7 +247,7 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
       </p>
       <ol className="mt-5 flex flex-col gap-2">
         <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Ausgaben-Spalten als Vorlage" current />
-        <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="Bald: Bank verbinden oder CSV importieren" />
+        <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="CSV-Export deiner Bank importieren" />
         <Step
           n={3}
           href={canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt"}

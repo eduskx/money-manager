@@ -34,6 +34,7 @@ export function BudgetColumn({
   monthId,
   sum,
   share,
+  actual,
   column,
   collapsible = false,
   collapseKey = "",
@@ -44,6 +45,9 @@ export function BudgetColumn({
   monthId: string;
   sum?: number; // gesetzt => Summenzeile unten anzeigen
   share?: number; // gesetzt => Anteilsbalken unter dem Kopf anzeigen
+  // Set => an "Ist" line under the sum: what the assigned transactions
+  // really spent. Amber when it exceeds the plan, never red.
+  actual?: number;
   column?: { id: string; name: string };
   collapsible?: boolean;
   collapseKey?: string;
@@ -160,6 +164,14 @@ export function BudgetColumn({
           </span>
           <span className="text-[15px] font-bold tabular-nums">
             {formatEuro(sum)}
+          </span>
+        </div>
+      )}
+      {typeof sum === "number" && typeof actual === "number" && (
+        <div className="flex items-baseline justify-between gap-2 pt-1">
+          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted">Ist</span>
+          <span className={`text-[13px] font-semibold tabular-nums ${actual > sum ? "text-warning" : "text-muted"}`}>
+            {formatEuro(actual)}
           </span>
         </div>
       )}
