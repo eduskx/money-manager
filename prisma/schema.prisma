@@ -81,7 +81,9 @@ model User {
   invitesCreated  HouseholdInvite[] @relation("InviteCreatedBy")
   invitesAccepted HouseholdInvite[] @relation("InviteAcceptedBy")
 
-  transactionsCreated Transaction[] @relation("TransactionCreatedBy")
+  transactionsCreated Transaction[]    @relation("TransactionCreatedBy")
+  bankConnections     BankConnection[]
+  bankCredential      BankCredential?
 
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
@@ -119,6 +121,7 @@ model Household {
   activeFor       User[]            @relation("ActiveHousehold")
   transactions    Transaction[]
   categoryRules   CategoryRule[]
+  bankConnections BankConnection[]
 }
 
 // Verbindet einen Nutzer mit einem Haushalt, samt Rolle.
@@ -255,6 +258,8 @@ enum TransactionSource {
   DKB_GIRO
   DKB_CARD
   PAYPAL
+  // Fetched from the bank through Enable Banking (session 8).
+  BANK_SYNC
 }
 
 // What a transaction means for the budget (see src/lib/import/types.ts).
@@ -346,6 +351,82 @@ model CategoryRule {
   transactions Transaction[]
 
   @@unique([householdId, key])
+}
+
+// -----------------------------------------------------------------------------
+// Bank sync (session 8): accounts linked through Enable Banking
+// -----------------------------------------------------------------------------
+
+// A member's own Enable Banking application: its id and RSA private key.
+// Enable Banking's free mode is for a private person's own accounts, so
+// every person brings their own app; nobody's bank is read with someone
+// else's key. The key is stored encrypted with BANK_ENCRYPTION_KEY
+// (src/lib/bank/crypto.ts) and never leaves the server.
+model BankCredential {
+  id               String   @id @default(cuid())
+  appId            String
+  privateKeySealed String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// One bank consent (PSD2) of one member, feeding one household. Enable
+// Banking's free mode only allows a private person's OWN accounts, so a
+// connection belongs to the member who authorized it: only they may sync,
+// renew or remove it (see src/lib/bank/sync.ts).
+//
+// The session id is a credential (together with the member's app key it
+// reads the account), so it is stored encrypted (src/lib/bank/crypto.ts).
+model BankConnection {
+  id              String    @id @default(cuid())
+  // Enable Banking's bank ("ASPSP") name and country, e.g. "DKB", "DE".
+  aspspName       String
+  aspspCountry    String
+  sessionIdSealed String
+  // End of the consent. After it, the member renews (new bank approval).
+  validUntil      DateTime
+  // Set when the bank or Enable Banking reported the consent as no longer
+  // valid before validUntil (revoked at the bank, expired early).
+  invalidSince    DateTime?
+  lastSyncedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  accounts BankAccount[]
+
+  @@unique([householdId, userId, aspspName, aspspCountry])
+  @@index([userId])
+}
+
+// One account of a connection. Matched across renewals by Enable Banking's
+// identification hash, because the account uid changes with every session.
+model BankAccount {
+  id                 String    @id @default(cuid())
+  identificationHash String
+  // Enable Banking's account uid for the current session (encrypted, it is
+  // the handle that reads the transactions).
+  uidSealed          String
+  iban               String?
+  name               String?
+  currency           String?
+  // Latest booking date stored so far; the next sync starts a few days
+  // before it (late bookings), the dedup key absorbs the overlap.
+  syncedThrough      DateTime? @db.Date
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  connectionId String
+  connection   BankConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, identificationHash])
 }
 
 // -----------------------------------------------------------------------------

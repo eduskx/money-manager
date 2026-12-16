@@ -1,0 +1,234 @@
+"use server";
+
+// Server actions for bank sync. Logic lives in sync.ts; this file checks
+// who is asking and validates input. Every action is a no-op for users
+// without bank sync (see bankContext).
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { prisma } from "@/lib/prisma";
+
+import {
+  bankContext,
+  encodeState,
+  psuContext,
+  STATE_COOKIE,
+  STATE_COOKIE_MAX_AGE,
+  STATE_COOKIE_PATH,
+} from "./context";
+import { connectionState, type ConnectionState } from "./status";
+import {
+  beginConnection,
+  disconnect,
+  listBanks,
+  removeCredential,
+  saveCredential,
+  syncMyConnections,
+  type SyncSummary,
+} from "./sync";
+
+/** Automatic sync when a page opens: at most every 4 hours. */
+const AUTO_SYNC_INTERVAL_MS = 4 * 60 * 60 * 1000;
+/** "Jetzt abrufen": at most once a minute (gentle on the bank). */
+const MANUAL_SYNC_INTERVAL_MS = 60 * 1000;
+/** A PEM key is a few KB; anything far larger is not one. */
+const MAX_KEY_BYTES = 20_000;
+
+function revalidateDashboard() {
+  revalidatePath("/dashboard", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Status (for the UI)
+// ---------------------------------------------------------------------------
+
+export type BankStatus =
+  | { enabled: false }
+  | {
+      enabled: true;
+      hasCredential: boolean;
+      connections: {
+        id: string;
+        bank: string;
+        accounts: { name: string | null; iban: string | null }[];
+        state: ConnectionState;
+        lastSyncedAt: Date | null;
+      }[];
+    };
+
+export async function loadBankStatus(): Promise<BankStatus> {
+  const ctx = await bankContext();
+  if (!ctx) return { enabled: false };
+  const [credential, connections] = await Promise.all([
+    prisma.bankCredential.findUnique({ where: { userId: ctx.userId }, select: { id: true } }),
+    prisma.bankConnection.findMany({
+      where: { userId: ctx.userId, householdId: ctx.household.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        aspspName: true,
+        validUntil: true,
+        invalidSince: true,
+        lastSyncedAt: true,
+        accounts: { select: { name: true, iban: true }, orderBy: { createdAt: "asc" } },
+      },
+    }),
+  ]);
+  return {
+    enabled: true,
+    hasCredential: credential !== null,
+    connections: connections.map((c) => ({
+      id: c.id,
+      bank: c.aspspName,
+      accounts: c.accounts,
+      state: connectionState(c),
+      lastSyncedAt: c.lastSyncedAt,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Credential
+// ---------------------------------------------------------------------------
+
+export type CredentialState =
+  | { status: "idle" }
+  | { status: "saved" }
+  | { status: "error"; message: string };
+
+const credentialSchema = z.object({
+  appId: z.string().trim().min(1).max(100),
+});
+
+export async function saveBankCredential(
+  _prev: CredentialState,
+  formData: FormData,
+): Promise<CredentialState> {
+  const ctx = await bankContext();
+  if (!ctx) return { status: "error", message: "Bank-Sync ist für dein Konto nicht freigeschaltet." };
+
+  const parsed = credentialSchema.safeParse({ appId: formData.get("appId") });
+  if (!parsed.success) return { status: "error", message: "Bitte gib die Application ID ein." };
+
+  const file = formData.get("keyFile");
+  const pasted = formData.get("privateKey");
+  let pem = typeof pasted === "string" ? pasted : "";
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_KEY_BYTES) return { status: "error", message: "Das ist keine Schlüsseldatei." };
+    pem = await file.text();
+  }
+  if (!pem.trim()) return { status: "error", message: "Bitte lade die .pem-Datei hoch." };
+
+  const result = await saveCredential(
+    { userId: ctx.userId, appId: parsed.data.appId, privateKeyPem: pem },
+    { config: ctx.config },
+  );
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "app-id"
+          ? "Die Application ID sieht nicht richtig aus."
+          : "Die Datei ist kein gültiger privater RSA-Schlüssel.",
+    };
+  }
+  revalidateDashboard();
+  return { status: "saved" };
+}
+
+export async function removeBankCredential(): Promise<void> {
+  const ctx = await bankContext();
+  if (!ctx) return;
+  await removeCredential(ctx.userId, { config: ctx.config });
+  revalidateDashboard();
+}
+
+// ---------------------------------------------------------------------------
+// Connect, sync, disconnect
+// ---------------------------------------------------------------------------
+
+const countrySchema = z.string().regex(/^[A-Z]{2}$/);
+
+/** Bank names for the picker. Empty when there is no credential yet. */
+export async function loadBankOptions(country = "DE"): Promise<string[]> {
+  const ctx = await bankContext();
+  const parsed = countrySchema.safeParse(country);
+  if (!ctx || !parsed.success) return [];
+  const banks = await listBanks(ctx.userId, parsed.data, { config: ctx.config });
+  return (banks ?? []).map((b) => b.name).sort((a, b) => a.localeCompare(b, "de"));
+}
+
+export type ConnectState = { status: "idle" } | { status: "error"; message: string };
+
+const connectSchema = z.object({
+  bank: z.string().trim().min(1).max(200),
+  country: countrySchema.default("DE"),
+});
+
+/** Starts the bank approval and sends the member to their bank. */
+export async function startBankConnection(
+  _prev: ConnectState,
+  formData: FormData,
+): Promise<ConnectState> {
+  const ctx = await bankContext();
+  if (!ctx) return { status: "error", message: "Bank-Sync ist für dein Konto nicht freigeschaltet." };
+  const parsed = connectSchema.safeParse({
+    bank: formData.get("bank"),
+    country: formData.get("country") ?? undefined,
+  });
+  if (!parsed.success) return { status: "error", message: "Bitte wähle eine Bank." };
+
+  const result = await beginConnection(
+    { userId: ctx.userId, householdId: ctx.household.id, aspspName: parsed.data.bank, country: parsed.data.country },
+    { config: ctx.config },
+  );
+  if (!result.ok) {
+    const message = {
+      "no-credential": "Hinterlege zuerst deine Enable-Banking-App.",
+      "unknown-bank": "Diese Bank kennen wir nicht.",
+      "not-allowed": "Als Betrachter kannst du keine Bank verbinden.",
+    }[result.reason];
+    return { status: "error", message };
+  }
+
+  (await cookies()).set(STATE_COOKIE, encodeState({ state: result.state, householdId: ctx.household.id }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: STATE_COOKIE_PATH,
+    maxAge: STATE_COOKIE_MAX_AGE,
+  });
+  redirect(result.url);
+}
+
+/**
+ * Fetches new transactions of the member's own connections in the active
+ * household. `auto` = triggered by opening a page (rarely), otherwise the
+ * member pressed "Jetzt abrufen".
+ */
+export async function syncBank(auto = false): Promise<SyncSummary | null> {
+  const ctx = await bankContext();
+  if (!ctx) return null;
+  const summary = await syncMyConnections(
+    {
+      userId: ctx.userId,
+      householdId: ctx.household.id,
+      psu: await psuContext(),
+      minIntervalMs: auto ? AUTO_SYNC_INTERVAL_MS : MANUAL_SYNC_INTERVAL_MS,
+    },
+    { config: ctx.config },
+  );
+  if (summary.added > 0) revalidateDashboard();
+  return summary;
+}
+
+export async function disconnectBank(connectionId: string): Promise<void> {
+  const ctx = await bankContext();
+  if (!ctx || typeof connectionId !== "string") return;
+  if (await disconnect({ userId: ctx.userId, connectionId }, { config: ctx.config })) {
+    revalidateDashboard();
+  }
+}

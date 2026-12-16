@@ -265,6 +265,29 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
   `2mb` in `next.config.ts`. Never log file contents.
 
+**Bank sync (`src/lib/bank/`, session 8, Enable Banking)**
+- Enable Banking's free "restricted production" mode: personal use, OWN
+  linked accounts only (Terms 2026-01-09). Therefore **every person brings
+  their own Enable Banking app** (`BankCredential`: app id + RSA key, sealed
+  with AES-256-GCM, key `BANK_ENCRYPTION_KEY` in Vercel env only, AAD binds
+  each value to its row). Decided with Edu 2026-12-16.
+- Off unless `BANK_ENCRYPTION_KEY` is set; only `BANK_SYNC_EMAILS` may use it
+  (no guests). Setup steps: `docs/bank-sync.md`.
+- `BankConnection` = one consent (household + owner + bank), session id
+  sealed. `BankAccount` matched across renewals by `identificationHash`;
+  the externalId uses it too (`bank:<hash53>:ref:<entry_reference>`, content
+  hash fallback), so reconnecting never duplicates.
+- Only the **owner** syncs, renews, removes; must still be EDITOR. Sync is
+  **user-initiated only** (PSU headers, no cron: Terms forbid automated
+  devices, banks allow ~4 background fetches/day). Auto on page open at most
+  every 4 h, button at most every minute.
+- First fetch starts after the last DKB CSV booking of the same IBAN (CSV and
+  bank ids differ). Known gap: a CSV import of an already synced account
+  after that would duplicate rows.
+- Callback `/api/bank/callback`: state cookie (CSRF, path `/api/bank`, 15 min)
+  → `completeConnection` → `/dashboard/umsaetze?bank=<outcome>`.
+- Never log bank data; errors log status + Enable Banking code only.
+
 ## Konventionen
 
 - **Secrets nur in `.env`** (gitignored). Schema-Änderungen **immer als
