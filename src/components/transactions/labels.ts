@@ -9,6 +9,7 @@ export const SOURCE_LABEL: Record<TransactionSource, string> = {
   DKB_GIRO: "DKB",
   DKB_CARD: "DKB Kreditkarte",
   PAYPAL: "PayPal",
+  BANK_SYNC: "Bank",
 };
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });

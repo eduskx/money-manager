@@ -137,6 +137,28 @@ export async function storeStatement(
     toRow(t, parsed.account, args.householdId, args.userId),
   );
 
+  const { added, autoAssigned } = await insertTransactions(db, args.householdId, rows);
+
+  return {
+    source: parsed.source,
+    total: rows.length,
+    added,
+    duplicates: rows.length - added,
+    skipped: parsed.skipped.length,
+    autoAssigned,
+  };
+}
+
+/**
+ * Stores rows of one household, skipping every externalId it already has,
+ * then applies the household's rules to the new ones. Shared by the CSV
+ * import and the bank sync.
+ */
+export async function insertTransactions(
+  db: Db,
+  householdId: string,
+  rows: Prisma.TransactionCreateManyInput[],
+): Promise<{ added: number; autoAssigned: number }> {
   const addedIds: string[] = [];
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
     const inserted = await db.transaction.createManyAndReturn({
@@ -146,19 +168,10 @@ export async function storeStatement(
     });
     addedIds.push(...inserted.map((r) => r.id));
   }
-
   const autoAssigned = addedIds.length
-    ? await applyRules(db, args.householdId, { transactionIds: addedIds })
+    ? await applyRules(db, householdId, { transactionIds: addedIds })
     : 0;
-
-  return {
-    source: parsed.source,
-    total: rows.length,
-    added: addedIds.length,
-    duplicates: rows.length - addedIds.length,
-    skipped: parsed.skipped.length,
-    autoAssigned,
-  };
+  return { added: addedIds.length, autoAssigned };
 }
 
 function assignmentData(a: Assignment, monthId: string | null) {
