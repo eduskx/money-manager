@@ -227,7 +227,7 @@ export async function syncBank(auto = false): Promise<SyncSummary | null> {
     return summary;
   } catch (error) {
     console.warn("Bank sync failed", error instanceof Error ? error.name : "unknown");
-    return { connections: 0, added: 0, autoAssigned: 0, renew: 0, failed: 1 };
+    return { connections: 0, added: 0, autoAssigned: 0, reconciled: 0, renew: 0, failed: 1 };
   }
 }
 
