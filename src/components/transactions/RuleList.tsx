@@ -189,7 +189,7 @@ function RuleRow({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`${rule.label}: ${targetLabel(rule.target)}, ${countLabel(rule.count)}. Ändern`}
+      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Spalte fehlt)" : ""}, ${countLabel(rule.count)}. Ändern`}
       className={cx(
         "flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left hover:bg-sunken",
         "transition-colors duration-(--motion-fast) ease-standard",
