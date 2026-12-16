@@ -62,7 +62,9 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   ungemergten Branch landet dort sofort. Bei Konflikten die Preview-DB leeren.
   **Nie** ein Env-Var mit Target Preview auf die Prod-DB zeigen lassen.
 - **Supabase-Verbindung für Prisma:** eigene Rolle `prisma` (nicht
-  `postgres`). `DATABASE_URL` = Transaction-Pooler Port 6543 mit
+  `postgres`), angelegt mit `scripts/supabase-setup.sql`. Pooler-Host
+  `aws-0-eu-central-1.pooler.supabase.com` (`aws-1-…` meldet „tenant not
+  found"). `DATABASE_URL` = Transaction-Pooler Port 6543 mit
   `?pgbouncer=true&connection_limit=1` (sonst „prepared statement already
   exists"), `DIRECT_URL` = Session-Pooler Port 5432 (die direkte
   `db.<ref>.supabase.co`-Adresse ist nur IPv6, Vercel-Builds und GitHub
