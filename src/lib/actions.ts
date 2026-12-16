@@ -20,7 +20,7 @@ import {
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
-import { applyRules } from "@/lib/transactions";
+import { categorizeInbox } from "@/lib/transactions";
 import {
   deleteSoleHouseholds,
   getActiveHousehold,
@@ -443,7 +443,7 @@ export async function importTemplate(formData: FormData) {
     month,
   );
   // Waiting transactions of this month can now find their columns.
-  await applyRules(prisma, ctx.household.id);
+  await categorizeInbox(prisma, ctx.household.id);
   revalidateBudget();
 }
 

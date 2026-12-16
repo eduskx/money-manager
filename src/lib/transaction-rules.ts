@@ -57,9 +57,13 @@ const KEY_WORDS = 2;
  * Normalized merchant key: lower case, letters only, noise words dropped,
  * the first two significant words. "REWE Markt GmbH" and "REWE SAGT DANKE
  * 4711" both become "rewe"; "Deutsche Bahn" stays apart from "Deutsche
- * Bank AG". Returns null when nothing meaningful is left.
+ * Bank AG". Returns null when nothing meaningful is left. `maxWords`
+ * keeps more words (plan matching reads the whole text).
  */
-export function normalizeMerchant(text: string | null | undefined): string | null {
+export function normalizeMerchant(
+  text: string | null | undefined,
+  maxWords: number = KEY_WORDS,
+): string | null {
   if (!text) return null;
   const words = text
     .toLowerCase()
@@ -70,7 +74,7 @@ export function normalizeMerchant(text: string | null | undefined): string | nul
     .split(" ")
     .filter((w) => w.length > 1 && !NOISE.has(w));
   if (words.length === 0) return null;
-  return words.slice(0, KEY_WORDS).join(" ");
+  return words.slice(0, maxWords).join(" ");
 }
 
 /**

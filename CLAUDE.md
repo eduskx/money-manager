@@ -260,6 +260,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   from a manual assignment (`learn`, replaces an older rule), then applied to
   the rest of the inbox. Rules only ever touch inbox rows, never a manual
   decision. Month missing or column renamed → stays in the inbox.
+- **Automatic categorization** (`categorizeInbox` = rules, then
+  `autoCategorize` in `transaction-autocat.ts`, pure logic in
+  `auto-categorize.ts` + `merchant-categories.ts`): plan entry of the
+  booking month (label in counterparty/purpose, else a unique exact amount
+  from 10 €; income by label or ±10 % from 300 €), then a built-in list of
+  well-known merchants mapped to column-name stems ("rewe" → a column
+  named Essen/Lebensmittel/…, only if exactly one fits). Bookings before
+  the first budget month are ignored as reviewed. Marked in
+  `Transaction.autoReason` (PLAN | MERCHANT_LIST | BEFORE_PLAN), shown as
+  automatic, cleared by any manual decision. Never learns a rule. Runs
+  after CSV import, after every bank sync (whole inbox) and after a month
+  import. Free and local by Edu's choice; an optional Claude step may
+  follow, active only with `ANTHROPIC_API_KEY`.
 - Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
   lower it).
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
