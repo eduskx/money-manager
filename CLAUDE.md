@@ -260,6 +260,15 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   from a manual assignment (`learn`, replaces an older rule), then applied to
   the rest of the inbox. Rules only ever touch inbox rows, never a manual
   decision. Month missing or column renamed → stays in the inbox.
+- **Rules page** (`/dashboard/umsaetze/regeln`, `src/lib/category-rules.ts`,
+  actions in `category-rule-actions.ts`, UI `RuleList`): list A–Z with
+  target and count, search from 8 rules. Changing a rule's target moves the
+  transactions that rule assigned (`ruleId`), in the month they count for;
+  a month without the new column sends them back to the inbox. Manual
+  assignments never move. Delete keeps existing assignments (FK SetNull),
+  toast offers undo (`restoreRule`). A rule pointing to a column the newest
+  month lacks is flagged in `warning`. Automatic guesses (plan, merchant
+  list) never create rules, so the page only shows learned ones.
 - Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
   lower it).
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
