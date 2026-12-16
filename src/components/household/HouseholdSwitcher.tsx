@@ -39,12 +39,13 @@ export function HouseholdSwitcher({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className={cx("-ml-1 flex min-h-12 min-w-0 items-center gap-2.5 rounded-field px-1", focusRing)}
+        className={cx("-ml-1 flex min-h-12 min-w-0 max-w-full items-center gap-2.5 rounded-field px-1", focusRing)}
       >
         <AvatarStack initials={active?.initials ?? []} />
-        <h1 className="truncate font-ui text-headline text-ink">
+        {/* Not a heading: every page brings its own h1 below the header. */}
+        <span className="truncate font-ui text-xl font-extrabold tracking-tight text-ink sm:text-headline">
           {active?.name ?? "Haushalt"}
-        </h1>
+        </span>
         <IconChevronDown className="h-5 w-5 shrink-0 text-ink" />
         <span className="sr-only">Haushalt wechseln</span>
       </button>

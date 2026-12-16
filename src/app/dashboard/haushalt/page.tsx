@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getActiveHousehold, loadHouseholdDetails } from "@/lib/household";
@@ -7,12 +6,11 @@ import { ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
 import { getSessionUser } from "@/lib/user";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableName } from "@/components/EditableName";
-import { HeaderTools } from "@/components/HeaderTools";
+import { AppHeader } from "@/components/shell/AppHeader";
 import { HouseholdDangerZone } from "@/components/household/HouseholdDangerZone";
 import { InviteSheet } from "@/components/household/InviteSheet";
 import { MemberRoleSelect } from "@/components/household/MemberRoleSelect";
-import { IconChevronLeft, IconTrash } from "@/components/icons";
-import { headerIconButton } from "@/components/styles";
+import { IconTrash } from "@/components/icons";
 import { Card, cx, focusRing } from "@/components/ui";
 
 const dayMonth = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long" });
@@ -37,17 +35,11 @@ export default async function HouseholdPage({
   const canInvite = isOwner && !user.isGuest;
 
   return (
-    <main className="min-h-screen bg-canvas font-ui">
-      <div className="mx-auto w-full max-w-xl px-4 py-6 sm:py-8">
-        <header className="flex items-center justify-between gap-3">
-          <Link href="/dashboard" aria-label="Zurück zur Monatsansicht" className={headerIconButton}>
-            <IconChevronLeft />
-          </Link>
-          <HeaderTools />
-        </header>
+    <div className="mx-auto w-full max-w-xl">
+        <AppHeader />
 
         <div className="mt-6 px-1">
-          <p className="text-caption font-semibold text-muted">Haushalt</p>
+          <h1 className="text-caption font-semibold text-muted">Haushalt</h1>
           {isOwner ? (
             <EditableName
               id={household.id}
@@ -58,7 +50,7 @@ export default async function HouseholdPage({
               iconClassName="text-muted"
             />
           ) : (
-            <h1 className="text-title text-ink">{household.name}</h1>
+            <p className="text-title text-ink">{household.name}</p>
           )}
           <p className="mt-1 text-callout text-muted">
             Du bist {ROLE_LABEL[household.role]}. {ROLE_HINT[household.role]}.
@@ -181,7 +173,6 @@ export default async function HouseholdPage({
             canDelete={isOwner}
           />
         </div>
-      </div>
-    </main>
+    </div>
   );
 }

@@ -189,7 +189,7 @@ describe("computeChain", () => {
 });
 
 describe("monthKey", () => {
-  // The dashboard and MonthSwitcher build the same "2026-7" keys by hand.
+  // The pages and MonthChip build the same "2026-7" keys by hand.
   it("uses the unpadded year-month format", () => {
     expect(monthKey(2026, 7)).toBe("2026-7");
     expect(monthKey(2026, 12)).toBe("2026-12");

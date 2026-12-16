@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 //
 // Warum das nötig ist: Am Dashboard hängen vier Stellen, die den Nutzer
 // brauchen – das Root-Layout (Farbwelt), das Dashboard-Layout (existiert er
-// noch?), die Seite selbst (Anzeigename) und HeaderTools (Farbwelt). Jede hat
+// noch?), die Seite selbst (Anzeigename) und das Profil (Farbwelt). Jede hat
 // ihn sich vorher selbst geholt: vier Abfragen, viermal derselbe Weg zur
 // Datenbank nach Frankfurt, rund 150 ms für Daten, die nach der ersten
 // Abfrage schon vollständig dalagen.

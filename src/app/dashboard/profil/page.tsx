@@ -1,13 +1,14 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { GUEST_TTL_DAYS } from "@/lib/guest";
 import { getSessionUser } from "@/lib/user";
 import { ProfileSettings } from "@/components/ProfileSettings";
-import { HeaderTools } from "@/components/HeaderTools";
-import { headerIconButton } from "@/components/styles";
-import { IconChevronLeft } from "@/components/icons";
+import { DEFAULT_PALETTE } from "@/lib/palette";
+import { PaletteToggle } from "@/components/PaletteToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { SubPageHeader } from "@/components/shell/SubPageHeader";
+import { Card } from "@/components/ui";
 
 export default async function ProfilPage() {
   const session = await auth();
@@ -27,37 +28,31 @@ export default async function ProfilPage() {
     : null;
 
   return (
-    <main className="min-h-screen bg-canvas">
-      <div className="mx-auto w-full max-w-2xl px-3 py-6 sm:px-4 sm:py-8">
-        {/* Kopfzeile */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              aria-label="Zurück zur Monatsansicht"
-              className={headerIconButton}
-            >
-              <IconChevronLeft />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-semibold text-ink">Profil</h1>
-              <p className="text-sm text-muted">Konto &amp; Einstellungen</p>
-            </div>
-          </div>
+    <div className="mx-auto w-full max-w-2xl">
+      <SubPageHeader backHref="/dashboard" backLabel="Start" title="Profil" subtitle="Konto und Einstellungen" />
 
-          {/* Kein Profil-Icon – man ist ja schon hier. */}
-          <HeaderTools showProfile={false} />
-        </header>
-
-        <div className="mt-6">
-          <ProfileSettings
-            name={user.name ?? ""}
-            email={user.email}
-            isGuest={user.isGuest}
-            guestExpiresAt={guestExpiresAt}
-          />
+      {/* Theme and color world moved here from the old header: the new
+          header stays as calm as the prototype. */}
+      <Card padding="lg" className="mt-6">
+        <h2 className="text-section">Darstellung</h2>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-body">Hell oder dunkel</span>
+          <ThemeToggle />
         </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-body">Farbwelt</span>
+          <PaletteToggle palette={user.palette ?? DEFAULT_PALETTE} />
+        </div>
+      </Card>
+
+      <div className="mt-4">
+        <ProfileSettings
+          name={user.name ?? ""}
+          email={user.email}
+          isGuest={user.isGuest}
+          guestExpiresAt={guestExpiresAt}
+        />
       </div>
-    </main>
+    </div>
   );
 }

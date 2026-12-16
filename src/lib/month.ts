@@ -155,6 +155,18 @@ export function flattenEntries(view: MonthView): EntryView[] {
 export type HouseholdScope = { householdId: string; userId: string };
 
 /**
+ * Ob die Vorlage schon etwas enthält. Liest nur, legt (anders als
+ * getOrCreateTemplate) nichts an: Die Startseite entscheidet damit, ob sie
+ * das Onboarding zeigt.
+ */
+export async function templateHasEntries(householdId: string): Promise<boolean> {
+  const count = await prisma.entry.count({
+    where: { month: { householdId, isTemplate: true } },
+  });
+  return count > 0;
+}
+
+/**
  * Genau eine Vorlage pro Haushalt – bei Bedarf anlegen. Eine frische Vorlage
  * startet mit genau einer Ausgaben-Spalte („Fixkosten"); weitere legt der
  * Nutzer selbst an.

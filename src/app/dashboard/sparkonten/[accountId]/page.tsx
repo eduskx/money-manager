@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TagesgeldKind } from "@prisma/client";
 
@@ -15,15 +14,13 @@ import { formatEuro } from "@/lib/format";
 import { TagesgeldBlockCard } from "@/components/TagesgeldBlockCard";
 import { AddCustomBlock } from "@/components/AddCustomBlock";
 import { YearSwitcher } from "@/components/YearSwitcher";
-import { HeaderTools } from "@/components/HeaderTools";
+import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import {
   bigNumber,
-  headerIconButton,
   tile,
   tileAccent,
   tileHeading,
 } from "@/components/styles";
-import { IconChevronLeft } from "@/components/icons";
 
 // Ein einzelnes Sparkonto mit seinen Blöcken.
 export default async function SparkontoPage({
@@ -76,26 +73,13 @@ export default async function SparkontoPage({
   const ausgabenYear = (ausgaben?.entries ?? []).filter((e) => e.year === year);
 
   return (
-    <main className="min-h-screen bg-canvas">
-      <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 sm:py-8">
-        {/* Kopfzeile */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard/sparkonten"
-              aria-label="Zurück zur Sparkonten-Übersicht"
-              className={headerIconButton}
-            >
-              <IconChevronLeft />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-semibold text-ink">{account.name}</h1>
-              <p className="text-sm text-muted">Konto-Saldo über alle Jahre</p>
-            </div>
-          </div>
-
-          <HeaderTools />
-        </header>
+    <div className="mx-auto w-full max-w-[1600px]">
+        <SubPageHeader
+          backHref="/dashboard/sparkonten"
+          backLabel="Sparen"
+          title={account.name}
+          subtitle="Konto-Saldo über alle Jahre"
+        />
 
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
@@ -201,7 +185,6 @@ export default async function SparkontoPage({
           <AddCustomBlock accountId={account.id} />
         </section>
         </ReadOnlyScope>
-      </div>
-    </main>
+    </div>
   );
 }

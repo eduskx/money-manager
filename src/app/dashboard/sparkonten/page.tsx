@@ -13,17 +13,15 @@ import {
 import { formatEuro } from "@/lib/format";
 import { EditableName } from "@/components/EditableName";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { HeaderTools } from "@/components/HeaderTools";
+import { AppHeader } from "@/components/shell/AppHeader";
+import { buttonClasses } from "@/components/ui";
 import {
   bigNumber,
   filledHeader,
   filledHeaderTitle,
-  headerButton,
-  headerIconButton,
   tileFlush,
 } from "@/components/styles";
 import {
-  IconChevronLeft,
   IconChevronRight,
   IconPlus,
   IconTrash,
@@ -43,41 +41,28 @@ export default async function SparkontenPage() {
   const canAdd = accounts.length < MAX_SAVINGS_ACCOUNTS;
   const canDelete = accounts.length > 1;
 
-  return (
-    <main className="min-h-screen bg-canvas">
-      <div className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-4 sm:py-8">
-        {/* Kopfzeile */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              aria-label="Zurück zur Monatsansicht"
-              className={headerIconButton}
-            >
-              <IconChevronLeft />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-semibold text-ink">Sparkonten</h1>
-              <p className="text-sm text-muted">
-                {accounts.length} von {MAX_SAVINGS_ACCOUNTS} Konten
-              </p>
-            </div>
-          </div>
+  const total = accounts.reduce((sum, a) => sum + a.saldo, 0);
 
-          {/* Eigene Zeile auf dem Handy, kompakt rechts ab sm – siehe
-              Dashboard. */}
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            {canAdd && household.role !== "VIEWER" && (
-              <form action={addSavingsAccount}>
-                <button type="submit" className={headerButton}>
-                  <IconPlus className="h-4 w-4" />
-                  Konto hinzufügen
-                </button>
-              </form>
-            )}
-            <HeaderTools />
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+        <AppHeader />
+
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-3 px-1">
+          <div>
+            <h1 className="text-title">Sparen</h1>
+            <p className="mt-1 text-callout text-muted tabular-nums">
+              {formatEuro(total)} gespart · {accounts.length} von {MAX_SAVINGS_ACCOUNTS} Konten
+            </p>
           </div>
-        </header>
+          {canAdd && household.role !== "VIEWER" && (
+            <form action={addSavingsAccount}>
+              <button type="submit" className={buttonClasses({ variant: "outline", size: "sm" })}>
+                <IconPlus className="h-4 w-4" />
+                Konto hinzufügen
+              </button>
+            </form>
+          )}
+        </div>
 
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
@@ -137,7 +122,6 @@ export default async function SparkontenPage() {
           ))}
         </section>
         </ReadOnlyScope>
-      </div>
-    </main>
+    </div>
   );
 }

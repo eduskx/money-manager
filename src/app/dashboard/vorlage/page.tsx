@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
@@ -15,9 +14,7 @@ import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { CarryOverSwitch } from "@/components/CarryOverSwitch";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { HeaderTools } from "@/components/HeaderTools";
-import { headerIconButton } from "@/components/styles";
-import { IconChevronLeft } from "@/components/icons";
+import { SubPageHeader } from "@/components/shell/SubPageHeader";
 
 // Die Vorlage: gleiche Struktur wie ein Monat, dient aber als Grundlage für
 // jeden neuen Monat. Was du hier einträgst (Gehalt, Fixkosten, Alltag …), wird
@@ -37,28 +34,13 @@ export default async function VorlagePage() {
   const totals = computeTotals(flattenEntries(view));
 
   return (
-    <main className="min-h-screen bg-canvas">
-      <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 sm:py-8">
-        {/* Kopfzeile */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              aria-label="Zurück zur Monatsansicht"
-              className={headerIconButton}
-            >
-              <IconChevronLeft />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-semibold text-ink">Vorlage</h1>
-              <p className="text-sm text-muted">
-                Grundlage für jeden neuen Monat
-              </p>
-            </div>
-          </div>
-
-          <HeaderTools />
-        </header>
+    <div className="mx-auto w-full max-w-[1600px]">
+        <SubPageHeader
+          backHref="/dashboard/budget"
+          backLabel="Budget"
+          title="Vorlage"
+          subtitle="Grundlage für jeden neuen Monat"
+        />
 
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
@@ -111,7 +93,6 @@ export default async function VorlagePage() {
           />
         </div>
         </ReadOnlyScope>
-      </div>
-    </main>
+    </div>
   );
 }

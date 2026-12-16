@@ -56,14 +56,6 @@ export const blockHeading =
 export const bigNumber =
   "text-[clamp(1.625rem,3.6vw,2.125rem)] font-bold leading-tight tracking-tight tabular-nums";
 
-// Knopf/Link in einer Kopfzeile (44px Touch-Ziel).
-export const headerButton =
-  "inline-flex h-11 items-center gap-1 rounded-lg border border-line px-3 text-sm font-medium text-ink transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-
-// Nur-Icon-Variante davon.
-export const headerIconButton =
-  "inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-
 // --- Formulare (Profil, Login, Registrierung) ---
 
 // Der Haupt-Knopf: in der Akzentfarbe, Schrift in on-accent.

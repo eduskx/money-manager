@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 
+import { getActiveHousehold } from "@/lib/household";
+import { hasRole } from "@/lib/household-roles";
 import { DEFAULT_PALETTE } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
 import { PaletteSync } from "@/components/PaletteSync";
+import { MobileNav } from "@/components/shell/MobileNav";
+import { Sidebar } from "@/components/shell/Sidebar";
 
 // Fängt einen Fall ab, den es erst seit dem Gast-Modus gibt: eine gültige
 // Session, deren Nutzer nicht mehr existiert.
@@ -19,6 +23,12 @@ import { PaletteSync } from "@/components/PaletteSync";
 //
 // The same user row also carries the color world, which PaletteSync puts on
 // <html> (the root layout stays session-free so /login can be static).
+//
+// The app shell (prototype C) lives here too: sidebar from lg, floating tab
+// bar below. Each page renders its own header (AppHeader), because only the
+// page knows its tools (month chip) and their data. The shell itself needs
+// no data, so a tab switch only streams the page; loading.tsx files show
+// skeletons meanwhile.
 export default async function DashboardLayout({
   children,
 }: {
@@ -26,11 +36,31 @@ export default async function DashboardLayout({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  // Cached per request: the page asks for the same household anyway.
+  const household = await getActiveHousehold(user.id);
+  const canAdd = hasRole(household.role, "EDITOR");
 
   return (
     <>
       <PaletteSync palette={user.palette ?? DEFAULT_PALETTE} />
-      {children}
+      <a
+        href="#inhalt"
+        className="sr-only z-50 rounded-full bg-accent px-4 py-3 font-ui text-callout font-bold text-on-accent focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Zum Inhalt springen
+      </a>
+      <div className="flex min-h-dvh flex-1 bg-canvas font-ui text-ink">
+        <Sidebar canAdd={canAdd} />
+        {/* pb-36: room below the content for the floating tab bar and the
+            home indicator, so the last card can scroll free of it. */}
+        <main
+          id="inhalt"
+          className="min-w-0 flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12"
+        >
+          {children}
+        </main>
+      </div>
+      <MobileNav canAdd={canAdd} />
     </>
   );
 }

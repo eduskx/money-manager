@@ -15,6 +15,8 @@ export type TabItem = {
   icon: ReactNode;
   /** Matches only the exact path (for "/dashboard", which prefixes others). */
   exact?: boolean;
+  /** Further sections that belong to this tab (e.g. the template under Budget). */
+  matches?: ReadonlyArray<string>;
 };
 
 type TabBarProps = {
@@ -26,9 +28,14 @@ type TabBarProps = {
   activeHref?: string;
 };
 
-function isActive(pathname: string, item: TabItem): boolean {
+const within = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
+
+/** Whether the current path belongs to a navigation item (tab or sidebar). */
+export function isNavItemActive(pathname: string, item: TabItem): boolean {
+  if (item.matches?.some((base) => within(pathname, base))) return true;
   if (item.exact) return pathname === item.href;
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return within(pathname, item.href);
 }
 
 /**
@@ -46,7 +53,7 @@ export function TabBar({ items, onAdd, addLabel = "Umsatz hinzufügen", activeHr
           className="pointer-events-auto flex h-16 min-w-0 flex-1 items-center rounded-full border border-line bg-surface px-1.5 shadow-float"
         >
           {items.map((item) => {
-            const active = activeHref ? activeHref === item.href : isActive(pathname, item);
+            const active = activeHref ? activeHref === item.href : isNavItemActive(pathname, item);
             return (
               <Link
                 key={item.href}

@@ -1,36 +1,34 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { auth } from "@/auth";
+import { formatEuro } from "@/lib/format";
 import { getActiveHousehold } from "@/lib/household";
-import { deleteAllMonths, deleteCurrentMonth } from "@/lib/actions";
 import {
-  computeTotals,
-  flattenEntries,
   getMonth,
   isMonthAfter,
   loadMonthChain,
   loadMonthView,
   maxSelectableMonth,
   monthKey,
-  previousMonth,
+  templateHasEntries,
 } from "@/lib/month";
-import { BudgetBoard } from "@/components/BudgetBoard";
-import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
 import { ImportTemplateTile } from "@/components/ImportTemplateTile";
-import { MonthSwitcher } from "@/components/MonthSwitcher";
-import { HeaderTools } from "@/components/HeaderTools";
-import { HouseholdTitle } from "@/components/household/HouseholdTitle";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
-import { headerButton } from "@/components/styles";
+import { IconChevronRight, IconHome } from "@/components/icons";
+import { AppHeader } from "@/components/shell/AppHeader";
+import { MonthChip } from "@/components/shell/MonthChip";
+import { Card, cx, focusRing, ProgressBar, ProgressRing, StatTile } from "@/components/ui";
 
-const monthYear = new Intl.DateTimeFormat("de-DE", {
-  month: "long",
-  year: "numeric",
-});
+const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 
-// searchParams ist in Next 16 asynchron.
-export default async function DashboardPage({
+// Start (prototype C): one number up top. The ring shows how much of the
+// income is already planned, its centre what stays free this month. Below
+// it the key figures and the plan per expense column. Editing happens in
+// the Budget tab; this page only reads.
+export default async function StartPage({
   searchParams,
 }: {
   searchParams: Promise<{ y?: string; m?: string }>;
@@ -38,169 +36,218 @@ export default async function DashboardPage({
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  // Jahr/Monat aus der URL, sonst der aktuelle Monat.
-  const sp = await searchParams;
   const now = new Date();
-  let year = Number(sp.y);
-  let month = Number(sp.m);
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-    year = now.getFullYear();
-  }
-  if (!Number.isInteger(month) || month < 1 || month > 12) {
-    month = now.getMonth() + 1;
-  }
+  const selected = parseMonthParams(await searchParams, now);
+  const { year, month } = selected;
+  const max = maxSelectableMonth();
+  if (isMonthAfter(year, month, max)) redirect(`/dashboard${monthQuery(max)}`);
 
-  // Beschränkung: maximal ein Monat über den echten aktuellen Monat hinaus.
-  // Weiter entfernte Monate werden gar nicht erst angelegt, sondern auf den
-  // Grenz-Monat umgeleitet.
-  const maxMonthValue = maxSelectableMonth();
-  if (isMonthAfter(year, month, maxMonthValue)) {
-    redirect(`/dashboard?y=${maxMonthValue.year}&m=${maxMonthValue.month}`);
-  }
-
-  // Der Haushalt, den der Nutzer gerade sieht: Ihm gehören die Monate, und er
-  // liefert `carryOver` für die Kette unten. Die Mitgliedschaft ist damit
-  // geprüft – alles Weitere filtert über household.id.
   const household = await getActiveHousehold(session.user.id);
-  const carryOver = household.carryOver;
-
-  // Monat und Kette holen.
-  //
-  // `budgetMonth` kann null sein: Ein Monat existiert erst, wenn der Nutzer
-  // auf „Vorlage importieren" geklickt hat. Bloßes Durchblättern legt nichts
-  // mehr an.
-  //
-  // Die Kette hängt nur am Haushalt, nicht am Monat – sie läuft deshalb schon
-  // hier mit, statt auf den Monat zu warten.
-  const [budgetMonth, chain] = await Promise.all([
+  const [budgetMonth, chain, hasTemplate] = await Promise.all([
     getMonth(household.id, year, month),
-    loadMonthChain(household.id, carryOver),
+    loadMonthChain(household.id, household.carryOver),
+    templateHasEntries(household.id),
   ]);
-
-  //   view  = die Ansicht dieses einen Monats (Spalten + Zeilen); entfällt,
-  //           wenn der Monat noch gar nicht existiert
-  //   chain = alle Monate durchgerechnet -> liefert den „Vormonat"-Übertrag
-  //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
-  //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
-  //           MonthSwitcher, welche Monate schon erzeugt sind.
   const view = budgetMonth ? await loadMonthView(budgetMonth.id) : null;
-
-  const comp =
-    chain.get(monthKey(year, month)) ??
-    // Fallback (sollte für einen existierenden Monat nicht vorkommen).
-    (view
-      ? {
-          ...computeTotals(flattenEntries(view)),
-          carry: 0,
-          hasPrev: false,
-          carryFrom: null,
-        }
-      : null);
-
-  // Welche Monate gibt es schon? Format „2026-7" – dasselbe wie monthKey().
+  const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
 
-  // Beschriftung der Übertrags-Zeile. Kommt der Übertrag aus dem direkten
-  // Kalender-Vormonat, heißt sie wie gewohnt „Vormonat". Kommt er über eine
-  // Lücke (Monate dazwischen gelöscht oder nie erzeugt), steht die Quelle
-  // dran – sonst hieße die Zeile „Vormonat" und zeigte eine Zahl aus einem
-  // ganz anderen Monat.
-  const prevOf = previousMonth(year, month);
-  const carryLabel =
-    comp?.carryFrom &&
-    !(
-      comp.carryFrom.year === prevOf.year &&
-      comp.carryFrom.month === prevOf.month
-    )
-      ? `Übertrag aus ${monthYear.format(
-          new Date(comp.carryFrom.year, comp.carryFrom.month - 1),
-        )}`
-      : undefined; // undefined -> Standard „Vormonat"
+  const header = (
+    <AppHeader
+      tool={
+        <MonthChip
+          year={year}
+          month={month}
+          maxYear={max.year}
+          maxMonth={max.month}
+          generatedKeys={generatedKeys}
+        />
+      }
+    />
+  );
+
+  // A household without any month and an empty template has never been set
+  // up: show the three onboarding steps instead of an empty ring.
+  if (generatedKeys.length === 0 && !hasTemplate) {
+    return (
+      <div className="mx-auto max-w-[640px]">
+        {header}
+        <Onboarding canInvite={household.role === "OWNER"} />
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-canvas">
-      <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 sm:py-8">
-        {/* Kopfzeile */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          {/* Der Haushalt ist der Titel: Avatare, Name, Pfeil. Ein Tipp öffnet
-              den Umschalter (Prototyp C). */}
-          <HouseholdTitle />
+    <div className="mx-auto max-w-[1100px]">
+      {header}
+      <h1 className="sr-only">Übersicht {monthName.format(new Date(year, month - 1))} {year}</h1>
 
-          {/* `w-full` auf dem Handy: Die Knopfzeile bekommt eine eigene Zeile
-              unter der Marke – nur so ist Platz, und das ml-auto in
-              HeaderTools schiebt die drei Icons an den rechten Rand.
-              Ab sm wieder `w-auto`, dann sitzt die Gruppe wie gehabt kompakt
-              rechts neben der Marke. */}
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Link href="/dashboard/sparkonten" className={headerButton}>
-              Sparkonten
-            </Link>
-            <Link href="/dashboard/vorlage" className={headerButton}>
-              Vorlage
-            </Link>
-            <HeaderTools />
-          </div>
-        </header>
-
-        {/* Monatswechsel */}
-        <div className="mt-6 flex justify-center">
-          <MonthSwitcher
-            year={year}
-            month={month}
-            maxYear={maxMonthValue.year}
-            maxMonth={maxMonthValue.month}
-            generatedKeys={generatedKeys}
-          />
-        </div>
-
+      {!view || !comp ? (
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
-        {/* Löschoptionen – bewusst dezent und vom Rest abgesetzt. Nur zu
-            sehen, wenn es etwas zu löschen gibt: Auf einem leeren Monat wäre
-            „Diesen Monat löschen" ein Knopf ohne Wirkung. */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-          {budgetMonth && (
-            <form action={deleteCurrentMonth}>
-              <input type="hidden" name="year" value={year} />
-              <input type="hidden" name="month" value={month} />
-              <ConfirmSubmit
-                message={`„${monthYear.format(new Date(year, month - 1))}“ wirklich löschen? Alle Einträge dieses Monats gehen verloren. Du bleibst auf dem Monat und kannst die Vorlage neu importieren.`}
-                className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-              >
-                Diesen Monat löschen
-              </ConfirmSubmit>
-            </form>
-          )}
-
-          {generatedKeys.length > 0 && (
-            <form action={deleteAllMonths}>
-              <ConfirmSubmit
-                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren – die Vorlage bleibt. Jeder Monat zeigt danach wieder „Vorlage importieren“; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
-                className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-              >
-                Alle Monate löschen
-              </ConfirmSubmit>
-            </form>
-          )}
-        </div>
-
-        {/* Entweder das Budget – oder, wenn der Monat noch nicht erzeugt
-            wurde, die gestrichelte Import-Kachel. */}
-        <div className="mt-6">
-          {budgetMonth && view && comp ? (
-            <BudgetBoard
-              monthId={budgetMonth.id}
-              view={view}
-              totals={comp}
-              carry={comp.hasPrev ? comp.carry : null}
-              carryLabel={carryLabel}
-              scope="dashboard"
-            />
-          ) : (
+          <div className="mt-6">
             <ImportTemplateTile year={year} month={month} />
-          )}
-        </div>
+          </div>
         </ReadOnlyScope>
+      ) : (
+        <div className="lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+          <section aria-label="Monat auf einen Blick" className="lg:rounded-card lg:bg-surface lg:p-6">
+            <Hero
+              income={comp.income}
+              planned={comp.ausgaben + comp.ruecklagen}
+              free={comp.restbetrag}
+              daysLeft={daysLeftInMonth(selected, now)}
+            />
+            <div className="mt-5 grid grid-cols-3 gap-2">
+              <StatTile label="Einnahmen" value={formatEuro(comp.income)} className="lg:bg-sunken" />
+              <StatTile label="Ausgaben" value={formatEuro(comp.ausgaben)} className="lg:bg-sunken" />
+              <StatTile
+                label="Verplant"
+                value={comp.income > 0 ? `${Math.round(((comp.ausgaben + comp.ruecklagen) / comp.income) * 100)} %` : "–"}
+                className="lg:bg-sunken"
+              />
+            </div>
+          </section>
+
+          <section aria-labelledby="plan-heading" className="mt-6 lg:mt-0">
+            <h2 id="plan-heading" className="mx-1 mb-3 text-section lg:sr-only">
+              Plan
+            </h2>
+            <Card padding="lg" className="flex flex-col gap-4">
+              {view.columns.map((c) => (
+                <PlanRow
+                  key={c.id}
+                  name={c.name}
+                  amount={c.entries.reduce((sum, e) => sum + e.amount, 0)}
+                  income={comp.income}
+                />
+              ))}
+              {comp.ruecklagen > 0 && (
+                <PlanRow name="Rücklagen" amount={comp.ruecklagen} income={comp.income} />
+              )}
+              <Link
+                href={`/dashboard/budget${monthQuery(selected)}`}
+                className={cx(
+                  "-mx-2 -mb-2 flex min-h-11 items-center justify-between rounded-field px-2 text-callout font-semibold text-accent",
+                  "hover:bg-sunken",
+                  focusRing,
+                )}
+              >
+                Im Budget bearbeiten
+                <IconChevronRight className="h-5 w-5" />
+              </Link>
+            </Card>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Hero({
+  income,
+  planned,
+  free,
+  daysLeft,
+}: {
+  income: number;
+  planned: number;
+  free: number;
+  daysLeft: number | null;
+}) {
+  const over = free < 0;
+  return (
+    <ProgressRing value={planned} max={income} label="Anteil der Einnahmen, der verplant ist" className="mt-5 lg:mt-0">
+      <span className="text-caption font-medium text-muted">{over ? "über Plan" : "frei verfügbar"}</span>
+      <span className={cx("mt-0.5 text-display tabular-nums", over && "text-warning")}>
+        {formatEuro(over ? -free : free)}
+      </span>
+      {!over && daysLeft !== null && (
+        <span className="mt-1 text-caption text-muted tabular-nums">≈ {formatEuro(free / daysLeft)} / Tag</span>
+      )}
+    </ProgressRing>
+  );
+}
+
+function PlanRow({ name, amount, income }: { name: string; amount: number; income: number }) {
+  const share = income > 0 ? Math.round((amount / income) * 100) : 0;
+  return (
+    <div>
+      <div className="flex justify-between gap-3 text-callout">
+        <span className="min-w-0 truncate font-semibold">{name}</span>
+        <span className="shrink-0 tabular-nums">{formatEuro(amount)}</span>
       </div>
-    </main>
+      <ProgressBar
+        value={amount}
+        max={income}
+        label={name}
+        valueText={`${formatEuro(amount)}, ${share} % der Einnahmen`}
+        className="mt-2"
+      />
+    </div>
+  );
+}
+
+function Onboarding({ canInvite }: { canInvite: boolean }) {
+  return (
+    <Card padding="lg" className="mt-6">
+      <span aria-hidden className="grid h-14 w-14 place-items-center rounded-[18px] bg-accent text-on-accent">
+        <IconHome className="h-7 w-7" />
+      </span>
+      <h1 className="mt-4 text-headline">Euer Haushalt ist bereit</h1>
+      <p className="mt-1.5 text-body text-muted">
+        Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
+      </p>
+      <ol className="mt-5 flex flex-col gap-2">
+        <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Ausgaben-Spalten als Vorlage" current />
+        <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="Bald: Bank verbinden oder CSV importieren" />
+        <Step
+          n={3}
+          href={canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt"}
+          title="Mitglieder einladen"
+          hint="Link per Messenger teilen, Rolle wählen"
+        />
+      </ol>
+    </Card>
+  );
+}
+
+function Step({
+  n,
+  href,
+  title,
+  hint,
+  current = false,
+}: {
+  n: number;
+  href: string;
+  title: string;
+  hint: ReactNode;
+  current?: boolean;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className={cx(
+          "flex min-h-16 items-center gap-3.5 rounded-tile bg-sunken px-3.5 py-2",
+          "transition-colors duration-(--motion-fast) ease-standard hover:bg-line",
+          focusRing,
+        )}
+      >
+        <span
+          aria-hidden
+          className={cx(
+            "grid h-8 w-8 shrink-0 place-items-center rounded-full text-callout font-extrabold tabular-nums",
+            current ? "bg-accent text-on-accent" : "border-2 border-line",
+          )}
+        >
+          {n}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-bold">{title}</span>
+          <span className="block text-caption text-muted">{hint}</span>
+        </span>
+      </Link>
+    </li>
   );
 }

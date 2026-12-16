@@ -197,13 +197,13 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Spalten-Zuordnung über `position`). Bloßes Durchblättern legt nichts an.
   `getMonth` liefert deshalb `Month | null`. Monat löschen = Zeile weg, man
   **bleibt** auf dem Monat (kein Redirect). „Generiert" = Zeile existiert —
-  der `MonthSwitcher` markiert diese Monate farbig (`generatedKeys`, Format
+  der Monats-Chip (`MonthChip`) markiert diese Monate farbig (`generatedKeys`, Format
   wie `monthKey()`). Der Gast-Seed legt den aktuellen Monat deshalb selbst an.
 - `loadMonthView` (+ `flattenEntries`) liefert die Ansicht;
   `Totals = { income, ausgaben, ruecklagen, restbetrag }`.
 - Monatsgrenze: **höchstens der Folgemonat** (`maxSelectableMonth`: aktueller
   Monat + 1, im Dezember der Januar des Folgejahres; `isMonthAfter`) —
-  serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthSwitcher` ab dem
+  serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthChip`-Sheet ab dem
   Grenzjahr gesperrt).
 
 **`src/lib/tagesgeld.ts`**
@@ -312,8 +312,22 @@ kein `bg-gray-50`, kein `emerald`.
   `bg-saldo` am selben Element, entscheidet die Reihenfolge im **erzeugten
   Stylesheet**, nicht die im `className` — daran ist die Saldo-Kachel schon
   einmal unsichtbar geworden. Nicht „aufräumen".
-- **`HeaderTools`** rendert Theme + Palette + Profil und holt die Farbwelt
-  selbst aus der DB. Kopfzeilen immer darüber, nicht nachbauen.
+- **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
+  rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
+  lesen dieselben vier Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
+  Sparen; Vorlage zählt zu Budget). Jede Seite rendert ihren Kopf selbst:
+  **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
+  Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
+  Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
+  `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
+  nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
+- **Plus-Knopf (FAB, Sidebar „Neuer Eintrag")**: `QuickAddSheet` legt bis
+  Session 7 einen **Eintrag** im Monat der Seite an (`?y=&m=`, sonst aktueller
+  Monat): Ausgabe in eine Spalte oder Einnahme (mit Edu entschieden). Optionen
+  lädt das Sheet beim Öffnen (`loadQuickAddOptions`), speichern über
+  `addQuickEntry` (gibt Zustand zurück, Regeln in `src/lib/quick-add.ts`).
+  Felder sind controlled, weil React ein `<form action>` nach jedem Submit
+  leert. Für VIEWER ausgeblendet. Session 7 macht daraus einen Umsatz.
 - **Farbwelten-Wähler = Dropdown** (`PaletteToggle`, war früher ein
   Durchschalt-Knopf), mit einem **Vorschau-Punkt je Welt**. Diese Punkte sind
   die **einzige weitere Ausnahme** von „Farbe nur als Rolle": Weil das Menü alle
@@ -352,7 +366,9 @@ kein `bg-gray-50`, kein `emerald`.
 
 | Route | Inhalt |
 |---|---|
-| `/dashboard` | Monatsansicht (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
+| `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
+| `/dashboard/umsaetze` | Leerzustand bis zum CSV-Import (Session 7) |
+| `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
 | `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
 | `/dashboard/sparkonten` | Übersicht: Name + Saldo je Konto |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto mit seinen Blöcken, `?year=` |

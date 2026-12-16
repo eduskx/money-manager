@@ -10,6 +10,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
 import { readAmountInput } from "@/lib/calc";
+import { parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
   importMonthFromTemplate,
   isMonthAfter,
@@ -224,11 +225,11 @@ export async function setPalette(palette: Palette) {
 // Klappzustand der Blöcke
 // ---------------------------------------------------------------------------
 
-// Nach einer Änderung: Monatsansicht UND Vorlage neu rendern. Der Eintrag kann
-// zu beidem gehören; beide Pfade zu revalidieren ist günstig und robust.
+// Nach einer Änderung: alle Seiten unter /dashboard neu rendern. Ein Eintrag
+// zeigt sich auf Start, im Budget und (als Vorlage) in der Vorlage; die
+// Layout-Ebene deckt alle drei ab, ohne jede Route einzeln zu nennen.
 function revalidateBudget() {
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/vorlage");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function addEntry(formData: FormData) {
@@ -453,8 +454,8 @@ export async function deleteAllMonths() {
   });
 
   const now = new Date();
-  revalidatePath("/dashboard");
-  redirect(`/dashboard?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
+  revalidateBudget();
+  redirect(`/dashboard/budget?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
 }
 
 // Den gerade angezeigten Monat löschen. Man BLEIBT auf dem Monat – der zeigt
@@ -479,7 +480,7 @@ export async function deleteCurrentMonth(formData: FormData) {
     where: { householdId: ctx.household.id, isTemplate: false, year, month },
   });
 
-  revalidatePath("/dashboard");
+  revalidateBudget();
 }
 
 // Leert die Vorlage vollständig: Einträge UND Ausgaben-Spalten.
@@ -774,9 +775,8 @@ export async function updateProfileName(
     data: { name: parsed.data.name },
   });
 
-  // Der Anzeigename wird im Dashboard-Header aus der DB gelesen.
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/profil");
+  // Der Anzeigename (Avatar-Initiale) steht im Kopf jeder Dashboard-Seite.
+  revalidatePath("/dashboard", "layout");
   return { ok: "Anzeigename gespeichert." };
 }
 
@@ -847,8 +847,7 @@ export async function updateEmail(
     data: { email: parsed.data.email },
   });
 
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/profil");
+  revalidatePath("/dashboard", "layout");
   return { ok: "E-Mail-Adresse geändert. Beim nächsten Login gilt die neue Adresse." };
 }
 
@@ -951,4 +950,101 @@ export async function deleteAccount(
 
   await signOut({ redirectTo: "/login" });
   return {}; // nicht erreichbar – signOut leitet um
+}
+
+// ---------------------------------------------------------------------------
+// Plus-Knopf (Schnell-Eintrag)
+// ---------------------------------------------------------------------------
+
+export type QuickAddOptions =
+  | { status: "ready"; columns: { id: string; name: string }[] }
+  | { status: "missing" } // Monat noch nicht angelegt
+  | { status: "readonly" }; // Betrachter
+
+// Was das Sheet zum Monat braucht: gibt es ihn, und welche Ausgaben-Spalten
+// hat er? Läuft beim Öffnen, weil der Plus-Knopf im Layout sitzt und den
+// Monat der Seite nicht kennt.
+export async function loadQuickAddOptions(
+  year: number,
+  month: number,
+): Promise<QuickAddOptions> {
+  const userId = await requireUserId();
+  const household = await getActiveHousehold(userId);
+  if (!hasRole(household.role, "EDITOR")) return { status: "readonly" };
+  if (!Number.isInteger(year) || !Number.isInteger(month)) return { status: "missing" };
+
+  const target = await prisma.month.findFirst({
+    where: { householdId: household.id, isTemplate: false, year, month },
+    select: {
+      columns: {
+        select: { id: true, name: true },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      },
+    },
+  });
+  return target ? { status: "ready", columns: target.columns } : { status: "missing" };
+}
+
+// Legt aus dem Sheet einen Eintrag im gewählten Monat des aktiven Haushalts
+// an: Ausgabe in eine Spalte oder Einnahme. Gibt anders als die übrigen
+// Actions einen Zustand zurück, weil das Sheet Erfolg und Fehler anzeigt.
+export async function addQuickEntry(
+  _prev: QuickAddState,
+  formData: FormData,
+): Promise<QuickAddState> {
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return { status: "error", message: "Als Betrachter kannst du nichts eintragen." };
+
+  const field = (name: string) => {
+    const v = formData.get(name);
+    return typeof v === "string" ? v : undefined;
+  };
+  const parsed = parseQuickEntry({
+    kind: field("kind"),
+    year: field("year"),
+    month: field("month"),
+    label: field("label"),
+    amount: field("amount"),
+    columnId: field("columnId"),
+  });
+  if (!parsed.ok) return { status: "error", message: parsed.message };
+  const e = parsed.entry;
+
+  // Monat UND Spalte über den Haushalt prüfen: Eine Spalten-ID aus einem
+  // fremden Haushalt oder einem anderen Monat findet hier nichts.
+  const target = await prisma.month.findFirst({
+    where: { householdId: ctx.household.id, isTemplate: false, year: e.year, month: e.month },
+    select: {
+      id: true,
+      columns: e.columnId ? { where: { id: e.columnId }, select: { id: true } } : false,
+    },
+  });
+  if (!target) return { status: "error", message: "Diesen Monat gibt es noch nicht." };
+  if (e.kind === "EXPENSE" && target.columns.length === 0) {
+    return { status: "error", message: "Diese Spalte gibt es nicht mehr." };
+  }
+
+  const section = e.kind === "EXPENSE" ? Section.EXPENSE : Section.INCOME;
+  const last = await prisma.entry.aggregate({
+    where:
+      section === Section.EXPENSE
+        ? { monthId: target.id, columnId: e.columnId }
+        : { monthId: target.id, section },
+    _max: { position: true },
+  });
+
+  await prisma.entry.create({
+    data: {
+      monthId: target.id,
+      section,
+      columnId: e.columnId,
+      label: e.label,
+      amount: new Prisma.Decimal(e.amount.toFixed(2)),
+      formula: e.formula,
+      position: (last._max.position ?? -1) + 1,
+    },
+  });
+
+  revalidateBudget();
+  return { status: "saved", at: Date.now() };
 }
