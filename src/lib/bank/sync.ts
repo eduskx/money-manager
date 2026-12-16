@@ -19,7 +19,7 @@ import { Prisma, TransactionKind, TransactionSource, type BankConnection } from 
 import { memberOf } from "@/lib/household";
 import { hash53 } from "@/lib/import/dedup";
 import { prisma } from "@/lib/prisma";
-import { insertTransactions, isoToDate } from "@/lib/transactions";
+import { categorizeInbox, insertTransactions, isoToDate } from "@/lib/transactions";
 
 import {
   EnableBankingClient,
@@ -410,6 +410,11 @@ export async function syncMyConnections(
     } else {
       summary.failed++;
     }
+  }
+  // Also rows that waited before: a month imported since, a first run of
+  // automatic categorization over an existing inbox.
+  if (summary.connections > 0) {
+    summary.autoAssigned = Math.max(summary.autoAssigned, await categorizeInbox(prisma, args.householdId));
   }
   return summary;
 }

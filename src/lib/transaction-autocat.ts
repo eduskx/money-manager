@@ -1,0 +1,144 @@
+// Automatic categorization of the inbox. Server only (Prisma).
+//
+// Order, from most to least certain:
+//   1. the household's rules (learned from manual assignments, run first
+//      by categorizeInbox in transactions.ts),
+//   2. the plan of the booking month (entry label or amount),
+//   3. the built-in list of well-known merchants,
+// and bookings before the first budget month are marked as reviewed
+// (ignored), because no month exists to put them in.
+//
+// Only inbox rows are touched, never a decision someone made by hand. Steps
+// 2 and 3 learn no rule: one wrong guess must not repeat every month. Rows
+// nothing is sure about stay in the inbox. Safe to run any number of times
+// (after every sync, import and month import).
+
+import { AutoReason, Prisma, type PrismaClient } from "@prisma/client";
+
+import { columnForMerchant } from "@/lib/merchant-categories";
+import { matchPlan, planStart, type PlanEntry } from "@/lib/auto-categorize";
+import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-rules";
+import { INBOX_WHERE } from "@/lib/transaction-inbox";
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+export type AutoCategorizeSummary = {
+  byPlan: number;
+  byMerchantList: number;
+  beforePlan: number;
+};
+
+type Update = { assignment: Assignment; monthId: string | null; reason: AutoReason };
+
+function monthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
+}
+
+/** Steps 2 and 3 plus "before the plan"; the caller runs the rules first (categorizeInbox). */
+export async function autoCategorize(db: Db, householdId: string): Promise<AutoCategorizeSummary> {
+  const [rows, months] = await Promise.all([
+    db.transaction.findMany({
+      where: { householdId, ...INBOX_WHERE },
+      select: { id: true, counterparty: true, purpose: true, amount: true, currency: true, bookingDate: true },
+    }),
+    db.month.findMany({
+      where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
+      select: {
+        id: true,
+        year: true,
+        month: true,
+        columns: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+        entries: { select: { label: true, amount: true, section: true, column: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  const summary: AutoCategorizeSummary = { byPlan: 0, byMerchantList: 0, beforePlan: 0 };
+  if (rows.length === 0 || months.length === 0) return summary;
+
+  const start = planStart(months.map((m) => ({ year: m.year!, month: m.month! })));
+  const monthByKey = new Map(
+    months.map((m) => [
+      `${m.year}-${m.month}`,
+      {
+        id: m.id,
+        columns: m.columns,
+        plan: m.entries.map(
+          (e): PlanEntry => ({
+            label: e.label,
+            amount: Number(e.amount),
+            section: e.section,
+            columnName: e.column?.name ?? null,
+          }),
+        ),
+      },
+    ]),
+  );
+
+  const updates = new Map<string, Update>();
+  for (const t of rows) {
+    if (start && t.bookingDate < start) {
+      updates.set(t.id, { assignment: { ignored: true }, monthId: null, reason: AutoReason.BEFORE_PLAN });
+      continue;
+    }
+    const month = monthByKey.get(monthKey(t.bookingDate));
+    if (!month) continue; // month not created yet: stays until it is
+
+    const amount = Number(t.amount);
+    // Amounts in another currency say nothing about the euro plan.
+    const planTarget =
+      t.currency === "EUR"
+        ? matchPlan({ counterparty: t.counterparty, purpose: t.purpose, amount }, month.plan)
+        : null;
+    const fromPlan = planTarget ? resolveTarget(planTarget, month.columns) : null;
+    if (fromPlan) {
+      updates.set(t.id, { assignment: fromPlan, monthId: month.id, reason: AutoReason.PLAN });
+      continue;
+    }
+    if (amount < 0) {
+      const column = columnForMerchant(merchantKey(t.counterparty, t.purpose), month.columns);
+      if (column) {
+        updates.set(t.id, {
+          assignment: { ignored: false, section: "EXPENSE", columnId: column.id },
+          monthId: month.id,
+          reason: AutoReason.MERCHANT_LIST,
+        });
+      }
+    }
+  }
+
+  // Group identical updates: a first sync of 750 rows costs a few queries.
+  const groups = new Map<string, { data: Prisma.TransactionUncheckedUpdateManyInput; ids: string[]; reason: AutoReason }>();
+  for (const [id, u] of updates) {
+    const data: Prisma.TransactionUncheckedUpdateManyInput = u.assignment.ignored
+      ? { ignored: true, monthId: null, section: null, columnId: null, ruleId: null, autoReason: u.reason }
+      : {
+          ignored: false,
+          monthId: u.monthId,
+          section: u.assignment.section,
+          columnId: u.assignment.columnId,
+          ruleId: null,
+          autoReason: u.reason,
+        };
+    const key = JSON.stringify(data);
+    const group = groups.get(key) ?? { data, ids: [], reason: u.reason };
+    group.ids.push(id);
+    groups.set(key, group);
+  }
+
+  for (const { data, ids, reason } of groups.values()) {
+    const res = await db.transaction.updateMany({
+      // Re-check the inbox condition: nobody assigned it in the meantime.
+      where: { id: { in: ids }, householdId, ...INBOX_WHERE },
+      data,
+    });
+    if (reason === AutoReason.PLAN) summary.byPlan += res.count;
+    else if (reason === AutoReason.MERCHANT_LIST) summary.byMerchantList += res.count;
+    else summary.beforePlan += res.count;
+  }
+  return summary;
+}
+
+/** Everything autoCategorize took out of the inbox. */
+export function autoCategorizedCount(s: AutoCategorizeSummary): number {
+  return s.byPlan + s.byMerchantList + s.beforePlan;
+}

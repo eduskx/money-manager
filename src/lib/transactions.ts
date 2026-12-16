@@ -24,6 +24,8 @@ import {
   type ImportSource,
   type TransactionKind as ParsedKind,
 } from "@/lib/import";
+import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat";
+import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import {
   closestColumnByAmount,
@@ -38,15 +40,7 @@ import {
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/**
- * The inbox ("zu prüfen"): not ignored, and no complete assignment. A
- * deleted month or column nulls the reference, which lands the transaction
- * here again.
- */
-export const INBOX_WHERE = {
-  ignored: false,
-  OR: [{ monthId: null }, { section: null }, { section: Section.EXPENSE, columnId: null }],
-} satisfies Prisma.TransactionWhereInput;
+export { INBOX_WHERE } from "@/lib/transaction-inbox";
 
 const SOURCE: Record<ImportSource, TransactionSource> = {
   "dkb-giro": TransactionSource.DKB_GIRO,
@@ -184,7 +178,9 @@ export async function insertTransactions(
   if (addedIds.length === 0) return { added: 0, autoAssigned: 0, reconciled: 0, toReview: 0 };
   // Rules first: a PayPal row assigned by the merchant's rule keeps its
   // assignment, and its bank half drops out of the actuals.
-  const autoAssigned = await applyRules(db, householdId, { transactionIds: addedIds });
+  await categorizeInbox(db, householdId);
+  const autoAssigned =
+    addedIds.length - (await db.transaction.count({ where: { householdId, id: { in: addedIds }, ...INBOX_WHERE } }));
   const reconciled = await reconcilePaypal(db, householdId);
   const toReview = await db.transaction.count({
     where: { householdId, id: { in: addedIds }, ...INBOX_WHERE },
@@ -192,10 +188,21 @@ export async function insertTransactions(
   return { added: addedIds.length, autoAssigned, reconciled, toReview };
 }
 
+/**
+ * Everything automatic for the whole inbox: rules, then the plan and the
+ * merchant list (transaction-autocat.ts). Returns how many rows left the
+ * inbox. Run after imports, syncs and month imports.
+ */
+export async function categorizeInbox(db: Db, householdId: string): Promise<number> {
+  const byRule = await applyRules(db, householdId);
+  return byRule + autoCategorizedCount(await autoCategorize(db, householdId));
+}
+
 function assignmentData(a: Assignment, monthId: string | null) {
+  // A rule or a person decided: no longer an automatic guess.
   return a.ignored
-    ? { ignored: true, monthId: null, section: null, columnId: null }
-    : { ignored: false, monthId, section: a.section, columnId: a.columnId };
+    ? { ignored: true, monthId: null, section: null, columnId: null, autoReason: null }
+    : { ignored: false, monthId, section: a.section, columnId: a.columnId, autoReason: null };
 }
 
 /**
@@ -365,7 +372,7 @@ export async function assignTransaction(args: {
 export async function unassignTransaction(householdId: string, transactionId: string) {
   const res = await prisma.transaction.updateMany({
     where: { id: transactionId, householdId, matchedToId: null },
-    data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null },
+    data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null, autoReason: null },
   });
   return res.count > 0;
 }
@@ -426,6 +433,7 @@ export type TransactionView = {
   ignored: boolean;
   /** What it is assigned to, for display ("Essen", "Einnahme" …). */
   assignedTo: string | null;
+  /** Assigned automatically (rule, plan, merchant list, before the plan). */
   byRule: boolean;
 };
 
@@ -462,6 +470,7 @@ const VIEW_SELECT = {
   ignored: true,
   section: true,
   ruleId: true,
+  autoReason: true,
   column: { select: { name: true } },
 } satisfies Prisma.TransactionSelect;
 
@@ -484,7 +493,7 @@ function toView(t: ViewRow): TransactionView {
     source: t.source,
     ignored: t.ignored,
     assignedTo,
-    byRule: t.ruleId !== null,
+    byRule: t.ruleId !== null || t.autoReason !== null,
   };
 }
 
