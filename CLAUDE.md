@@ -125,8 +125,25 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `ensurePersonalHousehold` bei Bedarf atomar anlegt (`createMany` +
   `skipDuplicates`, NICHT `upsert`, das ist nicht atomar).
 - **Aktiver Haushalt** = `getActiveHousehold(userId)` (`src/lib/household.ts`,
-  React-`cache`): bis zum Umschalter (Session 4) die älteste Mitgliedschaft.
+  React-`cache`): `User.activeHouseholdId` (der Umschalter, liegt am Konto,
+  nicht am Gerät), aber nur bei gültiger Mitgliedschaft, sonst die älteste.
   Seiten laden alles über `household.id`.
+- **Einladungen (Session 4)**: `HouseholdInvite` speichert nur den
+  **SHA-256-Hash** des Tokens (32 Zufallsbytes, base64url, 43 Zeichen),
+  einmalig (`acceptedAt`, Verbrauch per bedingtem `updateMany`), 7 Tage
+  gültig, widerrufbar. Rolle nur EDITOR/VIEWER. Nur OWNER lädt ein, ändert
+  Rollen, entfernt, benennt um, löscht. Gäste können weder einladen noch
+  annehmen. Wer schon Mitglied ist, verbraucht den Link nicht. Link:
+  `/einladung/<token>`; Login/Register leiten über `next` zurück
+  (`safeNextPath`, nur eigene Pfade, kein Open Redirect). Actions in
+  `src/lib/household-actions.ts`, Regeln in `src/lib/invites.ts`.
+- **Letzter Owner geht** (Austritt oder Konto löschen): Das dienstälteste
+  Mitglied wird Owner, EDITOR vor VIEWER (`pickSuccessor`,
+  `handOverOwnership`, mit Edu entschieden). Mitgliedschafts-Änderungen
+  sperren die Haushaltszeile (`lockHousehold`, `FOR UPDATE`), damit zwei
+  Owner sich nicht gleichzeitig gegenseitig herabstufen. Der letzte Owner
+  kann sich nicht herabstufen; den eigenen letzten Haushalt kann man weder
+  verlassen noch löschen.
 - **`carryOver` liegt am Haushalt** (`Household.carryOver`), nicht mehr am User.
 - **Legacy (expand/contract, später entfernen):** `Month.userId`,
   `SavingsAccount.userId` (nullbar, ohne FK, wird mit dem anlegenden User
@@ -382,5 +399,5 @@ kein `bg-gray-50`, kein `emerald`.
   (jeder User → persönlicher Haushalt, OWNER). Noch keine UI: Einladen,
   Rollen ändern und Umschalter folgen in Session 4. Offen für Session 4: Was
   passiert, wenn der letzte OWNER eines geteilten Haushalts sein Konto löscht
-  (heute bleibt der Haushalt ohne OWNER bestehen). Prüf-SQL nach der
+  (gelöst in Session 4: automatische Übergabe). Prüf-SQL nach der
   Migration: `scripts/verify-households.sql` (nur SELECT, prod-sicher).

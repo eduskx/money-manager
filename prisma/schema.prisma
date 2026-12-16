@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   // Zwei Adressen zur SELBEN Datenbank – das ist kein Fehler:
   //
   // url       = der Neon-Pooler („-pooler" im Hostnamen). Die App läuft auf
@@ -70,6 +70,17 @@ model User {
   // Sparkonten hängen am Haushalt, nicht mehr am Nutzer.
   memberships Membership[]
 
+  // Der Haushalt, den der Nutzer gerade sieht (Umschalter). Liegt am Konto,
+  // nicht am Gerät: Wer am Handy auf „Wir zwei" wechselt, findet am PC
+  // denselben Haushalt vor. null = nie gewechselt → der älteste Haushalt.
+  // Gelesen wird er nur zusammen mit einer gültigen Mitgliedschaft (siehe
+  // getActiveHousehold) – wer rausfliegt, landet still im ältesten Haushalt.
+  activeHouseholdId String?
+  activeHousehold   Household? @relation("ActiveHousehold", fields: [activeHouseholdId], references: [id], onDelete: SetNull)
+
+  invitesCreated  HouseholdInvite[] @relation("InviteCreatedBy")
+  invitesAccepted HouseholdInvite[] @relation("InviteAcceptedBy")
+
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
 }
@@ -81,7 +92,7 @@ model User {
 // Rolle eines Mitglieds. Die Reihenfolge ist eine Rangfolge: Wer EDITOR
 // verlangt, lässt auch OWNER durch (siehe hasRole in src/lib/household-roles.ts).
 enum HouseholdRole {
-  OWNER // darf alles, später auch Mitglieder verwalten (Session 4)
+  OWNER // darf alles, auch Mitglieder einladen, Rollen ändern, Haushalt umbenennen
   EDITOR // darf Monate, Vorlage und Sparkonten ändern
   VIEWER // sieht alles, ändert nichts
 }
@@ -102,6 +113,8 @@ model Household {
   memberships     Membership[]
   months          Month[]
   savingsAccounts SavingsAccount[]
+  invites         HouseholdInvite[]
+  activeFor       User[]            @relation("ActiveHousehold")
 }
 
 // Verbindet einen Nutzer mit einem Haushalt, samt Rolle.
@@ -116,6 +129,34 @@ model Membership {
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@unique([userId, householdId])
+  @@index([householdId])
+}
+
+// Eine Einladung in einen Haushalt, als Link zum Teilen (Messenger, kein
+// Mail-Dienst). Gespeichert wird NUR der SHA-256-Hash des Tokens: Wer die
+// Datenbank liest, kann damit keinen Link bauen. Einmalig (acceptedAt) und
+// befristet (expiresAt); ein OWNER kann sie vorher zurückziehen (revokedAt).
+model HouseholdInvite {
+  id        String        @id @default(cuid())
+  tokenHash String        @unique
+  // Rolle, die der Eingeladene bekommt: EDITOR oder VIEWER. OWNER wird man
+  // nur, indem ein OWNER die Rolle später ändert.
+  role      HouseholdRole
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  createdById String?
+  createdBy   User?   @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  acceptedAt   DateTime?
+  acceptedById String?
+  acceptedBy   User?     @relation("InviteAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  revokedAt DateTime?
+
   @@index([householdId])
 }
 

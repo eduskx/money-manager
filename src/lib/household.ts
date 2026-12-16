@@ -19,7 +19,7 @@ import { cache } from "react";
 import type { HouseholdRole, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { hasRole, rolesAtLeast } from "@/lib/household-roles";
+import { hasRole, pickSuccessor, rolesAtLeast } from "@/lib/household-roles";
 
 /** Prisma-Filter: Haushalte, in denen `userId` mindestens `minRole` hat. */
 export function memberOf(
@@ -91,24 +91,118 @@ export async function ensurePersonalHousehold(
  * Der Haushalt, den der Nutzer gerade sieht – einmal pro Anfrage ermittelt
  * (React `cache`, siehe getSessionUser).
  *
- * Bis zum Umschalter (Session 4) ist das der älteste Haushalt, in dem er
- * Mitglied ist – für alle bestehenden Nutzer ihr persönlicher. Hat ein Nutzer
- * noch keinen (frisch registriert), entsteht er hier.
+ * Das ist `User.activeHouseholdId` (der Umschalter), aber NUR, wenn der
+ * Nutzer dort noch Mitglied ist: Die Spalte allein ist kein Recht. Fehlt sie
+ * oder ist die Mitgliedschaft weg, gilt der älteste Haushalt. Hat ein Nutzer
+ * noch keinen (frisch registriert), entsteht sein persönlicher hier.
+ *
+ * Eine Abfrage: Nutzer samt Mitgliedschaften. Mehr als eine Handvoll
+ * Haushalte hat niemand (MAX_HOUSEHOLDS), die Auswahl im Speicher ist billig.
  */
 export const getActiveHousehold = cache(
   async (userId: string): Promise<HouseholdAccess> => {
-    const membership = await prisma.membership.findFirst({
-      where: { userId },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
       select: {
-        role: true,
-        household: { select: { id: true, name: true, carryOver: true } },
+        activeHouseholdId: true,
+        memberships: {
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: {
+            role: true,
+            household: { select: { id: true, name: true, carryOver: true } },
+          },
+        },
       },
     });
+    const memberships = user?.memberships ?? [];
+    const membership =
+      memberships.find((m) => m.household.id === user?.activeHouseholdId) ??
+      memberships[0];
     if (membership) return { ...membership.household, role: membership.role };
     return ensurePersonalHousehold(userId);
   },
 );
+
+export type HouseholdSummary = {
+  id: string;
+  name: string;
+  role: HouseholdRole;
+  /** Initials of the members, oldest first, at most three (avatar stack). */
+  initials: string[];
+  memberCount: number;
+};
+
+/** Alle Haushalte des Nutzers für den Umschalter, ältester zuerst. */
+export async function listHouseholds(userId: string): Promise<HouseholdSummary[]> {
+  const memberships = await prisma.membership.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: {
+      role: true,
+      household: {
+        select: {
+          id: true,
+          name: true,
+          memberships: {
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: { user: { select: { name: true, email: true } } },
+          },
+        },
+      },
+    },
+  });
+  return memberships.map(({ role, household }) => ({
+    id: household.id,
+    name: household.name,
+    role,
+    initials: household.memberships
+      .slice(0, 3)
+      .map((m) => initialOf(m.user.name, m.user.email)),
+    memberCount: household.memberships.length,
+  }));
+}
+
+/** First letter of the display name (or e-mail), upper-cased, for avatars. */
+export function initialOf(name: string | null, email: string): string {
+  const source = name?.trim() || email;
+  return (Array.from(source)[0] ?? "?").toLocaleUpperCase("de-DE");
+}
+
+/**
+ * Sperrt die Haushaltszeile bis zum Ende der Transaktion (SELECT … FOR
+ * UPDATE). Alle Änderungen an Mitgliedschaften laufen dahinter an: So können
+ * zwei Owner sich nicht gleichzeitig gegenseitig herabstufen und den
+ * Haushalt ohne Owner zurücklassen – der zweite sieht das Ergebnis des ersten.
+ */
+export async function lockHousehold(
+  tx: Prisma.TransactionClient,
+  householdId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Household" WHERE id = ${householdId} FOR UPDATE`;
+}
+
+/**
+ * Hat ein Haushalt keinen Owner mehr (der letzte ist ausgetreten oder hat
+ * sein Konto gelöscht), wird das dienstälteste Mitglied Owner – Editor vor
+ * Viewer (pickSuccessor, mit Edu entschieden). Gibt die neue Owner-
+ * Mitgliedschaft zurück oder null, wenn nichts zu tun war.
+ */
+export async function handOverOwnership(
+  tx: Prisma.TransactionClient,
+  householdId: string,
+): Promise<string | null> {
+  const members = await tx.membership.findMany({
+    where: { householdId },
+    select: { id: true, role: true, createdAt: true },
+  });
+  const successor = pickSuccessor(members);
+  if (!successor) return null;
+  await tx.membership.update({
+    where: { id: successor.id },
+    data: { role: "OWNER" },
+  });
+  return successor.id;
+}
 
 /**
  * Löscht alle Haushalte, in denen `userId` das einzige Mitglied ist – samt
