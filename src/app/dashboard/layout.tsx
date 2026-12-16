@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 
+import { hasLiveBankConnection } from "@/lib/bank/context";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { DEFAULT_PALETTE } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
+import { BankAutoRefresh } from "@/components/bank/BankAutoRefresh";
 import { PaletteSync } from "@/components/PaletteSync";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { Sidebar } from "@/components/shell/Sidebar";
@@ -39,6 +41,8 @@ export default async function DashboardLayout({
   // Cached per request: the page asks for the same household anyway.
   const household = await getActiveHousehold(user.id);
   const canAdd = hasRole(household.role, "EDITOR");
+  // Bank sync only runs for its owner, who must be allowed to edit.
+  const autoRefresh = canAdd && (await hasLiveBankConnection(user, household.id));
 
   return (
     <>
@@ -61,6 +65,7 @@ export default async function DashboardLayout({
         </main>
       </div>
       <MobileNav canAdd={canAdd} />
+      {autoRefresh && <BankAutoRefresh />}
     </>
   );
 }

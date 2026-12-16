@@ -37,6 +37,24 @@ export async function bankContext(): Promise<BankContext | null> {
   return { userId, household: await getActiveHousehold(userId), config };
 }
 
+/**
+ * Should the dashboard fetch bank transactions on its own for this member?
+ * Only with bank sync allowed and at least one connection in the household
+ * that is still approved. One cheap query; the layout calls it per request.
+ */
+export async function hasLiveBankConnection(
+  user: { id: string; email: string; isGuest: boolean },
+  householdId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!bankSyncAllowed(user, bankConfig())) return false;
+  const live = await prisma.bankConnection.findFirst({
+    where: { userId: user.id, householdId, invalidSince: null, validUntil: { gt: now } },
+    select: { id: true },
+  });
+  return live !== null;
+}
+
 /** PSU headers for a fetch the member started (see PsuContext). */
 export async function psuContext(): Promise<PsuContext> {
   const h = await headers();
