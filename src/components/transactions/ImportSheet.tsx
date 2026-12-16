@@ -117,10 +117,11 @@ function ImportResult({ state, onClose }: { state: Extract<ImportState, { status
   const rows = [
     { label: "Neu", value: s.added },
     { label: "Automatisch zugeordnet", value: s.autoAssigned },
+    { label: "Mit PayPal abgeglichen", value: s.reconciled },
     { label: "Schon vorhanden", value: s.duplicates },
     { label: "Übersprungen (vorgemerkt)", value: s.skipped },
   ].filter((r) => r.value > 0 || r.label === "Neu");
-  const toReview = s.added - s.autoAssigned;
+  const toReview = s.toReview;
 
   return (
     <div role="status">

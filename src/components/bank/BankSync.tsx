@@ -34,7 +34,14 @@ export function BankSync({
       const summary = await syncBank(auto);
       if (!summary) return;
       if (summary.added > 0) {
-        toast.show({ text: summary.added === 1 ? "1 neuer Umsatz" : `${summary.added} neue Umsätze` });
+        const added = summary.added === 1 ? "1 neuer Umsatz" : `${summary.added} neue Umsätze`;
+        const paired =
+          summary.reconciled === 0
+            ? ""
+            : summary.reconciled === 1
+              ? ", 1 mit PayPal abgeglichen"
+              : `, ${summary.reconciled} mit PayPal abgeglichen`;
+        toast.show({ text: added + paired });
       } else if (summary.renew > 0 && !auto) {
         toast.show({ text: "Die Freigabe ist abgelaufen. Bitte verlängern." });
       } else if (summary.failed > 0 && !auto) {

@@ -365,6 +365,8 @@ export type SyncSummary = {
   connections: number;
   added: number;
   autoAssigned: number;
+  /** PayPal debits paired with their PayPal rows during this sync. */
+  reconciled: number;
   /** Connections that need a new bank approval. */
   renew: number;
   failed: number;
@@ -378,7 +380,7 @@ export async function syncMyConnections(
   args: { userId: string; householdId: string; psu: PsuContext; minIntervalMs?: number; now?: Date },
   deps: Deps,
 ): Promise<SyncSummary> {
-  const summary: SyncSummary = { connections: 0, added: 0, autoAssigned: 0, renew: 0, failed: 0 };
+  const summary: SyncSummary = { connections: 0, added: 0, autoAssigned: 0, reconciled: 0, renew: 0, failed: 0 };
   if (!(await isEditor(args.userId, args.householdId))) return summary;
 
   const now = args.now ?? new Date();
@@ -402,6 +404,7 @@ export async function syncMyConnections(
     if (result.status === "ok") {
       summary.added += result.added;
       summary.autoAssigned += result.autoAssigned;
+      summary.reconciled += result.reconciled;
     } else if (result.status === "renew") {
       summary.renew++;
     } else {

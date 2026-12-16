@@ -115,6 +115,8 @@ export type ImportSummary = {
   autoAssigned: number;
   /** Bank debits paired with their PayPal rows (counted once from now on). */
   reconciled: number;
+  /** Of the added ones, still in the inbox after rules and pairing. */
+  toReview: number;
 };
 
 /**
@@ -143,7 +145,7 @@ export async function storeStatement(
     toRow(t, parsed.account, args.householdId, args.userId),
   );
 
-  const { added, autoAssigned, reconciled } = await insertTransactions(db, args.householdId, rows);
+  const { added, autoAssigned, reconciled, toReview } = await insertTransactions(db, args.householdId, rows);
 
   return {
     source: parsed.source,
@@ -153,6 +155,7 @@ export async function storeStatement(
     skipped: parsed.skipped.length,
     autoAssigned,
     reconciled,
+    toReview,
   };
 }
 
@@ -167,7 +170,7 @@ export async function insertTransactions(
   db: Db,
   householdId: string,
   allRows: Prisma.TransactionCreateManyInput[],
-): Promise<{ added: number; autoAssigned: number; reconciled: number }> {
+): Promise<{ added: number; autoAssigned: number; reconciled: number; toReview: number }> {
   const { rows } = await dropCrossSourceDuplicates(db, householdId, allRows);
   const addedIds: string[] = [];
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
@@ -178,12 +181,15 @@ export async function insertTransactions(
     });
     addedIds.push(...inserted.map((r) => r.id));
   }
-  if (addedIds.length === 0) return { added: 0, autoAssigned: 0, reconciled: 0 };
+  if (addedIds.length === 0) return { added: 0, autoAssigned: 0, reconciled: 0, toReview: 0 };
   // Rules first: a PayPal row assigned by the merchant's rule keeps its
   // assignment, and its bank half drops out of the actuals.
   const autoAssigned = await applyRules(db, householdId, { transactionIds: addedIds });
   const reconciled = await reconcilePaypal(db, householdId);
-  return { added: addedIds.length, autoAssigned, reconciled };
+  const toReview = await db.transaction.count({
+    where: { householdId, id: { in: addedIds }, ...INBOX_WHERE },
+  });
+  return { added: addedIds.length, autoAssigned, reconciled, toReview };
 }
 
 function assignmentData(a: Assignment, monthId: string | null) {

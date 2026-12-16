@@ -84,7 +84,8 @@ describe("PayPal reconciliation", () => {
   it("pairs the bank debit with PayPal's funding row and counts the purchase once", async () => {
     await store(PAYPAL);
     const result = await store(dkbWithPaypalDebit());
-    expect(result.reconciled).toBe(1);
+    // The new bank row is paired right away, so nothing new waits in the inbox.
+    expect(result).toMatchObject({ added: 1, reconciled: 1, toReview: 0 });
 
     const debit = await bankDebit();
     expect(debit.ignored).toBe(true);
