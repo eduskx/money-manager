@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { Suspense, useActionState, useState, useTransition } from "react";
 import Link from "next/link";
+import { NextField } from "@/components/NextField";
 import { authenticate, loginAsGuest } from "@/lib/actions";
 import {
   fieldClass,
@@ -53,6 +54,9 @@ export default function LoginPage() {
         </div>
 
         <form action={formAction} className="mt-6 space-y-4">
+          <Suspense fallback={null}>
+            <NextField />
+          </Suspense>
           <div>
             <label htmlFor="email" className={labelClass}>
               E-Mail

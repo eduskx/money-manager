@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
 import { deleteAllMonths, deleteCurrentMonth } from "@/lib/actions";
 import {
@@ -21,6 +20,8 @@ import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { ImportTemplateTile } from "@/components/ImportTemplateTile";
 import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { HeaderTools } from "@/components/HeaderTools";
+import { HouseholdTitle } from "@/components/household/HouseholdTitle";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { headerButton } from "@/components/styles";
 
 const monthYear = new Intl.DateTimeFormat("de-DE", {
@@ -63,8 +64,7 @@ export default async function DashboardPage({
   const household = await getActiveHousehold(session.user.id);
   const carryOver = household.carryOver;
 
-  // Nutzer und Monat holen. Der Nutzer kostet dank getSessionUser keine eigene
-  // Abfrage (das Layout hat ihn in derselben Anfrage schon geholt).
+  // Monat und Kette holen.
   //
   // `budgetMonth` kann null sein: Ein Monat existiert erst, wenn der Nutzer
   // auf „Vorlage importieren" geklickt hat. Bloßes Durchblättern legt nichts
@@ -72,12 +72,10 @@ export default async function DashboardPage({
   //
   // Die Kette hängt nur am Haushalt, nicht am Monat – sie läuft deshalb schon
   // hier mit, statt auf den Monat zu warten.
-  const [profile, budgetMonth, chain] = await Promise.all([
-    getSessionUser(),
+  const [budgetMonth, chain] = await Promise.all([
     getMonth(household.id, year, month),
     loadMonthChain(household.id, carryOver),
   ]);
-  const displayName = profile?.name || profile?.email || session.user.email;
 
   //   view  = die Ansicht dieses einen Monats (Spalten + Zeilen); entfällt,
   //           wenn der Monat noch gar nicht existiert
@@ -124,23 +122,9 @@ export default async function DashboardPage({
       <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 sm:py-8">
         {/* Kopfzeile */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {/* Marken-Punkt. aria-hidden, weil er nichts sagt, was nicht schon
-                in der Überschrift daneben steht – ein Screenreader würde sonst
-                nur „Euro-Zeichen" vorlesen. */}
-            <span
-              aria-hidden
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-lg font-bold text-on-accent"
-            >
-              €
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold text-ink">Meine Finanzen</h1>
-              <p className="truncate text-sm text-muted">
-                Angemeldet als {displayName}
-              </p>
-            </div>
-          </div>
+          {/* Der Haushalt ist der Titel: Avatare, Name, Pfeil. Ein Tipp öffnet
+              den Umschalter (Prototyp C). */}
+          <HouseholdTitle />
 
           {/* `w-full` auf dem Handy: Die Knopfzeile bekommt eine eigene Zeile
               unter der Marke – nur so ist Platz, und das ml-auto in
@@ -169,6 +153,7 @@ export default async function DashboardPage({
           />
         </div>
 
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
         {/* Löschoptionen – bewusst dezent und vom Rest abgesetzt. Nur zu
             sehen, wenn es etwas zu löschen gibt: Auf einem leeren Monat wäre
             „Diesen Monat löschen" ein Knopf ohne Wirkung. */}
@@ -214,6 +199,7 @@ export default async function DashboardPage({
             <ImportTemplateTile year={year} month={month} />
           )}
         </div>
+        </ReadOnlyScope>
       </div>
     </main>
   );

@@ -20,11 +20,18 @@ export function rolesAtLeast(min: HouseholdRole): HouseholdRole[] {
   return (Object.keys(RANK) as HouseholdRole[]).filter((r) => hasRole(r, min));
 }
 
-/** German label for a role, as the UI shows it ("du bist Owner"). */
+/** German label for a role, as the UI shows it ("du bist Inhaber"). */
 export const ROLE_LABEL: Record<HouseholdRole, string> = {
-  OWNER: "Owner",
-  EDITOR: "Editor",
-  VIEWER: "Viewer",
+  OWNER: "Inhaber",
+  EDITOR: "Bearbeiter",
+  VIEWER: "Betrachter",
+};
+
+/** One line on what a role may do, for the invite and member screens. */
+export const ROLE_HINT: Record<HouseholdRole, string> = {
+  OWNER: "Darf alles, auch Mitglieder verwalten",
+  EDITOR: "Darf Monate, Vorlage und Sparkonten ändern",
+  VIEWER: "Sieht alles, ändert nichts",
 };
 
 /** Roles an invite may grant. OWNER is only ever handed over by an owner. */

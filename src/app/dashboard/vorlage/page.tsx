@@ -11,6 +11,7 @@ import {
 } from "@/lib/month";
 import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { CarryOverSwitch } from "@/components/CarryOverSwitch";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
@@ -58,6 +59,8 @@ export default async function VorlagePage() {
 
           <HeaderTools />
         </header>
+
+        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
 
         <div className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
           <p>
@@ -107,6 +110,7 @@ export default async function VorlagePage() {
             scope="vorlage"
           />
         </div>
+        </ReadOnlyScope>
       </div>
     </main>
   );
