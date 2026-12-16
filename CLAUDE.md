@@ -265,6 +265,25 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
   `2mb` in `next.config.ts`. Never log file contents.
 
+**Reconciliation (session 9, `src/lib/reconcile.ts` pure,
+`src/lib/transaction-reconcile.ts` DB)** — runs inside `insertTransactions`,
+so CSV import and bank sync both get it.
+- **PayPal ↔ bank:** a bank row whose counterparty contains "PayPal" is
+  paired with a PayPal row of the same household: first PayPal's funding row
+  ("Bankgutschrift auf PayPal-Konto", `TRANSFER`, opposite sign), else the
+  payment itself (same sign). Exact EUR amount, bank date −1…+6 days from
+  PayPal, merchant match ("Ihr Einkauf bei") and smaller gap win ties,
+  one-to-one. The bank row gets `matchedToId` + `ignored`, loses its
+  assignment (handed to the PayPal payment if that is still in the inbox)
+  and is hidden from the month list; assign/unassign refuse it. The PayPal
+  payment (real merchant) is what counts. Order: rules, then pairing.
+  Known limit: a purchase paid partly from the PayPal balance pairs only via
+  the funding row (needs the PayPal CSV).
+- **CSV ↔ bank sync:** an incoming DKB_GIRO row is dropped when a BANK_SYNC
+  row of the same IBAN has the same amount/currency within ±1 day (and vice
+  versa), but only inside the date range the other source covers for that
+  account. Counted as `duplicates` in the import summary.
+
 **Bank sync (`src/lib/bank/`, session 8, Enable Banking)**
 - Enable Banking's free "restricted production" mode: personal use, OWN
   linked accounts only (Terms 2026-01-09). Therefore **every person brings
@@ -282,8 +301,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   devices, banks allow ~4 background fetches/day). Auto on page open at most
   every 4 h, button at most every minute.
 - First fetch starts after the last DKB CSV booking of the same IBAN (CSV and
-  bank ids differ). Known gap: a CSV import of an already synced account
-  after that would duplicate rows.
+  bank ids differ). The other direction (CSV of an already synced account)
+  is caught at insert time, see "Reconciliation".
 - Callback `/api/bank/callback`: state cookie (CSRF, path `/api/bank`, 15 min)
   → `completeConnection` → `/dashboard/umsaetze?bank=<outcome>`.
 - Never log bank data; errors log status + Enable Banking code only.

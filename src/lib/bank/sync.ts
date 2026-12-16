@@ -265,7 +265,7 @@ export async function completeConnection(
 // ---------------------------------------------------------------------------
 
 export type SyncResult =
-  | { status: "ok"; added: number; autoAssigned: number; skipped: number }
+  | { status: "ok"; added: number; autoAssigned: number; skipped: number; reconciled: number }
   | { status: "renew" }
   | { status: "rate-limited" }
   | { status: "failed" };
@@ -294,6 +294,7 @@ async function syncConnection(
   let added = 0;
   let autoAssigned = 0;
   let skipped = 0;
+  let reconciled = 0;
   try {
     for (const account of accounts) {
       const uid = unseal(account.uidSealed, key, accountContext(connection.id));
@@ -327,6 +328,7 @@ async function syncConnection(
       const result = await insertTransactions(prisma, connection.householdId, rows);
       added += result.added;
       autoAssigned += result.autoAssigned;
+      reconciled += result.reconciled;
 
       const latest = mapped.drafts.reduce<string | null>(
         (max, d) => (max === null || d.bookingDate > max ? d.bookingDate : max),
@@ -356,7 +358,7 @@ async function syncConnection(
     where: { id: connection.id },
     data: { lastSyncedAt: new Date() },
   });
-  return { status: "ok", added, autoAssigned, skipped };
+  return { status: "ok", added, autoAssigned, skipped, reconciled };
 }
 
 export type SyncSummary = {

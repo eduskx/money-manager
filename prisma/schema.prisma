@@ -321,6 +321,14 @@ model Transaction {
   createdById String?
   createdBy   User?   @relation("TransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
+  // Set on a bank row that is the same money as a PayPal row (session 9):
+  // the bank debit that funded a PayPal payment, or the PayPal payment
+  // itself. Such a bank row is ignored; the PayPal row (with the real
+  // merchant) counts. One bank row per PayPal row.
+  matchedToId String?      @unique
+  matchedTo   Transaction? @relation("TransactionMatch", fields: [matchedToId], references: [id], onDelete: SetNull)
+  matchedFrom Transaction? @relation("TransactionMatch")
+
   @@unique([householdId, externalId])
   @@index([householdId, bookingDate])
   @@index([monthId])
