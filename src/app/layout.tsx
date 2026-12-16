@@ -5,9 +5,9 @@ import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
 
 export const metadata: Metadata = {
-  title: "Monatsblick",
+  title: "Bunney",
   description: "Behalte deine Finanzen im Blick.",
-  appleWebApp: { title: "Monatsblick", statusBarStyle: "default" },
+  appleWebApp: { title: "Bunney", statusBarStyle: "default" },
 };
 
 // Browser and status bar color follow the default world's canvas

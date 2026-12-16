@@ -30,7 +30,7 @@ export default async function RegelnPage() {
         title="Regeln"
         subtitle={
           rules.length > 0
-            ? "So ordnet Monatsblick neue Umsätze automatisch zu."
+            ? "So ordnet Bunney neue Umsätze automatisch zu."
             : undefined
         }
       />
@@ -42,7 +42,7 @@ export default async function RegelnPage() {
           </span>
           <h2 className="mt-4 text-section">Noch keine Regeln</h2>
           <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
-            Ordne einen Umsatz zu, dann merkt sich Monatsblick den Händler für die nächsten Male.
+            Ordne einen Umsatz zu, dann merkt sich Bunney den Händler für die nächsten Male.
           </p>
         </Card>
       ) : (

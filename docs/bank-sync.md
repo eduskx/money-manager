@@ -1,6 +1,6 @@
 # Bank sync setup (Enable Banking)
 
-Monatsblick reads bank transactions through [Enable Banking](https://enablebanking.com).
+Bunney reads bank transactions through [Enable Banking](https://enablebanking.com).
 Its free "restricted production" mode is for private persons and their **own**
 accounts only, so every person who wants bank sync creates their own Enable
 Banking application. Nobody's bank is read with someone else's key.
@@ -27,14 +27,14 @@ then uploads their key again and renews their connections.
    - The browser downloads the private key (`<application-id>.pem`). Keep it safe.
 3. "Activate by linking accounts": pick your bank and approve at the bank.
    Only linked accounts are ever returned.
-4. In Monatsblick: upload the application id and the `.pem` file, then connect
-   your bank (a second bank approval, this time for Monatsblick).
+4. In Bunney: upload the application id and the `.pem` file, then connect
+   your bank (a second bank approval, this time for Bunney).
 
 Never paste the key into a chat, an issue or the repository.
 
 ## Limits
 
 - Consent lasts up to 180 days (bank-dependent). Renewal = a new bank approval.
-- Banks allow about four background fetches per day. Monatsblick only fetches
+- Banks allow about four background fetches per day. Bunney only fetches
   when you open the app or press the button, which counts as user-initiated.
 - Many banks return only the last 90 days after the first hour of a consent.

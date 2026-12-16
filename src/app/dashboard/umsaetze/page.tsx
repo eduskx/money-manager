@@ -130,7 +130,7 @@ export default async function UmsaetzePage({
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold">Regeln</span>
                 <span className="block text-caption text-muted">
-                  {ruleCount === 1 ? "1 Händler" : `${ruleCount} Händler`} ordnet Monatsblick automatisch zu
+                  {ruleCount === 1 ? "1 Händler" : `${ruleCount} Händler`} ordnet Bunney automatisch zu
                 </span>
               </span>
               <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />

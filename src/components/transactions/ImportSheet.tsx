@@ -46,7 +46,7 @@ function ImportSheet({ onClose, showSample }: { onClose: () => void; showSample:
       ) : (
         <form action={formAction}>
           <p className="mx-1 text-callout text-muted">
-            Lade den CSV-Export deiner Bank hoch. Schon importierte Umsätze erkennt Monatsblick und übernimmt sie
+            Lade den CSV-Export deiner Bank hoch. Schon importierte Umsätze erkennt Bunney und übernimmt sie
             nicht doppelt.
           </p>
 

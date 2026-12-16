@@ -1,4 +1,4 @@
-# 💰 Monatsblick
+# 💰 Bunney
 
 Eine Web-App, mit der ich meine persönlichen Finanzen so tracke, wie ich es
 vorher in Excel gemacht habe. Man legt für jeden Monat seine Einnahmen und
