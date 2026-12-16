@@ -218,6 +218,29 @@ kein `bg-gray-50`, kein `emerald`.
   hell heraus. In den normalen Blöcken (Einnahmen/Abzüge, `bg-surface`) bleibt es
   bei `bg-surface`.
 
+## Design-System (Prototyp Richtung C · Fokus)
+
+- **Basis-Bausteine in `src/components/ui/`** (Barrel `index.ts`): `Button`
+  (+ `buttonClasses` für Links), `Card`, `StatTile`, `Chip`,
+  `SegmentedControl`, `TextField`, `AmountField`, `ProgressBar`,
+  `ProgressRing`, `Sheet` (natives `<dialog>` mit `showModal`), `TabBar`
+  (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
+- **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
+  `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|
+  section|body|callout|caption|micro`, Radien `rounded-field|tile|card|sheet`,
+  `shadow-float`, `ease-standard|enter`, `animate-sheet-in|fade-in`,
+  Dauern `duration-(--motion-fast|base|slow)`. `prefers-reduced-motion` wird
+  global respektiert. Abstände = Tailwinds 4-px-Raster.
+- **Bedeutungs-Rollen `positive` / `warning`** je Welt. Überzogen = `warning`
+  (weiches Bernstein), **nie Rot**. Rot bleibt Löschen/Fehler.
+- **Farbwelt Morgen (hell) / Abend (dunkel)** steht als `[data-palette="morgen"]`
+  in `globals.css`, ist aber **noch nicht wählbar und nicht Standard**: Dafür
+  braucht das Prisma-Enum `Palette` den Wert `MORGEN` (Migration) +
+  `DEFAULT_PALETTE`, `:root`-Fallback, Swatch und Label. Folgt nach der
+  DB-Session 2b.
+- **Vorschau: `/design`** (öffentlich, `noindex`, nur Beispieldaten, braucht
+  keine DB) zeigt alle Bausteine in Morgen/Abend.
+
 ## Routen
 
 | Route | Inhalt |

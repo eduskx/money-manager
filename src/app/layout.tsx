@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
@@ -22,6 +23,16 @@ export const metadata: Metadata = {
 // Warum localStorage und nicht die DB wie bei der Farbwelt? Hell/Dunkel hängt
 // am Gerät (Handy abends dunkel, Arbeitsrechner hell), die Farbwelt am
 // Geschmack. Deshalb lebt es dort, wo das Gerät ist.
+// Inter, zur Build-Zeit heruntergeladen und selbst gehostet (keine Anfrage an
+// Google im Browser). Nur als CSS-Variable registriert: Die neuen Bausteine
+// nutzen sie über `font-ui`, der Rest der App bleibt bis zur neuen App-Shell
+// (Session 6) bei der Systemschrift.
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
 const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})()`;
 
 export default async function RootLayout({
@@ -42,7 +53,7 @@ export default async function RootLayout({
   return (
     <html
       lang="de"
-      className="h-full antialiased"
+      className={`${inter.variable} h-full antialiased`}
       data-palette={paletteAttr(palette)}
       suppressHydrationWarning
     >

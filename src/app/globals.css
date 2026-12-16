@@ -277,6 +277,70 @@
   --line-soft: #271a21;
 }
 
+/* Bedeutungs-Farben, die jede Welt teilt (Morgen/Abend setzt eigene, unten):
+   --positive  Einnahmen, „im Plan", Erfolg
+   --warning   Überzogen. Bewusst ein weiches Bernstein und NIE Alarm-Rot:
+               Ein überzogenes Budget ist eine Info, kein Fehler. Rot bleibt
+               fürs Löschen und echte Fehler reserviert.
+   Steht VOR Morgen/Abend: Auf <html> haben `:root.dark` und
+   `[data-palette="morgen"].dark` dieselbe Spezifität (0,2,0), also gewinnt
+   der spätere Block. Nicht umsortieren. */
+:root {
+  --positive: #16794a;
+  --warning: #b45309;
+}
+:root.dark {
+  --positive: #4cc38a;
+  --warning: #fb923c;
+}
+
+/* --- Morgen / Abend: die ruhige Welt aus dem Prototyp (Richtung C · Fokus) ---
+   Hell = „Morgen" (warmes Papier, Salbei-Petrol), dunkel = „Abend" (Schiefer,
+   Mint). Quelle der Werte: design/monatsblick-prototype/src/common.js.
+
+   Noch NICHT wählbar und noch nicht Standard: Dafür braucht das Prisma-Enum
+   `Palette` einen neuen Wert (= Migration), und die DB-Arbeit läuft gerade in
+   einer eigenen Session. Bis dahin nutzt nur die Komponenten-Vorschau (/design)
+   diese Welt.
+
+   Bewusst ohne `:root` im Selektor: So lässt sich die Welt auch auf einen
+   Teilbaum legen (die Vorschau setzt data-palette auf ein <div>). Der zweite
+   Dunkel-Selektor deckt genau diesen Fall ab – .dark sitzt dann auf <html>,
+   data-palette weiter unten. */
+[data-palette="morgen"] {
+  --canvas: #f7f4ee;
+  --surface: #fffdf9;
+  --sunken: #efeae1;
+  --ink: #2b2a26;
+  --muted: #665f55;
+  --faint: #a39b8f;
+  --accent: #3f7f72;
+  --on-accent: #ffffff;
+  --saldo: #3f7f72;
+  --on-saldo: #ffffff;
+  --line: #e7e0d4;
+  --line-soft: #efeae1;
+  --positive: #2f7a55;
+  --warning: #94601a;
+}
+[data-palette="morgen"].dark,
+.dark [data-palette="morgen"] {
+  --canvas: #1c2128;
+  --surface: #242a33;
+  --sunken: #2c333d;
+  --ink: #e6e9ed;
+  --muted: #a3acb8;
+  --faint: #77818d;
+  --accent: #8cc0b0;
+  --on-accent: #14201c;
+  --saldo: #8cc0b0;
+  --on-saldo: #14201c;
+  --line: #333b46;
+  --line-soft: #2c333d;
+  --positive: #8cc0b0;
+  --warning: #e3b26b;
+}
+
 /* `inline` ist hier entscheidend: Tailwind schreibt in die Utilities direkt
    `var(--ink)` statt `var(--color-ink)`. Dadurch lassen sich die Rollen in
    einem Teilbaum umdefinieren (siehe .saldo-scope) und alle Kind-Elemente
@@ -294,6 +358,69 @@
   --color-on-saldo: var(--on-saldo);
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  --color-positive: var(--positive);
+  --color-warning: var(--warning);
+
+  /* --- Design-System (Prototyp Richtung C · Fokus) ---------------------
+     Die neuen Bausteine in src/components/ui nutzen nur diese Tokens.
+     Abstände: Tailwinds 4-px-Raster (p-4 = 16 px …) reicht und bleibt. */
+
+  /* Schrift: Inter, selbst gehostet über next/font (Variable aus layout.tsx).
+     Vorerst nur für die neuen Bausteine; die App-Shell (Session 6) stellt
+     später den ganzen Body um. */
+  --font-ui: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+
+  /* Typo-Skala: je Stufe Größe, Zeilenhöhe, Laufweite, Gewicht. */
+  --text-display: 2rem; /* 32 px: die eine große Zahl (Ring) */
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 800;
+  --text-title: 1.875rem; /* 30 px: Seitentitel */
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 800;
+  --text-headline: 1.5rem; /* 24 px: Haushaltsname, Leerzustand */
+  --text-headline--line-height: 1.2;
+  --text-headline--letter-spacing: -0.02em;
+  --text-headline--font-weight: 800;
+  --text-section: 1.125rem; /* 18 px: Abschnitt */
+  --text-section--line-height: 1.3;
+  --text-section--font-weight: 700;
+  --text-body: 0.9375rem; /* 15 px: Fließtext, Listen */
+  --text-body--line-height: 1.45;
+  --text-callout: 0.875rem; /* 14 px: Knöpfe klein, Nebenwerte */
+  --text-callout--line-height: 1.4;
+  --text-caption: 0.8125rem; /* 13 px: Labels, Untertitel */
+  --text-caption--line-height: 1.35;
+  --text-micro: 0.6875rem; /* 11 px: Tab-Bar-Beschriftung */
+  --text-micro--line-height: 1.2;
+
+  /* Radien: je Ebene einer – innen kleiner als außen. */
+  --radius-field: 0.875rem; /* 14 px: Eingabefeld, Segment */
+  --radius-tile: 1.125rem; /* 18 px: kleine Kachel, Listenzeile */
+  --radius-card: 1.5rem; /* 24 px: Karte */
+  --radius-sheet: 1.75rem; /* 28 px: Bottom-Sheet oben */
+
+  /* Schatten: nur schwebende Elemente (Tab-Bar, FAB). Karten liegen flach. */
+  --shadow-float: 0 10px 30px rgb(0 0 0 / 0.25);
+
+  /* Bewegung: 150–250 ms, eine Kurve fürs Normale, eine fürs Hereinkommen. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --animate-sheet-in: sheet-in 250ms var(--ease-enter);
+  --animate-fade-in: fade-in 200ms var(--ease-standard);
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
@@ -376,4 +503,24 @@
 body {
   background: var(--canvas);
   color: var(--ink);
+}
+
+/* Bewegungsdauern als Variablen für `duration-(--motion-…)`. */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+}
+
+/* Wer weniger Bewegung will, bekommt sie: Übergänge und Animationen laufen
+   praktisch sofort ab (nicht 0, damit animationend-Events weiter feuern). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }
