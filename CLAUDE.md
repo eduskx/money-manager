@@ -77,6 +77,10 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   Login legt sie an). Alle Branches teilen sie: Eine Migration aus einem
   ungemergten Branch landet dort sofort. Bei Konflikten die Preview-DB leeren.
   **Nie** ein Env-Var mit Target Preview auf die Prod-DB zeigen lassen.
+  Passiert am 16.12.2026 beim Supabase-Umzug: Ein Preview-Deploy hat die
+  Haushalts-Migration auf Prod angewendet (zum Glück additiv). Nach jeder
+  Änderung an den DB-Env-Vars prüfen, in welcher DB `_prisma_migrations`
+  nach dem nächsten Preview-Deploy wächst.
 - **Supabase-Verbindung für Prisma:** eigene Rolle `prisma` (nicht
   `postgres`), angelegt mit `scripts/supabase-setup.sql`. Pooler-Host
   `aws-0-eu-central-1.pooler.supabase.com` (`aws-1-…` meldet „tenant not
