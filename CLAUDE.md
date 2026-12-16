@@ -333,10 +333,13 @@ kein `bg-gray-50`, kein `emerald`.
   empfohlen: anonymes Konto in der DB (`isGuest`), **mit Beispieldaten** (ein
   leerer Gast zeigt nichts) und Lazy-Cleanup alter Gäste beim nächsten
   Gast-Login — kein Cron nötig. Speicher ist kein Argument: ~10 KB pro Gast.
-- **Nebenwirkung des Farbwelten-Umbaus:** `/login`, `/register` und
-  `/_not-found` sind von statisch auf dynamisch gewechselt, weil das
-  Root-Layout die Session für `data-palette` liest. Kosten: ein Cookie-Check
-  pro Aufruf, kein DB-Zugriff.
+- **`/login`, `/register`, `/design` sind statisch** (CDN, kein Function-Kaltstart).
+  Deshalb liest das Root-Layout **keine Session**: Es rendert immer
+  `DEFAULT_PALETTE`; die Farbwelt des Nutzers setzt erst das Dashboard-Layout
+  über `PaletteSync` (Inline-Script beim Hard-Load, `useLayoutEffect` bei
+  Client-Navigation, Reset beim Verlassen). Keine Session-/Cookie-Lesung ins
+  Root-Layout zurückholen, sonst wird jede Seite wieder dynamisch. Der Proxy
+  läuft nur noch auf `/dashboard/:path*`.
 - **Kein 3-Zustands-Theme-Knopf:** Wer einmal hell/dunkel wählt, kommt nicht
   mehr auf „Systemeinstellung folgen" zurück (der `localStorage`-Eintrag
   bleibt). Bewusst offen gelassen.
