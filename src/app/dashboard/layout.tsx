@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
+import { DEFAULT_PALETTE } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
+import { PaletteSync } from "@/components/PaletteSync";
 
 // Fängt einen Fall ab, den es erst seit dem Gast-Modus gibt: eine gültige
 // Session, deren Nutzer nicht mehr existiert.
@@ -15,8 +17,8 @@ import { getSessionUser } from "@/lib/user";
 // Im Root-Layout ginge es nicht: Das umschließt auch /login, und ein Redirect
 // dorthin würde sich endlos im Kreis drehen.
 //
-// Kostet dank getSessionUser keine eigene Abfrage – das Root-Layout hat den
-// Nutzer in derselben Anfrage schon geholt.
+// The same user row also carries the color world, which PaletteSync puts on
+// <html> (the root layout stays session-free so /login can be static).
 export default async function DashboardLayout({
   children,
 }: {
@@ -25,5 +27,10 @@ export default async function DashboardLayout({
   const user = await getSessionUser();
   if (!user) redirect("/login");
 
-  return <>{children}</>;
+  return (
+    <>
+      <PaletteSync palette={user.palette ?? DEFAULT_PALETTE} />
+      {children}
+    </>
+  );
 }

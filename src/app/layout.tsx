@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
-import { getSessionUser } from "@/lib/user";
 import { InlineScript } from "@/components/InlineScript";
 
 export const metadata: Metadata = {
@@ -35,26 +34,22 @@ const inter = Inter({
 
 const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})()`;
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Die Farbwelt hängt am Nutzer. Den Standard sehen drei Gruppen: wer nicht
-  // angemeldet ist (Login, Registrierung), wer noch nie eine Farbe gewählt hat
-  // (palette ist dann null) – und wer neu dazukommt.
+  // No session read here on purpose: it would make every page dynamic, the
+  // static /login and /register included. Everyone starts with the default
+  // color world; the dashboard layout swaps in the user's own (PaletteSync).
   //
-  // getSessionUser fragt die DB nur beim ersten Aufruf pro Anfrage; die
-  // anderen Stellen (Dashboard-Layout, Seite, HeaderTools) bekommen dasselbe
-  // Ergebnis geschenkt.
-  const user = await getSessionUser();
-  const palette = user?.palette ?? DEFAULT_PALETTE;
-
+  // suppressHydrationWarning: data-palette and the "dark" class are changed
+  // by inline scripts before React hydrates.
   return (
     <html
       lang="de"
       className={`${inter.variable} h-full antialiased`}
-      data-palette={paletteAttr(palette)}
+      data-palette={paletteAttr(DEFAULT_PALETTE)}
       suppressHydrationWarning
     >
       <head>
