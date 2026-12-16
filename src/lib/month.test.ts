@@ -1,0 +1,197 @@
+import { Section } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+
+// computeChain is pure, but month.ts also exports DB helpers. Mock the client
+// so importing the module never needs a database connection.
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+
+import { computeChain, computeTotals, monthKey } from "./month";
+
+const { INCOME, EXPENSE, RUECKLAGE } = Section;
+
+type Entry = { section: Section; amount: number };
+
+function month(year: number, m: number, entries: Entry[]) {
+  return { year, month: m, entries };
+}
+
+/** A month with one entry per section, so the totals are easy to read. */
+function simpleMonth(
+  year: number,
+  m: number,
+  income: number,
+  ausgaben = 0,
+  ruecklagen = 0,
+) {
+  return month(year, m, [
+    { section: INCOME, amount: income },
+    { section: EXPENSE, amount: ausgaben },
+    { section: RUECKLAGE, amount: ruecklagen },
+  ]);
+}
+
+describe("computeTotals", () => {
+  it("sums each section and computes the remainder", () => {
+    expect(
+      computeTotals([
+        { section: INCOME, amount: 2000 },
+        { section: INCOME, amount: 500 },
+        { section: EXPENSE, amount: 800 },
+        { section: EXPENSE, amount: 200 },
+        { section: RUECKLAGE, amount: 300 },
+      ]),
+    ).toEqual({ income: 2500, ausgaben: 1000, ruecklagen: 300, restbetrag: 1200 });
+  });
+
+  it("returns zeros for an empty month", () => {
+    expect(computeTotals([])).toEqual({
+      income: 0,
+      ausgaben: 0,
+      ruecklagen: 0,
+      restbetrag: 0,
+    });
+  });
+});
+
+describe("computeChain", () => {
+  it("returns an empty map for no months", () => {
+    expect(computeChain([]).size).toBe(0);
+  });
+
+  it("gives the first month no carry-over", () => {
+    const chain = computeChain([simpleMonth(2026, 1, 2000, 1500, 100)]);
+
+    expect(chain.get(monthKey(2026, 1))).toEqual({
+      income: 2000,
+      ausgaben: 1500,
+      ruecklagen: 100,
+      restbetrag: 400,
+      carry: 0,
+      hasPrev: false,
+      carryFrom: null,
+    });
+  });
+
+  it("carries the remainder into the next month's income", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 1, 2000, 1500, 100), // rest 400
+      simpleMonth(2026, 2, 2000, 1800), // 2000 + 400 - 1800 = 600
+    ]);
+
+    expect(chain.get(monthKey(2026, 2))).toMatchObject({
+      carry: 400,
+      income: 2400,
+      restbetrag: 600,
+      hasPrev: true,
+      carryFrom: { year: 2026, month: 1 },
+    });
+  });
+
+  it("propagates through the whole chain", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 1, 1000, 900), // rest 100
+      simpleMonth(2026, 2, 1000, 900), // rest 200
+      simpleMonth(2026, 3, 1000, 900), // rest 300
+    ]);
+
+    expect(chain.get(monthKey(2026, 3))?.restbetrag).toBe(300);
+    expect(chain.get(monthKey(2026, 3))?.carry).toBe(200);
+  });
+
+  it("carries a negative remainder forward", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 1, 1000, 1200), // rest -200
+      simpleMonth(2026, 2, 1000, 500),
+    ]);
+
+    expect(chain.get(monthKey(2026, 2))).toMatchObject({
+      carry: -200,
+      income: 800,
+      restbetrag: 300,
+    });
+  });
+
+  it("skips gaps and names the month the carry comes from", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 1, 1000, 600), // rest 400
+      // February deleted
+      simpleMonth(2026, 3, 1000, 1000),
+    ]);
+
+    expect(chain.has(monthKey(2026, 2))).toBe(false);
+    expect(chain.get(monthKey(2026, 3))).toMatchObject({
+      carry: 400,
+      hasPrev: true,
+      carryFrom: { year: 2026, month: 1 },
+    });
+  });
+
+  it("carries across the year boundary", () => {
+    const chain = computeChain([
+      simpleMonth(2025, 12, 1000, 750),
+      simpleMonth(2026, 1, 1000, 1000),
+    ]);
+
+    expect(chain.get(monthKey(2026, 1))).toMatchObject({
+      carry: 250,
+      carryFrom: { year: 2025, month: 12 },
+    });
+  });
+
+  it("sorts unsorted input chronologically", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 3, 1000, 1000),
+      simpleMonth(2025, 11, 1000, 900), // rest 100
+      simpleMonth(2026, 1, 1000, 950), // 1000 + 100 - 950 = 150
+    ]);
+
+    expect(chain.get(monthKey(2026, 1))?.restbetrag).toBe(150);
+    expect(chain.get(monthKey(2026, 3))).toMatchObject({
+      carry: 150,
+      carryFrom: { year: 2026, month: 1 },
+    });
+  });
+
+  it("does not mutate the input array", () => {
+    const input = [simpleMonth(2026, 2, 1), simpleMonth(2026, 1, 1)];
+    computeChain(input);
+    expect(input.map((m) => m.month)).toEqual([2, 1]);
+  });
+
+  it("recomputes later months when an earlier month changes", () => {
+    const before = computeChain([
+      simpleMonth(2026, 1, 1000, 500),
+      simpleMonth(2026, 2, 1000, 1000),
+    ]);
+    const after = computeChain([
+      simpleMonth(2026, 1, 1000, 800),
+      simpleMonth(2026, 2, 1000, 1000),
+    ]);
+
+    expect(before.get(monthKey(2026, 2))?.restbetrag).toBe(500);
+    expect(after.get(monthKey(2026, 2))?.restbetrag).toBe(200);
+  });
+
+  it("ignores previous months when carry-over is disabled", () => {
+    const chain = computeChain(
+      [simpleMonth(2026, 1, 1000, 500), simpleMonth(2026, 2, 1000, 900)],
+      false,
+    );
+
+    expect(chain.get(monthKey(2026, 2))).toMatchObject({
+      carry: 0,
+      income: 1000,
+      restbetrag: 100,
+      hasPrev: false,
+      carryFrom: null,
+    });
+  });
+});
+
+describe("monthKey", () => {
+  // The dashboard and MonthSwitcher build the same "2026-7" keys by hand.
+  it("uses the unpadded year-month format", () => {
+    expect(monthKey(2026, 7)).toBe("2026-7");
+    expect(monthKey(2026, 12)).toBe("2026-12");
+  });
+});
