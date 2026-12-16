@@ -52,10 +52,13 @@ type ProgressRingProps = {
   thickness?: number;
   /** Content in the middle (the big number). */
   children?: ReactNode;
+  /** Track color. The hero ring sits on the canvas (surface track); a ring
+   *  inside a surface tile needs the sunken track to stay visible. */
+  track?: "surface" | "sunken";
   className?: string;
 };
 
-/** The hero ring of the start screen. Track = surface, arc = accent/warning. */
+/** Progress ring: the hero of the start screen, small on the budget tiles. Arc = accent/warning. */
 export function ProgressRing({
   value,
   max,
@@ -63,6 +66,7 @@ export function ProgressRing({
   size = 240,
   thickness = 22,
   children,
+  track = "surface",
   className,
 }: ProgressRingProps) {
   const p = progress(value, max);
@@ -78,20 +82,30 @@ export function ProgressRing({
         viewBox={`0 0 ${size} ${size}`}
         className="-rotate-90"
       >
-        <circle cx={c} cy={c} r={r} fill="none" strokeWidth={thickness} className="stroke-surface" />
         <circle
           cx={c}
           cy={c}
           r={r}
           fill="none"
           strokeWidth={thickness}
-          strokeLinecap="round"
-          strokeDasharray={ringDash(p.fraction, r)}
-          className={cx(
-            "transition-[stroke-dasharray] duration-(--motion-slow) ease-standard",
-            p.over ? "stroke-warning" : "stroke-accent",
-          )}
+          className={track === "sunken" ? "stroke-sunken" : "stroke-surface"}
         />
+        {/* No arc at 0: a round line cap would still draw a dot. */}
+        {p.fraction > 0 && (
+          <circle
+            cx={c}
+            cy={c}
+            r={r}
+            fill="none"
+            strokeWidth={thickness}
+            strokeLinecap="round"
+            strokeDasharray={ringDash(p.fraction, r)}
+            className={cx(
+              "transition-[stroke-dasharray] duration-(--motion-slow) ease-standard",
+              p.over ? "stroke-warning" : "stroke-accent",
+            )}
+          />
+        )}
       </svg>
       {children && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

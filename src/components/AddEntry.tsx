@@ -15,17 +15,13 @@ export function AddEntry({
   monthId,
   section,
   columnId = null,
-  onSunken = false,
 }: {
   monthId: string;
   section: Section;
   columnId?: string | null;
-  onSunken?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  // In den Ausgaben-Spalten (bg-sunken) trägt auch dieses Feld dieselbe Fläche,
-  // damit es nicht auf bg-surface heraussticht – wie bei EntryRow.
-  const focusSurface = onSunken ? "focus:bg-sunken" : "focus:bg-surface";
+  const focusSurface = "focus:bg-surface";
 
   async function action(formData: FormData) {
     await addEntry(formData);

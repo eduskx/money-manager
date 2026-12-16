@@ -5,10 +5,9 @@ import { IconChevronRight } from "@/components/icons";
 import { useCollapse } from "@/components/useCollapse";
 
 // Ein Block mit ausklappbarem Körper und einem Pfeil im Kopf – für die Blöcke,
-// die keinen eigenen Spaltenkopf haben (Einnahmen, Abzüge). Ausgaben-Spalten
-// bringen ihre Klapp-Logik selbst mit (BudgetColumn), die Sparkonto-Blöcke
-// ebenfalls (TagesgeldBlockCard); dieselbe Mechanik, nur an einem Ort, an dem
-// der Kopf nicht editierbar ist.
+// die keinen eigenen Spaltenkopf haben (Einnahmen, Saldo). Die Sparkonto-Blöcke
+// bringen ihre Klapp-Logik selbst mit (TagesgeldBlockCard); dieselbe Mechanik,
+// nur an einem Ort, an dem der Kopf nicht editierbar ist.
 //
 // `heading`   – die Überschrift (bleibt immer sichtbar, neben dem Pfeil).
 // `summary`   – optional, bleibt beim Einklappen ebenfalls sichtbar (z. B. die

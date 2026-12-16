@@ -3,6 +3,7 @@ import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { CollapsibleBlock } from "@/components/CollapsibleBlock";
 import { AddExpenseColumn } from "@/components/AddExpenseColumn";
+import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { bigNumber, tile, tileAccent, tileHeading } from "@/components/styles";
 
 function sumOf(entries: { amount: number }[]): number {
@@ -51,48 +52,15 @@ export function BudgetBoard({
   // useCollapse-Hook in den Blöcken.
   //
   // Die Schlüssel tragen NUR den Bereich (scope), keinen monthId: So teilen sich
-  // alle Monate desselben Dashboards einen Zustand. Ausgaben-Spalten werden über
-  // ihren Namen verknüpft – die gleichnamige „Fixkosten"-Spalte klappt in jedem
-  // Monat gemeinsam.
+  // alle Monate desselben Dashboards einen Zustand. (Ausgaben-Spalten klappen
+  // nicht mehr: Sie sind Kacheln, ihre Posten stehen im Sheet.)
   const incomeKey = `${scope}:income`;
   const saldoKey = `${scope}:saldo`;
-  const columnKey = (name: string) => `${scope}:col:${name}`;
   // Anteil an den Einnahmen – die eine Rechnung hinter allen Balken, egal ob
   // Ausgaben-Spalte oder Abzüge. Ohne Einnahmen gibt es keinen sinnvollen
   // Anteil; dann bleibt der Balken bei 0 %.
   const share = (amount: number) =>
     totals.income > 0 ? (amount / totals.income) * 100 : 0;
-
-  // Wie breit ist EINE Ausgaben-Spalte?
-  //
-  // Eine Regel, aus der sich alles ergibt: Nebeneinander stehen nur so viele
-  // Spalten, dass jede mindestens MIN_COLUMN_WIDTH (350 px) breit bleibt –
-  // höchstens aber drei. Daraus folgen die Schwellen:
-  //
-  //   zwei nebeneinander  ab 2*350 + 1*16 =  716 px Kachelbreite
-  //   drei nebeneinander  ab 3*350 + 2*16 = 1082 px Kachelbreite
-  //
-  // Darunter steht jede Spalte auf voller Breite. Ein hartes `min-width` wäre
-  // hier falsch: Auf einem schmalen Handy sind gar keine 350 px da, und die
-  // Seite würde seitlich überlaufen. 350 px ist eine Bedingung dafür, ob
-  // nebeneinander gestellt wird – keine Größe, die erzwungen werden kann.
-  //
-  // Warum die Anzahl mitzählt: Bei zwei Spalten sollen sich beide den Platz
-  // teilen, statt ein Drittel freizuhalten. Deshalb hängt die Breite an
-  // `min(Anzahl, 3)` und nicht allein an der Kachelbreite.
-  //
-  // Eine einzelne Spalte bekommt höchstens die Hälfte – sonst zöge sie sich
-  // über die ganze Kachel, und eine Zeile „Miete … 451,00" mit einem halben
-  // Meter Weiß dazwischen liest sich schlecht.
-  //
-  // Die Klassen stehen absichtlich ausgeschrieben da, statt aus Bausteinen
-  // zusammengesetzt zu werden: Tailwind durchsucht den QUELLTEXT nach
-  // Klassennamen. Was erst zur Laufzeit entsteht, sieht es nicht – und
-  // erzeugt das CSS dafür nicht.
-  const columnWidth =
-    view.columns.length <= 2
-      ? "w-full @min-[716px]:w-[calc((100%-1rem)/2)]"
-      : "w-full @min-[716px]:w-[calc((100%-1rem)/2)] @min-[1082px]:w-[calc((100%-2rem)/3)]";
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -192,62 +160,37 @@ export function BudgetBoard({
       </section>
 
       {/* --- Ausgaben: über die volle Breite ---
-          `@container` macht diese Kachel zum Bezugspunkt für die
-          Container-Abfrage weiter unten. */}
-      <section className={`${tile} @container order-3 lg:col-span-2`}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3">
-            <h2 className={tileHeading}>Ausgaben</h2>
-            {view.columns.length < MAX_EXPENSE_COLUMNS && (
-              <AddExpenseColumn monthId={monthId} />
-            )}
-          </div>
-          <span className="text-lg font-bold tracking-tight tabular-nums sm:text-xl">
-            {formatEuro(totals.ausgaben)}
+          Ein Raster aus Kacheln (Ring + Plan/Ist), Richtung C. Ein Tipp öffnet
+          das Sheet mit den Posten der Spalte. Die Kacheln stehen direkt auf
+          dem Canvas statt in einer weiteren Kachel – keine Karten in Karten.
+          `@container`: Die Spaltenzahl folgt der Breite dieses Bereichs, nicht
+          der des Bildschirms (Handy 2, breiter 3, Desktop 4). */}
+      <section
+        aria-labelledby="ausgaben-heading"
+        className="@container order-3 mt-3 min-w-0 lg:col-span-2"
+      >
+        <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
+          <h2 id="ausgaben-heading" className={tileHeading}>
+            Ausgaben
+          </h2>
+          <span className="text-[13px] text-muted tabular-nums">
+            Plan <span className="font-semibold text-ink">{formatEuro(totals.ausgaben)}</span>
           </span>
         </div>
-
-        {/* Flexbox statt Grid – und das ist der Kern.
-
-            Mit `grid-cols-3` legt das Raster IMMER drei Spuren an, auch wenn
-            es nur zwei Spalten gibt: Die dritte bleibt leer, und die zwei
-            stehen schmal nebeneinander statt sich den Platz zu teilen. Bei
-            Flexbox gibt es keine leeren Spuren – die Breite steht an den
-            Elementen selbst, und die richtet sich danach, wie viele es gibt.
-
-            `justify-start`: linksbündig. Volle Reihen füllen die Breite
-            ohnehin aus (dort bewirkt es nichts), eine einzelne oder eine
-            angebrochene letzte Reihe hängt links statt in der Mitte.
-
-            Alle Schwellen sind CONTAINER-Abfragen, keine Geräte-Abfragen:
-            Entscheidend ist, wie breit die Ausgaben-Kachel wirklich ist –
-            nicht der Bildschirm. Läge sie eines Tages in einer schmalen
-            Spalte, stimmte eine `sm:`-Regel nicht mehr, diese schon.
-
-            Einheitlicher `gap-4`, damit die Rechnungen unten exakt aufgehen –
-            vorher war er auf dem Handy 4 px kleiner, was die Breiten um
-            Bruchteile verzogen hätte. */}
-        <div className="mt-4 flex flex-wrap justify-start gap-4">
-          {view.columns.map((c) => {
-            const sum = sumOf(c.entries);
-            return (
-              // Der Wrapper trägt nur die Breite. `min-w-0`, sonst kann der
-              // Inhalt ihn auseinanderdrücken.
-              <div key={c.id} className={`min-w-0 ${columnWidth}`}>
-                <BudgetColumn
-                  section="EXPENSE"
-                  column={{ id: c.id, name: c.name }}
-                  entries={c.entries}
-                  monthId={monthId}
-                  sum={sum}
-                  share={share(sum)}
-                  actual={actuals ? (actuals[c.id] ?? 0) : undefined}
-                  collapsible
-                  collapseKey={columnKey(c.name)}
-                />
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-3 @min-[560px]:grid-cols-3 @min-[880px]:grid-cols-4">
+          {view.columns.map((c) => (
+            <ExpenseColumnTile
+              key={c.id}
+              monthId={monthId}
+              column={c}
+              plan={sumOf(c.entries)}
+              actual={actuals ? (actuals[c.id] ?? 0) : undefined}
+              income={totals.income}
+            />
+          ))}
+          {view.columns.length < MAX_EXPENSE_COLUMNS && (
+            <AddExpenseColumn monthId={monthId} />
+          )}
         </div>
       </section>
     </div>
