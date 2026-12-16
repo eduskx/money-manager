@@ -39,20 +39,18 @@ function matches(rule: RuleView, query: string): boolean {
 }
 
 /**
- * The household's learned merchant rules: a searchable list, a tap opens a
+ * The household's learned merchant rules, one section per target (columns
+ * in plan order, then Einnahme, Rücklage, Ignorieren): a tap opens a
  * sheet to point the rule elsewhere or delete it. Viewers only read.
  */
 export function RuleList({
   rules,
   columnNames,
   readOnly = false,
-  grouped = false,
 }: {
   rules: RuleView[];
   columnNames: string[];
   readOnly?: boolean;
-  /** Mockup variant B: one section per target instead of A to Z. */
-  grouped?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -63,7 +61,6 @@ export function RuleList({
   const open = rules.find((r) => r.id === openId) ?? null;
 
   const groups = useMemo(() => {
-    if (!grouped) return [{ title: null as string | null, items: visible }];
     const map = new Map<string, RuleView[]>();
     for (const r of visible) {
       const key = targetLabel(r.target);
@@ -77,7 +74,7 @@ export function RuleList({
     return Array.from(map, ([title, items]) => ({ title, items })).sort(
       (a, b) => order(a.title) - order(b.title),
     );
-  }, [grouped, visible, columnNames]);
+  }, [visible, columnNames]);
 
   function choose(rule: RuleView, target: RuleTargetInput) {
     startTransition(async () => {
@@ -132,18 +129,16 @@ export function RuleList({
         <Card className="mt-4 text-callout text-muted">Keine Regel passt zu „{query.trim()}“.</Card>
       ) : (
         groups.map((g) => (
-          <section key={g.title ?? "all"} className="mt-4">
-            {g.title && (
-              <h2 className="mx-1 mb-2 flex items-baseline justify-between text-callout font-semibold text-muted">
-                <span>{g.title}</span>
-                <span className="text-caption tabular-nums">{g.items.length}</span>
-              </h2>
-            )}
+          <section key={g.title} className="mt-4">
+            <h2 className="mx-1 mb-2 flex items-baseline justify-between text-callout font-semibold text-muted">
+              <span>{g.title}</span>
+              <span className="text-caption tabular-nums">{g.items.length}</span>
+            </h2>
             <Card padding="none" className="px-2 py-1.5">
               <ul>
                 {g.items.map((r) => (
                   <li key={r.id}>
-                    <RuleRow rule={r} showTarget={!grouped} readOnly={readOnly} onOpen={() => setOpenId(r.id)} />
+                    <RuleRow rule={r} readOnly={readOnly} onOpen={() => setOpenId(r.id)} />
                   </li>
                 ))}
               </ul>
@@ -167,12 +162,10 @@ export function RuleList({
 
 function RuleRow({
   rule,
-  showTarget,
   readOnly,
   onOpen,
 }: {
   rule: RuleView;
-  showTarget: boolean;
   readOnly: boolean;
   onOpen: () => void;
 }) {
@@ -184,15 +177,8 @@ function RuleRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold">{rule.label}</span>
         <span className="block truncate text-caption text-muted">
-          {showTarget && (
-            <span className={cx("font-semibold", rule.columnMissing ? "text-warning" : "text-ink")}>
-              {targetLabel(rule.target)}
-              {rule.columnMissing && " fehlt"}
-              {" · "}
-            </span>
-          )}
           {countLabel(rule.count)}
-          {!showTarget && rule.columnMissing && <span className="font-semibold text-warning"> · Spalte fehlt</span>}
+          {rule.columnMissing && <span className="font-semibold text-warning"> · Spalte fehlt</span>}
         </span>
       </span>
       {!readOnly && <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />}

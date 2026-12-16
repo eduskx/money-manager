@@ -14,18 +14,13 @@ export const metadata: Metadata = { title: "Regeln" };
 
 // Learned merchant rules: where new transactions of a merchant land. Below
 // the Umsätze tab; the rules themselves are learned there by assigning.
-export default async function RegelnPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ ansicht?: string }>;
-}) {
+export default async function RegelnPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
   const { rules, columnNames } = await loadRules(household.id);
-  const grouped = (await searchParams).ansicht === "gruppiert";
 
   return (
     <div className="mx-auto max-w-[640px]">
@@ -51,7 +46,7 @@ export default async function RegelnPage({
           </p>
         </Card>
       ) : (
-        <RuleList rules={rules} columnNames={columnNames} readOnly={!canEdit} grouped={grouped} />
+        <RuleList rules={rules} columnNames={columnNames} readOnly={!canEdit} />
       )}
     </div>
   );

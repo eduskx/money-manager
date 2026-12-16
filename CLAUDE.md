@@ -261,8 +261,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   the rest of the inbox. Rules only ever touch inbox rows, never a manual
   decision. Month missing or column renamed → stays in the inbox.
 - **Rules page** (`/dashboard/umsaetze/regeln`, `src/lib/category-rules.ts`,
-  actions in `category-rule-actions.ts`, UI `RuleList`): list A–Z with
-  target and count, search from 8 rules. Changing a rule's target moves the
+  actions in `category-rule-actions.ts`, UI `RuleList`, Edu chose grouped):
+  one section per target (plan column order, then Einnahme, Rücklage,
+  Ignorieren), count per rule, search from 8 rules. Changing a rule's target moves the
   transactions that rule assigned (`ruleId`), in the month they count for;
   a month without the new column sends them back to the inbox. Manual
   assignments never move. Delete keeps existing assignments (FK SetNull),
