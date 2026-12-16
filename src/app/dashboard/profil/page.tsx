@@ -9,6 +9,8 @@ import { PaletteToggle } from "@/components/PaletteToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { Card } from "@/components/ui";
+import { loadBankStatus } from "@/lib/bank/actions";
+import { BankSettings } from "@/components/bank/BankSettings";
 
 export default async function ProfilPage() {
   const session = await auth();
@@ -17,6 +19,7 @@ export default async function ProfilPage() {
   // Kostet keine eigene Abfrage – siehe getSessionUser.
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  const bank = await loadBankStatus();
 
   // Ablaufdatum eines Gast-Kontos. Bewusst hier formatiert und als Text
   // weitergegeben: Der Server kennt die Zeitzone, der Client würde beim
@@ -44,6 +47,8 @@ export default async function ProfilPage() {
           <PaletteToggle palette={user.palette ?? DEFAULT_PALETTE} />
         </div>
       </Card>
+
+      {bank.enabled && <BankSettings connections={bank.connections} hasCredential={bank.hasCredential} />}
 
       <div className="mt-4">
         <ProfileSettings

@@ -1,0 +1,167 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { startBankConnection, syncBank, type ConnectState } from "@/lib/bank/actions";
+import { CALLBACK_MESSAGE, type ConnectionView } from "@/lib/bank/view";
+import { IconRefresh } from "@/components/icons";
+import { Button, Card, cx, focusRing, Toast, useToast } from "@/components/ui";
+
+import { BankTile } from "./BankTile";
+import { ConnectSheet } from "./ConnectSheet";
+
+/**
+ * Bank part of the Umsätze tab (approved mockup): one card per connection
+ * with its status and "↻", or the prompt to connect a bank. Opening the
+ * page fetches new transactions once; the server limits that to every
+ * 4 hours, the button to once a minute.
+ */
+export function BankSync({
+  connections,
+  hasCredential,
+}: {
+  connections: ConnectionView[];
+  hasCredential: boolean;
+}) {
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+  const autoRan = useRef(false);
+  const anyActive = connections.some((c) => c.state.kind !== "expired");
+
+  function sync(auto: boolean) {
+    startTransition(async () => {
+      const summary = await syncBank(auto);
+      if (!summary) return;
+      if (summary.added > 0) {
+        toast.show({ text: summary.added === 1 ? "1 neuer Umsatz" : `${summary.added} neue Umsätze` });
+      } else if (summary.renew > 0 && !auto) {
+        toast.show({ text: "Die Freigabe ist abgelaufen. Bitte verlängern." });
+      } else if (summary.failed > 0 && !auto) {
+        toast.show({ text: "Die Bank antwortet gerade nicht. Versuch es später noch einmal." });
+      } else if (!auto && summary.connections > 0) {
+        toast.show({ text: "Nichts Neues" });
+      } else if (!auto) {
+        toast.show({ text: "Gerade erst abgerufen" });
+      }
+    });
+  }
+
+  useEffect(() => {
+    if (autoRan.current || !anyActive) return;
+    autoRan.current = true;
+    sync(true);
+    // Once per page view; `sync` is stable enough for that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anyActive]);
+
+  return (
+    <>
+      <CallbackToast show={toast.show} />
+      {connections.length === 0 ? (
+        <ConnectPrompt hasCredential={hasCredential} />
+      ) : (
+        connections.map((c) => (
+          <Card key={c.id} className="mt-4 flex items-center gap-3">
+            <BankTile initials={c.initials} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-body font-bold">{c.title}</p>
+              <p
+                className={cx(
+                  "mt-0.5 flex items-center gap-1.5 text-callout",
+                  c.state.kind === "active" ? "text-muted" : "text-warning",
+                )}
+              >
+                {c.state.kind === "active" && (
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-positive" />
+                )}
+                <span className="truncate">{pending && c.state.kind === "active" ? "Wird abgerufen …" : c.status}</span>
+              </p>
+            </div>
+            {c.state.kind === "active" ? (
+              <button
+                type="button"
+                onClick={() => sync(false)}
+                disabled={pending}
+                aria-label="Jetzt abrufen"
+                className={cx(
+                  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-ink transition hover:bg-line disabled:opacity-60",
+                  focusRing,
+                )}
+              >
+                <IconRefresh className={cx("h-5 w-5", pending && "animate-spin motion-reduce:animate-none")} />
+              </button>
+            ) : (
+              <RenewButton bank={c.bank} />
+            )}
+          </Card>
+        ))
+      )}
+      <Toast message={toast.message} onDismiss={toast.hide} />
+    </>
+  );
+}
+
+/** Starts a new bank approval for the same bank (renewal keeps the accounts). */
+export function RenewButton({ bank, urgent = true }: { bank: string; urgent?: boolean }) {
+  const [state, formAction, pending] = useActionState<ConnectState, FormData>(startBankConnection, {
+    status: "idle",
+  });
+  return (
+    <form action={formAction} className="shrink-0">
+      <input type="hidden" name="bank" value={bank} />
+      <input type="hidden" name="country" value="DE" />
+      <Button
+        type="submit"
+        size="sm"
+        variant="secondary"
+        disabled={pending}
+        className={urgent ? "text-warning" : undefined}
+        title={state.status === "error" ? state.message : undefined}
+      >
+        {pending ? "…" : "Verlängern"}
+      </Button>
+      {state.status === "error" && (
+        <p role="alert" className="sr-only">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function ConnectPrompt({ hasCredential }: { hasCredential: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card padding="lg" className="mt-4">
+      <h2 className="text-section">Umsätze automatisch holen</h2>
+      <p className="mt-1.5 text-callout text-muted">
+        Verbinde dein Bankkonto, dann landen neue Umsätze von selbst hier. Nur lesen, keine Überweisungen.
+      </p>
+      <Button size="lg" block className="mt-4" onClick={() => setOpen(true)}>
+        Bank verbinden
+      </Button>
+      {open && <ConnectSheet open onClose={() => setOpen(false)} hasCredential={hasCredential} />}
+    </Card>
+  );
+}
+
+/** Shows the outcome of the bank approval once, then drops `?bank=` from the URL. */
+function CallbackToast({ show }: { show: (m: { text: string }) => void }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const outcome = params.get("bank");
+
+  useEffect(() => {
+    if (!outcome) return;
+    const message = CALLBACK_MESSAGE[outcome];
+    if (message) show({ text: message.text });
+    const rest = new URLSearchParams(params);
+    rest.delete("bank");
+    const query = rest.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [outcome, params, pathname, router, show]);
+
+  return null;
+}

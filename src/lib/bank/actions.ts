@@ -19,7 +19,7 @@ import {
   STATE_COOKIE_MAX_AGE,
   STATE_COOKIE_PATH,
 } from "./context";
-import { connectionState, type ConnectionState } from "./status";
+import { connectionView, type ConnectionView } from "./view";
 import {
   beginConnection,
   disconnect,
@@ -47,18 +47,9 @@ function revalidateDashboard() {
 
 export type BankStatus =
   | { enabled: false }
-  | {
-      enabled: true;
-      hasCredential: boolean;
-      connections: {
-        id: string;
-        bank: string;
-        accounts: { name: string | null; iban: string | null }[];
-        state: ConnectionState;
-        lastSyncedAt: Date | null;
-      }[];
-    };
+  | { enabled: true; hasCredential: boolean; connections: ConnectionView[] };
 
+/** The signed-in member's bank setup in the active household. */
 export async function loadBankStatus(): Promise<BankStatus> {
   const ctx = await bankContext();
   if (!ctx) return { enabled: false };
@@ -77,16 +68,11 @@ export async function loadBankStatus(): Promise<BankStatus> {
       },
     }),
   ]);
+  const now = new Date();
   return {
     enabled: true,
     hasCredential: credential !== null,
-    connections: connections.map((c) => ({
-      id: c.id,
-      bank: c.aspspName,
-      accounts: c.accounts,
-      state: connectionState(c),
-      lastSyncedAt: c.lastSyncedAt,
-    })),
+    connections: connections.map((c) => connectionView({ ...c, bank: c.aspspName }, now)),
   };
 }
 
@@ -152,13 +138,21 @@ export async function removeBankCredential(): Promise<void> {
 
 const countrySchema = z.string().regex(/^[A-Z]{2}$/);
 
-/** Bank names for the picker. Empty when there is no credential yet. */
-export async function loadBankOptions(country = "DE"): Promise<string[]> {
+/**
+ * Bank names for the picker. Empty when there is no credential yet; null
+ * when Enable Banking could not be asked (wrong key, service down).
+ */
+export async function loadBankOptions(country = "DE"): Promise<string[] | null> {
   const ctx = await bankContext();
   const parsed = countrySchema.safeParse(country);
   if (!ctx || !parsed.success) return [];
-  const banks = await listBanks(ctx.userId, parsed.data, { config: ctx.config });
-  return (banks ?? []).map((b) => b.name).sort((a, b) => a.localeCompare(b, "de"));
+  try {
+    const banks = await listBanks(ctx.userId, parsed.data, { config: ctx.config });
+    return (banks ?? []).map((b) => b.name).sort((a, b) => a.localeCompare(b, "de"));
+  } catch (error) {
+    console.warn("Loading banks failed", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
 }
 
 export type ConnectState = { status: "idle" } | { status: "error"; message: string };
@@ -181,10 +175,16 @@ export async function startBankConnection(
   });
   if (!parsed.success) return { status: "error", message: "Bitte wähle eine Bank." };
 
-  const result = await beginConnection(
-    { userId: ctx.userId, householdId: ctx.household.id, aspspName: parsed.data.bank, country: parsed.data.country },
-    { config: ctx.config },
-  );
+  let result: Awaited<ReturnType<typeof beginConnection>>;
+  try {
+    result = await beginConnection(
+      { userId: ctx.userId, householdId: ctx.household.id, aspspName: parsed.data.bank, country: parsed.data.country },
+      { config: ctx.config },
+    );
+  } catch (error) {
+    console.warn("Starting bank approval failed", error instanceof Error ? error.name : "unknown");
+    return { status: "error", message: "Enable Banking antwortet nicht. Prüfe deine App-ID und den Schlüssel." };
+  }
   if (!result.ok) {
     const message = {
       "no-credential": "Hinterlege zuerst deine Enable-Banking-App.",
@@ -212,21 +212,28 @@ export async function startBankConnection(
 export async function syncBank(auto = false): Promise<SyncSummary | null> {
   const ctx = await bankContext();
   if (!ctx) return null;
-  const summary = await syncMyConnections(
-    {
-      userId: ctx.userId,
-      householdId: ctx.household.id,
-      psu: await psuContext(),
-      minIntervalMs: auto ? AUTO_SYNC_INTERVAL_MS : MANUAL_SYNC_INTERVAL_MS,
-    },
-    { config: ctx.config },
-  );
-  if (summary.added > 0) revalidateDashboard();
-  return summary;
+  try {
+    const summary = await syncMyConnections(
+      {
+        userId: ctx.userId,
+        householdId: ctx.household.id,
+        psu: await psuContext(),
+        minIntervalMs: auto ? AUTO_SYNC_INTERVAL_MS : MANUAL_SYNC_INTERVAL_MS,
+      },
+      { config: ctx.config },
+    );
+    // New rows, and the "Abgerufen vor …" line, come from the server.
+    if (summary.connections > 0) revalidateDashboard();
+    return summary;
+  } catch (error) {
+    console.warn("Bank sync failed", error instanceof Error ? error.name : "unknown");
+    return { connections: 0, added: 0, autoAssigned: 0, renew: 0, failed: 1 };
+  }
 }
 
-export async function disconnectBank(connectionId: string): Promise<void> {
+export async function disconnectBank(formData: FormData): Promise<void> {
   const ctx = await bankContext();
+  const connectionId = formData.get("connectionId");
   if (!ctx || typeof connectionId !== "string") return;
   if (await disconnect({ userId: ctx.userId, connectionId }, { config: ctx.config })) {
     revalidateDashboard();

@@ -9,7 +9,11 @@ import { createPrivateKey, randomUUID, sign } from "node:crypto";
 import { z } from "zod";
 
 
-export const API_BASE = "https://api.enablebanking.com";
+/**
+ * Enable Banking's API. ENABLE_BANKING_API_URL points it at a local mock
+ * for end-to-end tests of the connect flow (never set in Vercel).
+ */
+export const API_BASE = process.env.ENABLE_BANKING_API_URL || "https://api.enablebanking.com";
 
 /** One person's Enable Banking application (see BankCredential). */
 export type AppCredentials = { appId: string; privateKeyPem: string };

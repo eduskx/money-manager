@@ -287,6 +287,12 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Callback `/api/bank/callback`: state cookie (CSRF, path `/api/bank`, 15 min)
   → `completeConnection` → `/dashboard/umsaetze?bank=<outcome>`.
 - Never log bank data; errors log status + Enable Banking code only.
+- UI (`src/components/bank/`, approved by Edu): `BankSync` on Umsätze (card
+  per connection with status + refresh, renew when expiring, connect prompt,
+  callback toast), `ConnectSheet` (step 1 app id + .pem, step 2 bank list),
+  `BankSettings` in Profil. Labels via `src/lib/bank/view.ts`.
+- Local end-to-end test: `ENABLE_BANKING_API_URL` points the client at a mock
+  (never set in Vercel); `ENABLE_BANKING_REDIRECT_URL` at localhost.
 
 ## Konventionen
 
