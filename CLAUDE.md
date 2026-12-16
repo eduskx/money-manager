@@ -367,14 +367,14 @@ so CSV import and bank sync both get it.
   *eingeklappte* Zustand (Wert `"1"`); fehlt der Schlüssel → offen. Die
   Schlüssel sind **seitenbezogen**, nicht pro Monat: `dashboard:…`, `vorlage:…`,
   `sparkonten:…`. So teilen sich im Dashboard alle Monate einen Zustand
-  (Ausgaben-Spalten über ihren **Namen** verknüpft, Sparkonto-Blöcke über ihre
-  Art `kind` bzw. bei eigenen über ihren Namen). Eine Komponente dafür: der Hook
+  (Sparkonto-Blöcke über ihre Art `kind` bzw. bei eigenen über ihren Namen;
+  Ausgaben-Spalten klappen nicht, sie sind Kacheln). Eine Komponente dafür: der Hook
   **`src/components/useCollapse.ts`** — kein DB-Zugriff, keine Server-Action,
   kein Netz. Server + erster Client-Render zeigen `defaultOpen`; ein `useEffect`
   zieht den gespeicherten Zustand danach nach (vermeidet Hydration-Diskrepanz),
   und `ready` hält die Transition-Animation aus, bis dieser Zustand einmal
   ohne Animation sitzt — sonst klappte es beim Laden sichtbar herein.
-  CollapsibleBlock, BudgetColumn und TagesgeldBlockCard nehmen `collapseKey`
+  CollapsibleBlock und TagesgeldBlockCard nehmen `collapseKey`
   (bzw. `blockKey`) von der jeweiligen Seite; `defaultOpen` ist überall offen.
 - **Layout:** alle Flex-/Grid-Elemente in Eintragszeilen brauchen **`min-w-0`**,
   sonst überlaufen die Ausgaben-Spalten ineinander (war ein echter Bug).
@@ -452,11 +452,15 @@ kein `bg-gray-50`, kein `emerald`.
   Klassen (hell **und** dunkel) in `globals.css`. Ändert sich ein `--accent`,
   gehört der passende Swatch mitgeändert. **Nicht** in eine Komponente ziehen,
   und nicht als „toten Code" entfernen.
-- **Eingabefelder tragen die Fläche ihres Blocks.** In den Ausgaben-Spalten
-  (`bg-sunken`) bekommen `EntryRow`/`AddEntry` per **`onSunken`** denselben
-  Hintergrund statt `bg-surface` — sonst stäche das aufklappende Bearbeitungsfeld
-  hell heraus. In den normalen Blöcken (Einnahmen/Abzüge, `bg-surface`) bleibt es
-  bei `bg-surface`.
+- **Ausgaben-Spalten = Kacheln + Sheet** (`src/components/budget/`, Richtung C,
+  von Edu gewählt 2026-12-16): 2er-Raster (Container-Query: 3 bzw. 4 Spalten
+  breiter), je Kachel ein kleiner `ProgressRing` (Ist/Plan, überzogen =
+  `warning`), Ist, „von Plan", „x € frei/drüber" (`columnStatus`). In der
+  Vorlage (kein Ist) zeigt der Ring den Anteil an den Einnahmen. Tippen öffnet
+  ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
+  Stift, „Spalte löschen" unten. Der Auslöser ist bewusst ein `<a role=button>`:
+  `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für VIEWER klickbar.
+  „Neue Spalte" ist die gestrichelte Kachel am Ende des Rasters.
 
 ## Design-System (Prototyp Richtung C · Fokus)
 
@@ -512,8 +516,8 @@ kein `bg-gray-50`, kein `emerald`.
   aus den Seiten sind entfernt (Migration `20260806120000_drop_user_collapsed`).
 - **Bento-Layout ist umgesetzt** (nicht mehr nur Mockup): PC = Einnahmen oben
   links, Saldo oben rechts, Ausgaben volle Breite darunter. Handy = Saldo,
-  Einnahmen, Ausgaben. Anteilsbalken (Anteil an den Einnahmen) unter den
-  Spalten-Köpfen und bei den Abzügen — eine Formel, eine Komponente.
+  Einnahmen, Ausgaben. Anteilsbalken (Anteil an den Einnahmen) bei den
+  Abzügen; die Ausgaben-Spalten zeigen Plan/Ist als Ring-Kacheln.
 - **E-Mail-Änderung ohne Verifizierungs-Mail** (passwortgeschützt, sofort
   wirksam). Echte Verifizierung bräuchte einen Mail-Dienst (Resend/SMTP) +
   Token-Flow — bewusst vertagt.

@@ -19,28 +19,21 @@ import { IconCheck, IconTrash } from "@/components/icons";
 // Klickt man hinein, klappt darunter ein breites Feld auf – die „Formelzeile" –
 // in dem man die Rechnung bequem eintippt (z. B. „=5,70+10,20") und das
 // Ergebnis live mitläuft. Enter/Haken übernimmt, Escape verwirft.
-// `onSunken`: In den Ausgaben-Spalten (Fläche `bg-sunken`) sollen die
-// aufklappenden Eingabefelder dieselbe Fläche tragen wie die Spalte, statt auf
-// `bg-surface` herauszustechen – wie bei den normalen Blöcken, wo Feld und Block
-// ohnehin `bg-surface` teilen.
 export function EntryRow({
   id,
   label,
   amount,
   formula,
-  onSunken = false,
 }: {
   id: string;
   label: string;
   amount: number;
   formula: string | null;
-  onSunken?: boolean;
 }) {
   const [, startTransition] = useTransition();
-  // Die Fläche, auf der der Block sitzt – als Fokus-Hintergrund der Felder und
-  // als Füllung der Formelzeile.
-  const surface = onSunken ? "bg-sunken" : "bg-surface";
-  const focusSurface = onSunken ? "focus:bg-sunken" : "focus:bg-surface";
+  // Every block that holds entry rows sits on bg-surface (blocks, sheet).
+  const surface = "bg-surface";
+  const focusSurface = "focus:bg-surface";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   // Ob gerade IRGENDEIN Feld dieser Zeile den Fokus hat -> Haken statt Mülleimer.
