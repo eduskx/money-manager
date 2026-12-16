@@ -1,0 +1,42 @@
+// Display helpers for transactions. Client-safe.
+
+import type { TransactionSource } from "@prisma/client";
+
+import type { ColumnOption, ManualChoice } from "@/lib/transactions";
+
+export const SOURCE_LABEL: Record<TransactionSource, string> = {
+  MANUAL: "Von Hand",
+  DKB_GIRO: "DKB",
+  DKB_CARD: "DKB Kreditkarte",
+  PAYPAL: "PayPal",
+};
+
+const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
+const shortDayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
+
+/** `2026-03-27` → "27. März". */
+export function formatDay(iso: string): string {
+  return dayFormat.format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** `2026-03-27` → "27. März" in short form ("27. Dez."). */
+export function formatShortDay(iso: string): string {
+  return shortDayFormat.format(new Date(`${iso}T00:00:00Z`));
+}
+
+export function formatMonth(year: number, month: number): string {
+  return monthFormat.format(new Date(year, month - 1));
+}
+
+export function choiceLabel(choice: ManualChoice, columns: readonly ColumnOption[] | null): string {
+  if (choice.kind === "ignore") return "Ignorieren";
+  if (choice.kind === "section") return choice.section === "INCOME" ? "Einnahme" : "Rücklage";
+  return columns?.find((c) => c.id === choice.columnId)?.name ?? "Spalte";
+}
+
+/** Signed money for lists: "+2.450,00 €" for income, "−3,20 €" for spending. */
+export function formatSigned(amount: number, currency: string): string {
+  const abs = new Intl.NumberFormat("de-DE", { style: "currency", currency }).format(Math.abs(amount));
+  return amount > 0 ? `+${abs}` : `−${abs}`;
+}

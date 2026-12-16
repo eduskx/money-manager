@@ -13,7 +13,7 @@ export function MobileNav({ canAdd }: { canAdd: boolean }) {
   const quickAdd = useQuickAdd();
   return (
     <div className="lg:hidden">
-      <TabBar items={NAV_ITEMS} onAdd={canAdd ? quickAdd.openSheet : undefined} addLabel="Neuer Eintrag" />
+      <TabBar items={NAV_ITEMS} onAdd={canAdd ? quickAdd.openSheet : undefined} addLabel="Neuer Umsatz" />
       {canAdd && quickAdd.ui}
     </div>
   );

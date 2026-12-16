@@ -6,6 +6,9 @@ import { Prisma, Section, TagesgeldKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
 import { personalHouseholdId } from "@/lib/household";
+import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
+import { merchantKey } from "@/lib/transaction-rules";
+import { storeStatement } from "@/lib/transactions";
 
 // Der Gast-Modus: ein Klick, keine Registrierung, sofort eine gefüllte App.
 //
@@ -381,6 +384,34 @@ async function createSavingsAccount(
 }
 
 /**
+ * Beispiel-Umsätze des aktuellen Monats, eingelesen über den echten
+ * CSV-Pfad (Parser, Dedup, Regeln). Die Regeln ordnen das meiste zu; ein
+ * paar Umsätze bleiben bei „Zu prüfen", damit der Gast die Inbox sieht.
+ */
+async function seedTransactions(tx: Prisma.TransactionClient, scope: HouseholdScope) {
+  const now = new Date();
+  await tx.categoryRule.createMany({
+    data: DEMO_RULES.flatMap((r) => {
+      const key = merchantKey(r.counterparty, null);
+      return key
+        ? [{
+            householdId: scope.householdId,
+            key,
+            label: r.counterparty,
+            section: r.section,
+            columnName: "columnName" in r ? r.columnName : null,
+          }]
+        : [];
+    }),
+  });
+  await storeStatement(tx, {
+    householdId: scope.householdId,
+    userId: scope.userId,
+    text: buildDemoStatement(now.getFullYear(), now.getMonth() + 1, now),
+  });
+}
+
+/**
  * Legt ein Gast-Konto samt Beispieldaten an und gibt die Zugangsdaten zurück,
  * damit der Aufrufer den Gast direkt anmelden kann.
  *
@@ -421,6 +452,7 @@ export async function createGuestUser(): Promise<GuestCredentials> {
         await createMonth(tx, scope, seed);
       }
       await createSavingsAccount(tx, scope);
+      await seedTransactions(tx, scope);
     },
     // Großzügig: Das sind rund ein Dutzend Runden zur DB, und Neon liegt
     // nicht nebenan. Der Standard von 5 s wäre knapp.

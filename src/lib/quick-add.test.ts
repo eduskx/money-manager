@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseQuickEntry } from "./quick-add";
+import { manualBookingDate, parseQuickEntry } from "./quick-add";
 
 const base = { kind: "EXPENSE", year: "2026", month: "12", label: "Bäcker", amount: "4,50", columnId: "col1" };
 
@@ -42,5 +42,19 @@ describe("parseQuickEntry", () => {
   it("rejects unknown kinds and broken months", () => {
     expect(parseQuickEntry({ ...base, kind: "RUECKLAGE" }).ok).toBe(false);
     expect(parseQuickEntry({ ...base, month: "13" }).ok).toBe(false);
+  });
+});
+
+describe("manualBookingDate", () => {
+  const now = new Date(2026, 11, 16, 20, 30);
+
+  it("is today in the current month", () => {
+    expect(manualBookingDate(2026, 12, now).toISOString()).toBe("2026-12-16T00:00:00.000Z");
+  });
+
+  it("is the last day of a past month and the first of a future one", () => {
+    expect(manualBookingDate(2026, 11, now).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    expect(manualBookingDate(2026, 2, now).toISOString()).toBe("2026-02-28T00:00:00.000Z");
+    expect(manualBookingDate(2027, 1, now).toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });

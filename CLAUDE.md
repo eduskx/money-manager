@@ -349,13 +349,29 @@ kein `bg-gray-50`, kein `emerald`.
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
-- **Plus-Knopf (FAB, Sidebar „Neuer Eintrag")**: `QuickAddSheet` legt bis
-  Session 7 einen **Eintrag** im Monat der Seite an (`?y=&m=`, sonst aktueller
-  Monat): Ausgabe in eine Spalte oder Einnahme (mit Edu entschieden). Optionen
+- **Plus-Knopf (FAB, Sidebar „Neuer Umsatz")**: `QuickAddSheet` legt seit
+  Session 7 einen **manuellen Umsatz** (`source = MANUAL`, Ist) im Monat der
+  Seite an (`?y=&m=`, sonst aktueller Monat), schon zugeordnet: Ausgabe in eine
+  Spalte oder Einnahme. Der Plan bleibt unberührt. Buchungsdatum über
+  `manualBookingDate` (heute, sonst letzter/erster Tag des Monats). Optionen
   lädt das Sheet beim Öffnen (`loadQuickAddOptions`), speichern über
-  `addQuickEntry` (gibt Zustand zurück, Regeln in `src/lib/quick-add.ts`).
-  Felder sind controlled, weil React ein `<form action>` nach jedem Submit
-  leert. Für VIEWER ausgeblendet. Session 7 macht daraus einen Umsatz.
+  `addQuickEntry`. Felder sind controlled, weil React ein `<form action>` nach
+  jedem Submit leert. Für VIEWER ausgeblendet.
+- **Umsätze-UI (`src/components/transactions/`)**: `InboxList` (Karten mit
+  zwei Vorschlags-Knöpfen + „…" für alle Optionen), `AssignSheet` (Spalte,
+  Einnahme, Rücklage, Ignorieren; bei Geldeingang „Zählt für" Folgemonat),
+  `TransactionList` (Monatsliste, Tippen = umordnen/zurück), `ImportSheet`
+  (Upload + Ergebnis), alles über `useAssign` (Action, Zeile sofort weg,
+  Toast mit „Rückgängig" = `unassignTransaction`). Zuordnen lernt die Regel
+  automatisch (mit Edu entschieden). Vorschlag: letzte Spalte des Händlers,
+  sonst die Spalte mit ähnlichstem typischem Betrag (`closestColumnByAmount`).
+  Toast-Baustein: `Toast` + `useToast` in `ui/`. Start zeigt die erste
+  Inbox-Karte und „Plan und Ist" je Spalte, Budget eine Ist-Zeile unter jeder
+  Spaltensumme. Monat importieren wendet danach die Regeln an.
+- **Gast**: `seedTransactions` liest `buildDemoStatement` (synthetischer
+  DKB-Export, `src/lib/demo-statement.ts`) über den echten Import-Pfad ein,
+  mit `DEMO_RULES`. `/beispiel-umsaetze.csv` liefert dieselbe Datei für den
+  Vormonat zum Ausprobieren (öffentlich, keine Nutzerdaten).
 - **Farbwelten-Wähler = Dropdown** (`PaletteToggle`, war früher ein
   Durchschalt-Knopf), mit einem **Vorschau-Punkt je Welt**. Diese Punkte sind
   die **einzige weitere Ausnahme** von „Farbe nur als Rolle": Weil das Menü alle
@@ -395,13 +411,14 @@ kein `bg-gray-50`, kein `emerald`.
 | Route | Inhalt |
 |---|---|
 | `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
-| `/dashboard/umsaetze` | Leerzustand bis zum CSV-Import (Session 7) |
+| `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate), CSV-Import, Umsätze des Monats, `?y=&m=` |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
 | `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
 | `/dashboard/sparkonten` | Übersicht: Name + Saldo je Konto |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto mit seinen Blöcken, `?year=` |
 | `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
+| `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
 | `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |
 
 ## Stand & offene Punkte

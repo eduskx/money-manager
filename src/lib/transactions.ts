@@ -25,6 +25,8 @@ import {
   type TransactionKind as ParsedKind,
 } from "@/lib/import";
 import {
+  closestColumnByAmount,
+  displayName,
   merchantKey,
   resolveTarget,
   ruleTarget,
@@ -122,14 +124,22 @@ export async function importStatement(args: {
   userId: string;
   bytes: Uint8Array;
 }): Promise<ImportSummary> {
-  const parsed = parseStatement(decodeCsvBytes(args.bytes));
+  return storeStatement(prisma, { ...args, text: decodeCsvBytes(args.bytes) });
+}
+
+/** Same as importStatement, for already decoded text and any client (guest seed). */
+export async function storeStatement(
+  db: Db,
+  args: { householdId: string; userId: string; text: string },
+): Promise<ImportSummary> {
+  const parsed = parseStatement(args.text);
   const rows = parsed.transactions.map((t) =>
     toRow(t, parsed.account, args.householdId, args.userId),
   );
 
   const addedIds: string[] = [];
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
-    const inserted = await prisma.transaction.createManyAndReturn({
+    const inserted = await db.transaction.createManyAndReturn({
       data: rows.slice(i, i + INSERT_CHUNK),
       skipDuplicates: true,
       select: { id: true },
@@ -138,7 +148,7 @@ export async function importStatement(args: {
   }
 
   const autoAssigned = addedIds.length
-    ? await applyRules(prisma, args.householdId, { transactionIds: addedIds })
+    ? await applyRules(db, args.householdId, { transactionIds: addedIds })
     : 0;
 
   return {
@@ -364,4 +374,201 @@ export async function loadMonthActuals(monthId: string): Promise<MonthActuals> {
     }
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Views for the Umsätze tab and the start page
+// ---------------------------------------------------------------------------
+
+export type ColumnOption = { id: string; name: string };
+
+export type TransactionView = {
+  id: string;
+  /** Who was paid / who paid, with a fallback for empty exports. */
+  title: string;
+  amount: number;
+  currency: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  source: TransactionSource;
+  ignored: boolean;
+  /** What it is assigned to, for display ("Essen", "Einnahme" …). */
+  assignedTo: string | null;
+  byRule: boolean;
+};
+
+export type InboxItem = TransactionView & {
+  year: number;
+  month: number;
+  /** Columns of the booking month, or null when that month does not exist yet. */
+  columns: ColumnOption[] | null;
+  /** Suggested first button: the merchant's last column, or the most likely one. */
+  suggestion: ManualChoice | null;
+  /** Second button. */
+  alternative: ManualChoice | null;
+};
+
+const SECTION_LABEL = { INCOME: "Einnahme", RUECKLAGE: "Rücklage" } as const;
+
+function dateToIso(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function titleOf(t: { counterparty: string | null; purpose: string | null; bookingText: string | null }) {
+  return displayName(t.counterparty, t.purpose) ?? t.purpose ?? t.bookingText ?? "Unbekannt";
+}
+
+const VIEW_SELECT = {
+  id: true,
+  counterparty: true,
+  purpose: true,
+  bookingText: true,
+  amount: true,
+  currency: true,
+  bookingDate: true,
+  source: true,
+  ignored: true,
+  section: true,
+  ruleId: true,
+  column: { select: { name: true } },
+} satisfies Prisma.TransactionSelect;
+
+type ViewRow = Prisma.TransactionGetPayload<{ select: typeof VIEW_SELECT }>;
+
+function toView(t: ViewRow): TransactionView {
+  const assignedTo = t.ignored
+    ? "Ignoriert"
+    : t.section === "EXPENSE"
+      ? (t.column?.name ?? null)
+      : t.section
+        ? SECTION_LABEL[t.section]
+        : null;
+  return {
+    id: t.id,
+    title: titleOf(t),
+    amount: Number(t.amount),
+    currency: t.currency,
+    date: dateToIso(t.bookingDate),
+    source: t.source,
+    ignored: t.ignored,
+    assignedTo,
+    byRule: t.ruleId !== null,
+  };
+}
+
+/** Inbox items, newest first, at most `limit`. */
+export async function loadInbox(householdId: string, limit = 50): Promise<{ items: InboxItem[]; total: number }> {
+  const [rows, total, history] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { householdId, ...INBOX_WHERE },
+      orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
+      take: limit,
+      select: VIEW_SELECT,
+    }),
+    countInbox(householdId),
+    // Recent manual or rule assignments: which column did this merchant get?
+    prisma.transaction.findMany({
+      where: { householdId, ignored: false, section: Section.EXPENSE, columnId: { not: null } },
+      orderBy: { updatedAt: "desc" },
+      take: 300,
+      select: { counterparty: true, purpose: true, amount: true, column: { select: { name: true } } },
+    }),
+  ]);
+
+  const lastColumnByKey = new Map<string, string>();
+  const amountsByColumn = new Map<string, number[]>();
+  for (const h of history) {
+    if (!h.column) continue;
+    const key = merchantKey(h.counterparty, h.purpose);
+    if (key && !lastColumnByKey.has(key)) lastColumnByKey.set(key, h.column.name);
+    const name = h.column.name.trim().toLowerCase();
+    amountsByColumn.set(name, [...(amountsByColumn.get(name) ?? []), Number(h.amount)]);
+  }
+
+  const wanted = new Map<string, { year: number; month: number }>();
+  for (const r of rows) {
+    const m = monthOfDate(r.bookingDate);
+    wanted.set(`${m.year}-${m.month}`, m);
+  }
+  const months = wanted.size
+    ? await prisma.month.findMany({
+        where: { householdId, isTemplate: false, OR: Array.from(wanted.values()) },
+        select: {
+          year: true,
+          month: true,
+          columns: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+        },
+      })
+    : [];
+  const columnsByMonth = new Map(months.map((m) => [`${m.year}-${m.month}`, m.columns]));
+
+  const items = rows.map((r): InboxItem => {
+    const { year, month } = monthOfDate(r.bookingDate);
+    const columns = columnsByMonth.get(`${year}-${month}`) ?? null;
+    const view = toView(r);
+    const known = lastColumnByKey.get(merchantKey(r.counterparty, r.purpose) ?? "");
+    const [suggestion, alternative] = suggest(
+      view.amount,
+      columns,
+      known ?? closestColumnByAmount(view.amount, amountsByColumn) ?? undefined,
+    );
+    return { ...view, year, month, columns, suggestion, alternative };
+  });
+  return { items, total };
+}
+
+/**
+ * The two buttons of an inbox card. Money in → income first. Money out →
+ * the given column (the merchant's last one, or the one with similar
+ * amounts), else the first column; the second button is the next column,
+ * or "ignore" when there is only one.
+ */
+export function suggest(
+  amount: number,
+  columns: ColumnOption[] | null,
+  preferredColumnName?: string,
+): [ManualChoice | null, ManualChoice | null] {
+  if (amount > 0) return [{ kind: "section", section: "INCOME" }, { kind: "ignore" }];
+  if (!columns || columns.length === 0) return [null, { kind: "ignore" }];
+  const last = preferredColumnName
+    ? columns.find((c) => c.name.trim().toLowerCase() === preferredColumnName.trim().toLowerCase())
+    : undefined;
+  const first = last ?? columns[0];
+  const second = columns.find((c) => c.id !== first.id);
+  return [
+    { kind: "column", columnId: first.id },
+    second ? { kind: "column", columnId: second.id } : { kind: "ignore" },
+  ];
+}
+
+/**
+ * Transactions of one budget month that are done: assigned to the month, or
+ * ignored and booked in it. Newest first.
+ */
+export async function loadMonthTransactions(
+  householdId: string,
+  year: number,
+  month: number,
+): Promise<TransactionView[]> {
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 1));
+  const rows = await prisma.transaction.findMany({
+    where: {
+      householdId,
+      OR: [
+        { month: { year, month, isTemplate: false }, ignored: false, section: { not: null } },
+        { ignored: true, bookingDate: { gte: start, lt: end } },
+      ],
+      NOT: INBOX_WHERE,
+    },
+    orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
+    take: 300,
+    select: VIEW_SELECT,
+  });
+  return rows.map(toView);
+}
+
+/** True once the household has any transaction (for empty states). */
+export async function hasTransactions(householdId: string): Promise<boolean> {
+  return (await prisma.transaction.count({ where: { householdId }, take: 1 })) > 0;
 }

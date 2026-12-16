@@ -15,6 +15,7 @@ import {
   monthKey,
   previousMonth,
 } from "@/lib/month";
+import { loadMonthActuals } from "@/lib/transactions";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { ImportTemplateTile } from "@/components/ImportTemplateTile";
@@ -79,7 +80,10 @@ export default async function BudgetPage({
   //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
   //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
   //           Monats-Chip, welche Monate schon erzeugt sind.
-  const view = budgetMonth ? await loadMonthView(budgetMonth.id) : null;
+  const [view, actuals] = await Promise.all([
+    budgetMonth ? loadMonthView(budgetMonth.id) : null,
+    budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
+  ]);
 
   const comp =
     chain.get(monthKey(year, month)) ??
@@ -148,6 +152,7 @@ export default async function BudgetPage({
               carry={comp.hasPrev ? comp.carry : null}
               carryLabel={carryLabel}
               scope="dashboard"
+              actuals={actuals?.byColumn}
             />
           ) : (
             <ImportTemplateTile year={year} month={month} />

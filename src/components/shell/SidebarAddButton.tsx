@@ -12,7 +12,7 @@ export function SidebarAddButton() {
     <>
       <Button block className="mt-auto" onClick={quickAdd.openSheet}>
         <IconPlus className="h-5 w-5" />
-        Neuer Eintrag
+        Neuer Umsatz
       </Button>
       {quickAdd.ui}
     </>
