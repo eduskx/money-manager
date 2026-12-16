@@ -21,9 +21,17 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 ## Umgebung & Verifikation — WICHTIG
 
 - **Verifikation = `npm run lint` + `npm run typecheck` + `npm test` +
-  `npm run build`.** Alles muss grün sein. Dieselben Schritte laufen in der
-  CI (`.github/workflows/ci.yml`) bei jedem PR und jedem Push auf `main`,
-  ohne DB und ohne Secrets.
+  `npm run test:db` + `npm run build`.** Alles muss grün sein. Dieselben
+  Schritte laufen in der CI (`.github/workflows/ci.yml`) bei jedem PR und
+  jedem Push auf `main`, ohne Secrets. Für `test:db` startet die CI einen
+  Wegwerf-Postgres (Service-Container).
+- **DB-Integrationstests (`*.db.test.ts`, `npm run test:db`)** laufen gegen
+  eine echte, leere Datenbank aus `TEST_DATABASE_URL` (nie `DATABASE_URL`;
+  ohne die Variable bricht der Lauf ab). Vorher wendet `prisma migrate
+  deploy` alle Migrationen an, die Tests leeren die Tabellen. Server-Actions
+  laufen unverändert, nur `@/auth` und die Next-Helfer sind gemockt.
+  `household.db.test.ts` beweist die Haushalts-Autorisierung. Lokal z. B.
+  `TEST_DATABASE_URL=postgresql://postgres@localhost:5432/mmtest npm run test:db`.
 - **Tests:** Vitest, Dateien `src/**/*.test.ts` neben dem Code. Abgedeckt sind
   die reine Logik: Formel-Parser (`calc.test.ts`) und Übertrags-Kette
   (`month.test.ts`, mockt `@/lib/prisma`). Neue Geschäftslogik bekommt Tests.
@@ -100,10 +108,27 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
 ## Datenmodell (`prisma/schema.prisma`)
 
 ```
-User ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
-      │         └─ ExpenseColumn
-      └─ SavingsAccount ── TagesgeldBlock ── TagesgeldEntry
+User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
+                                        │         └─ ExpenseColumn
+                                        └─ SavingsAccount ── TagesgeldBlock ── TagesgeldEntry
 ```
+
+- **`Household`** besitzt Monate, Vorlage und Sparkonten (seit Session 3,
+  Migration `20261216170000_households`). **`Membership`** verbindet User und
+  Haushalt mit `role ∈ {OWNER, EDITOR, VIEWER}` (Rangfolge, `hasRole` in
+  `household-roles.ts`). Jeder User hat einen **persönlichen Haushalt** mit
+  fester ID `hh_<userId>` (Membership `mb_<userId>` aus der Migration), den
+  `ensurePersonalHousehold` bei Bedarf atomar anlegt (`createMany` +
+  `skipDuplicates`, NICHT `upsert`, das ist nicht atomar).
+- **Aktiver Haushalt** = `getActiveHousehold(userId)` (`src/lib/household.ts`,
+  React-`cache`): bis zum Umschalter (Session 4) die älteste Mitgliedschaft.
+  Seiten laden alles über `household.id`.
+- **`carryOver` liegt am Haushalt** (`Household.carryOver`), nicht mehr am User.
+- **Legacy (expand/contract, später entfernen):** `Month.userId`,
+  `SavingsAccount.userId` (nullbar, ohne FK, wird mit dem anlegenden User
+  befüllt, damit ein Rollback die Daten findet), `User.carryOver` und der
+  Trigger `legacy_fill_household_id` (füllt `householdId` für Inserts des
+  alten Builds). Ein eigener Contract-PR entfernt alles vier.
 
 - **`Month`** = ein Budget-Monat **oder die Vorlage** (`isTemplate`, dann
   `year/month = null`). Jeder Monat ist eine eigenständige Kopie: Eine
@@ -190,8 +215,14 @@ User ─┬─ Month ─┬─ Entry ── (columnId) ── ExpenseColumn
 - Beträge: `Decimal(12,2)` in der DB, im Server-Component per `Number()`.
 - Alles unter `/dashboard/…` ist durch `src/proxy.ts` (authorized-Callback in
   `auth.config.ts`) automatisch geschützt.
-- **Besitzprüfung in jeder Action** über Relation-Filter, nie nur über die ID:
-  `where: { id, month: { userId } }` bzw. `{ id, block: { account: { userId } } }`.
+- **Besitzprüfung in jeder Action** über Relation-Filter auf die
+  Mitgliedschaft, nie nur über die ID:
+  `where: { id, month: { household: memberOf(userId, "EDITOR") } }` bzw.
+  `{ id, block: { account: { household: memberOf(userId, "EDITOR") } } }`.
+  Haushaltsweite Actions (Monat importieren, Konto anlegen, Vorlage leeren …)
+  nehmen `requireEditableHousehold()` in `actions.ts`. Schreiben braucht
+  **EDITOR**, VIEWER liest nur; ein Verstoß bricht still ab. Konto löschen
+  entfernt nur Haushalte, in denen der User allein ist (`deleteSoleHouseholds`).
 - **Bearbeiten — eine Regel für die ganze App, Handy wie PC:**
   - **Werte** (Zeilen-Bezeichnung, Betrag) → **direkt anklickbar**.
   - **Namen/Überschriften** (Sparkonto, Ausgaben-Spalte, Block) → erst über das
@@ -340,3 +371,9 @@ kein `bg-gray-50`, kein `emerald`.
 - **Kein 3-Zustands-Theme-Knopf:** Wer einmal hell/dunkel wählt, kommt nicht
   mehr auf „Systemeinstellung folgen" zurück (der `localStorage`-Eintrag
   bleibt). Bewusst offen gelassen.
+- **Haushalte (Session 3):** Datenmodell + Autorisierung + Datenübernahme
+  (jeder User → persönlicher Haushalt, OWNER). Noch keine UI: Einladen,
+  Rollen ändern und Umschalter folgen in Session 4. Offen für Session 4: Was
+  passiert, wenn der letzte OWNER eines geteilten Haushalts sein Konto löscht
+  (heute bleibt der Haushalt ohne OWNER bestehen). Prüf-SQL nach der
+  Migration: `scripts/verify-households.sql` (nur SELECT, prod-sicher).

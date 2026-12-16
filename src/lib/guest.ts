@@ -4,7 +4,8 @@ import bcrypt from "bcryptjs";
 import { Prisma, Section, TagesgeldKind } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { previousMonth } from "@/lib/month";
+import { previousMonth, type HouseholdScope } from "@/lib/month";
+import { personalHouseholdId } from "@/lib/household";
 
 // Der Gast-Modus: ein Klick, keine Registrierung, sofort eine gefüllte App.
 //
@@ -104,14 +105,22 @@ export async function reuseGuest(): Promise<GuestCredentials | null> {
  * wenn überhaupt jemand kommt.
  *
  * Monate, Einträge, Spalten und Sparkonten hängen per `onDelete: Cascade` am
- * Nutzer und verschwinden mit.
+ * Haushalt. Deshalb zuerst die Haushalte, deren Mitglieder ausschließlich
+ * abgelaufene Gäste sind, dann die Gäste selbst – in einer Transaktion.
  */
 export async function deleteExpiredGuests(): Promise<number> {
   const cutoff = new Date(Date.now() - GUEST_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const { count } = await prisma.user.deleteMany({
-    where: { isGuest: true, createdAt: { lt: cutoff } },
-  });
-  return count;
+  const expired = { isGuest: true, createdAt: { lt: cutoff } };
+
+  const [, users] = await prisma.$transaction([
+    prisma.household.deleteMany({
+      where: {
+        memberships: { some: { user: expired }, every: { user: expired } },
+      },
+    }),
+    prisma.user.deleteMany({ where: expired }),
+  ]);
+  return users.count;
 }
 
 // --------------------------------------------------------------------------
@@ -238,11 +247,12 @@ function demoMonths(): SeedMonth[] {
 
 async function createMonth(
   tx: Prisma.TransactionClient,
-  userId: string,
+  { householdId, userId }: HouseholdScope,
   seed: SeedMonth,
 ): Promise<void> {
   const month = await tx.month.create({
     data: {
+      householdId,
       userId,
       year: seed.year,
       month: seed.month,
@@ -295,12 +305,12 @@ async function createMonth(
 
 async function createSavingsAccount(
   tx: Prisma.TransactionClient,
-  userId: string,
+  { householdId, userId }: HouseholdScope,
 ): Promise<void> {
   const year = new Date().getFullYear();
 
   const account = await tx.savingsAccount.create({
-    data: { userId, name: "Tagesgeld", position: 0 },
+    data: { householdId, userId, name: "Tagesgeld", position: 0 },
   });
 
   // Einnahmen und Ausgaben laufen pro Jahr (year gesetzt), Rücklagen und
@@ -395,10 +405,22 @@ export async function createGuestUser(): Promise<GuestCredentials> {
         data: { name: "Gast", email, passwordHash, isGuest: true },
       });
 
+      // Der Gast bekommt wie jeder Nutzer einen persönlichen Haushalt; die
+      // Beispieldaten gehören dorthin.
+      const householdId = personalHouseholdId(user.id);
+      await tx.household.create({
+        data: {
+          id: householdId,
+          name: "Persönlich",
+          memberships: { create: { userId: user.id, role: "OWNER" } },
+        },
+      });
+      const scope = { householdId, userId: user.id };
+
       for (const seed of demoMonths()) {
-        await createMonth(tx, user.id, seed);
+        await createMonth(tx, scope, seed);
       }
-      await createSavingsAccount(tx, user.id);
+      await createSavingsAccount(tx, scope);
     },
     // Großzügig: Das sind rund ein Dutzend Runden zur DB, und Neon liegt
     // nicht nebenan. Der Standard von 5 s wäre knapp.

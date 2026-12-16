@@ -1,7 +1,7 @@
 // Logik der Sparkonten: Konten und ihre Blöcke sicherstellen, Einträge laden
 // und die Salden berechnen.
 //
-// Aufbau: User -> SavingsAccount (z. B. „Tagesgeld") -> TagesgeldBlock ->
+// Aufbau: Household -> SavingsAccount (z. B. „Tagesgeld") -> TagesgeldBlock ->
 // TagesgeldEntry. Die Übersicht liegt unter /dashboard/sparkonten, ein
 // einzelnes Konto unter /dashboard/sparkonten/[accountId].
 //
@@ -15,8 +15,9 @@
 
 import { TagesgeldKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { HouseholdScope } from "@/lib/month";
 
-/** Höchstzahl an Sparkonten je User. */
+/** Höchstzahl an Sparkonten je Haushalt. */
 export const MAX_SAVINGS_ACCOUNTS = 5;
 
 // Die drei Standardblöcke (einer je Konto) in Anzeigereihenfolge.
@@ -79,15 +80,16 @@ async function loadBlocks(accountId: string): Promise<TagesgeldBlockView[]> {
 }
 
 /**
- * Alle Sparkonten des Users. Beim ersten Aufruf wird das Standardkonto
+ * Alle Sparkonten des Haushalts. Beim ersten Aufruf wird das Standardkonto
  * „Tagesgeld" angelegt, damit die Übersicht nie leer ist.
  */
-export async function getOrCreateSavingsAccounts(
-  userId: string,
-): Promise<SavingsAccountView[]> {
+export async function getOrCreateSavingsAccounts({
+  householdId,
+  userId,
+}: HouseholdScope): Promise<SavingsAccountView[]> {
   const load = () =>
     prisma.savingsAccount.findMany({
-      where: { userId },
+      where: { householdId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       select: { id: true, name: true, position: true },
     });
@@ -95,20 +97,20 @@ export async function getOrCreateSavingsAccounts(
   let accounts = await load();
   if (accounts.length === 0) {
     await prisma.savingsAccount.create({
-      data: { userId, name: "Tagesgeld", position: 0 },
+      data: { householdId, userId, name: "Tagesgeld", position: 0 },
     });
     accounts = await load();
   }
   return accounts;
 }
 
-/** Ein Konto des Users – oder null, wenn es ihm nicht gehört/nicht existiert. */
+/** Ein Konto des Haushalts – oder null, wenn es nicht dazugehört/nicht existiert. */
 export async function getSavingsAccount(
-  userId: string,
+  householdId: string,
   accountId: string,
 ): Promise<SavingsAccountView | null> {
   return prisma.savingsAccount.findFirst({
-    where: { id: accountId, userId },
+    where: { id: accountId, householdId },
     select: { id: true, name: true, position: true },
   });
 }
@@ -181,21 +183,21 @@ export function computeTagesgeldTotals(
 export type SavingsAccountSummary = SavingsAccountView & { saldo: number };
 
 /**
- * Für die Sparkonten-Übersicht: alle Konten des Users samt Saldo. Lädt die
+ * Für die Sparkonten-Übersicht: alle Konten des Haushalts samt Saldo. Lädt die
  * Blöcke aller Konten in EINER Abfrage und summiert sie je Konto.
  */
 export async function loadAccountSummaries(
-  userId: string,
+  scope: HouseholdScope,
 ): Promise<SavingsAccountSummary[]> {
   // Nebeneinander: Die Blöcke hängen zwar an den Konten, gefiltert wird aber
-  // über den User – die Abfrage braucht die Konten-IDs also gar nicht. Legt
+  // über den Haushalt – die Abfrage braucht die Konten-IDs also gar nicht. Legt
   // getOrCreateSavingsAccounts gerade erst ein erstes Konto an, hat das noch
   // keine Blöcke; die Summen unten bauen ohnehin auf `accounts` auf und
   // stimmen dann mit 0.
   const [accounts, blocks] = await Promise.all([
-    getOrCreateSavingsAccounts(userId),
+    getOrCreateSavingsAccounts(scope),
     prisma.tagesgeldBlock.findMany({
-      where: { account: { userId } },
+      where: { account: { householdId: scope.householdId } },
       select: {
         accountId: true,
         kind: true,

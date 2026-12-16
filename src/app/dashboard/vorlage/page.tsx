@@ -10,6 +10,7 @@ import {
   loadMonthView,
 } from "@/lib/month";
 import { getSessionUser } from "@/lib/user";
+import { getActiveHousehold } from "@/lib/household";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { CarryOverSwitch } from "@/components/CarryOverSwitch";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
@@ -24,9 +25,10 @@ export default async function VorlagePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
+  const household = await getActiveHousehold(session.user.id);
   const [user, template] = await Promise.all([
     getSessionUser(),
-    getOrCreateTemplate(session.user.id),
+    getOrCreateTemplate({ householdId: household.id, userId: session.user.id }),
   ]);
   if (!user) redirect("/login");
 
@@ -68,7 +70,7 @@ export default async function VorlagePage() {
           {/* Der Text sagt, was der Schalter daneben gerade bewirkt – sonst
               würde hier eine Regel behauptet, die abgeschaltet ist. */}
           <p className="mt-2">
-            {user.carryOver ? (
+            {household.carryOver ? (
               <>
                 <strong>Vormonat wird übertragen:</strong> Was in einem Monat
                 übrig bleibt, zählt im nächsten als Einnahme mit. Der Wert wird
@@ -92,7 +94,7 @@ export default async function VorlagePage() {
                 Vorlage leeren
               </ConfirmSubmit>
             </form>
-            <CarryOverSwitch enabled={user.carryOver} />
+            <CarryOverSwitch enabled={household.carryOver} />
           </div>
         </div>
 

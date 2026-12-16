@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { loadAccountSummaries, MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
+import { getActiveHousehold } from "@/lib/household";
 import {
   addSavingsAccount,
   deleteSavingsAccount,
@@ -33,7 +34,11 @@ export default async function SparkontenPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const accounts = await loadAccountSummaries(session.user.id);
+  const household = await getActiveHousehold(session.user.id);
+  const accounts = await loadAccountSummaries({
+    householdId: household.id,
+    userId: session.user.id,
+  });
   const canAdd = accounts.length < MAX_SAVINGS_ACCOUNTS;
   const canDelete = accounts.length > 1;
 

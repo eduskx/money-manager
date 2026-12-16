@@ -145,17 +145,28 @@ export function flattenEntries(view: MonthView): EntryView[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Genau eine Vorlage pro User – bei Bedarf anlegen. Eine frische Vorlage
+ * Wer handelt, in welchem Haushalt. `householdId` bestimmt, wem die Daten
+ * gehören; `userId` landet nur in der Legacy-Spalte Month.userId (siehe
+ * schema.prisma), damit ein Rollback auf den alten Build sie wiederfindet.
+ *
+ * Die Funktionen hier prüfen KEINE Rechte: Der Aufrufer hat die
+ * Mitgliedschaft vorher festgestellt (getActiveHousehold/requireMembership).
+ */
+export type HouseholdScope = { householdId: string; userId: string };
+
+/**
+ * Genau eine Vorlage pro Haushalt – bei Bedarf anlegen. Eine frische Vorlage
  * startet mit genau einer Ausgaben-Spalte („Fixkosten"); weitere legt der
  * Nutzer selbst an.
  */
-export async function getOrCreateTemplate(userId: string) {
+export async function getOrCreateTemplate({ householdId, userId }: HouseholdScope) {
   const existing = await prisma.month.findFirst({
-    where: { userId, isTemplate: true },
+    where: { householdId, isTemplate: true },
   });
   if (existing) return existing;
   return prisma.month.create({
     data: {
+      householdId,
       userId,
       isTemplate: true,
       columns: { create: [{ name: "Fixkosten", position: 0 }] },
@@ -253,14 +264,14 @@ function buildCopy(
 }
 
 /**
- * Liefert den Monat (year/month) für einen User – oder null, wenn er noch
+ * Liefert den Monat (year/month) eines Haushalts – oder null, wenn er noch
  * nicht erzeugt wurde. Bewusst OHNE automatisches Anlegen: Ein Monat entsteht
  * erst, wenn der Nutzer im Dashboard auf „Vorlage importieren" klickt. Bloßes
  * Durchblättern legt nichts mehr an.
  */
-export async function getMonth(userId: string, year: number, month: number) {
+export async function getMonth(householdId: string, year: number, month: number) {
   return prisma.month.findUnique({
-    where: { userId_year_month: { userId, year, month } },
+    where: { householdId_year_month: { householdId, year, month } },
   });
 }
 
@@ -274,16 +285,17 @@ export async function getMonth(userId: string, year: number, month: number) {
  * Idempotent: bei parallelem Anlegen (P2002) wird der Monat erneut gelesen.
  */
 export async function importMonthFromTemplate(
-  userId: string,
+  scope: HouseholdScope,
   year: number,
   month: number,
 ) {
-  const key = { userId_year_month: { userId, year, month } };
+  const { householdId, userId } = scope;
+  const key = { householdId_year_month: { householdId, year, month } };
 
   const existing = await prisma.month.findUnique({ where: key });
   if (existing) return existing;
 
-  const template = await getOrCreateTemplate(userId);
+  const template = await getOrCreateTemplate(scope);
   const [templateColumns, templateEntries] = await loadTemplateContent(
     template.id,
   );
@@ -291,7 +303,9 @@ export async function importMonthFromTemplate(
   try {
     // Alles in einer Transaktion: entweder ganzer Monat oder gar keiner.
     return await prisma.$transaction(async (tx) => {
-      const created = await tx.month.create({ data: { userId, year, month } });
+      const created = await tx.month.create({
+        data: { householdId, userId, year, month },
+      });
       const copy = buildCopy(created.id, templateColumns, templateEntries);
 
       if (copy.columns.length > 0) {
@@ -389,15 +403,15 @@ export function computeChain(
 }
 
 /**
- * Lädt alle echten Monate eines Users und liefert die durchgerechnete Kette.
- * In der Seite danach: `chain.get(monthKey(year, month))`.
+ * Lädt alle echten Monate eines Haushalts und liefert die durchgerechnete
+ * Kette. In der Seite danach: `chain.get(monthKey(year, month))`.
  */
 export async function loadMonthChain(
-  userId: string,
+  householdId: string,
   carryOver = true,
 ): Promise<Map<string, MonthComputation>> {
   const months = await prisma.month.findMany({
-    where: { userId, isTemplate: false, year: { not: null }, month: { not: null } },
+    where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
     include: { entries: true },
   });
 
