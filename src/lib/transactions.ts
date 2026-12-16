@@ -24,6 +24,7 @@ import {
   type ImportSource,
   type TransactionKind as ParsedKind,
 } from "@/lib/import";
+import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import {
   closestColumnByAmount,
   displayName,
@@ -103,12 +104,17 @@ export type ImportSummary = {
   total: number;
   /** Newly stored. */
   added: number;
-  /** Already stored by an earlier import (same externalId). */
+  /**
+   * Already stored: by an earlier import (same externalId), or by the bank
+   * sync of the same account.
+   */
   duplicates: number;
   /** Rows the parser skipped (pending, not completed, memo, invalid). */
   skipped: number;
   /** Of the added ones, assigned right away by a rule. */
   autoAssigned: number;
+  /** Bank debits paired with their PayPal rows (counted once from now on). */
+  reconciled: number;
 };
 
 /**
@@ -137,7 +143,7 @@ export async function storeStatement(
     toRow(t, parsed.account, args.householdId, args.userId),
   );
 
-  const { added, autoAssigned } = await insertTransactions(db, args.householdId, rows);
+  const { added, autoAssigned, reconciled } = await insertTransactions(db, args.householdId, rows);
 
   return {
     source: parsed.source,
@@ -146,19 +152,23 @@ export async function storeStatement(
     duplicates: rows.length - added,
     skipped: parsed.skipped.length,
     autoAssigned,
+    reconciled,
   };
 }
 
 /**
- * Stores rows of one household, skipping every externalId it already has,
- * then applies the household's rules to the new ones. Shared by the CSV
- * import and the bank sync.
+ * Stores rows of one household, skipping every externalId it already has
+ * and every booking the other source of the same account already holds
+ * (DKB CSV vs. bank sync). Then applies the household's rules to the new
+ * rows and pairs PayPal bank debits with their PayPal rows. Shared by the
+ * CSV import and the bank sync.
  */
 export async function insertTransactions(
   db: Db,
   householdId: string,
-  rows: Prisma.TransactionCreateManyInput[],
-): Promise<{ added: number; autoAssigned: number }> {
+  allRows: Prisma.TransactionCreateManyInput[],
+): Promise<{ added: number; autoAssigned: number; reconciled: number }> {
+  const { rows } = await dropCrossSourceDuplicates(db, householdId, allRows);
   const addedIds: string[] = [];
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
     const inserted = await db.transaction.createManyAndReturn({
@@ -168,10 +178,12 @@ export async function insertTransactions(
     });
     addedIds.push(...inserted.map((r) => r.id));
   }
-  const autoAssigned = addedIds.length
-    ? await applyRules(db, householdId, { transactionIds: addedIds })
-    : 0;
-  return { added: addedIds.length, autoAssigned };
+  if (addedIds.length === 0) return { added: 0, autoAssigned: 0, reconciled: 0 };
+  // Rules first: a PayPal row assigned by the merchant's rule keeps its
+  // assignment, and its bank half drops out of the actuals.
+  const autoAssigned = await applyRules(db, householdId, { transactionIds: addedIds });
+  const reconciled = await reconcilePaypal(db, householdId);
+  return { added: addedIds.length, autoAssigned, reconciled };
 }
 
 function assignmentData(a: Assignment, monthId: string | null) {
@@ -285,8 +297,9 @@ export async function assignTransaction(args: {
   const { householdId, choice } = args;
 
   return prisma.$transaction(async (db) => {
+    // A bank row paired with PayPal is not assignable: its PayPal row counts.
     const t = await db.transaction.findFirst({
-      where: { id: args.transactionId, householdId },
+      where: { id: args.transactionId, householdId, matchedToId: null },
       select: { id: true, counterparty: true, purpose: true, bookingDate: true },
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
@@ -345,7 +358,7 @@ export async function assignTransaction(args: {
 /** Puts a transaction back into the inbox. */
 export async function unassignTransaction(householdId: string, transactionId: string) {
   const res = await prisma.transaction.updateMany({
-    where: { id: transactionId, householdId },
+    where: { id: transactionId, householdId, matchedToId: null },
     data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null },
   });
   return res.count > 0;
@@ -573,6 +586,8 @@ export async function loadMonthTransactions(
         { ignored: true, bookingDate: { gte: start, lt: end } },
       ],
       NOT: INBOX_WHERE,
+      // The bank half of a PayPal purchase: its PayPal row is listed instead.
+      matchedToId: null,
     },
     orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
     take: 300,
