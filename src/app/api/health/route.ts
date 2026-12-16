@@ -23,6 +23,17 @@ export const dynamic = "force-dynamic";
 const loadedAt = Date.now();
 let served = 0;
 
+// For the logs when the query fails: where the app tries to connect, without
+// the password (only its length, to spot an empty or placeholder value).
+function connectionSummary(): string {
+  try {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    return `${url.username}@${url.hostname}:${url.port}${url.pathname} params=${[...url.searchParams.keys()].join(",")} pwLen=${url.password.length}`;
+  } catch {
+    return "DATABASE_URL missing or not a URL";
+  }
+}
+
 function dbRegion(): string | null {
   try {
     const host = new URL(process.env.DATABASE_URL ?? "").hostname;
@@ -42,7 +53,17 @@ export async function GET() {
   const start = performance.now();
   try {
     await prisma.$queryRaw`SELECT 1`;
-  } catch {
+  } catch (error) {
+    // Prisma puts its error code (e.g. P1001) on `errorCode` or `code`.
+    const { errorCode, code, message } = error as {
+      errorCode?: string;
+      code?: string;
+      message?: string;
+    };
+    const lastLine = String(message ?? "").trim().split("\n").pop();
+    console.error(
+      `[health] db check failed: code=${errorCode ?? code ?? "unknown"} ${connectionSummary()} ${lastLine}`,
+    );
     return Response.json(
       { ok: false, coldInstance, instanceAgeMs },
       { status: 503, headers: { "Cache-Control": "no-store" } },
