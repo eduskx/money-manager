@@ -121,6 +121,7 @@ model Household {
   activeFor       User[]            @relation("ActiveHousehold")
   transactions    Transaction[]
   categoryRules   CategoryRule[]
+  merchantGuesses MerchantGuess[]
   bankConnections BankConnection[]
 }
 
@@ -169,6 +170,13 @@ model HouseholdInvite {
 
 // Grober Abschnitt eines Eintrags. Einnahmen und Abzüge sind feste Blöcke;
 // Ausgaben sind flexibel: welche Spalte gemeint ist, steht in Entry.columnId.
+// Why a transaction was assigned automatically without a rule.
+enum AutoReason {
+  PLAN // a plan entry of its month (label or amount)
+  MERCHANT_LIST // the built-in list of well-known merchants
+  BEFORE_PLAN // booked before the first budget month: marked as reviewed
+}
+
 enum Section {
   INCOME // Einnahmen
   EXPENSE // Ausgaben – die konkrete Spalte steht in Entry.columnId
@@ -313,6 +321,10 @@ model Transaction {
   columnId String?
   column   ExpenseColumn? @relation(fields: [columnId], references: [id], onDelete: SetNull)
 
+  // Assigned or ignored automatically without a rule (see autoCategorize):
+  // shown as "automatisch", cleared by any manual decision.
+  autoReason AutoReason?
+
   // The rule that assigned it, if any (shown as "automatisch zugeordnet").
   ruleId String?
   rule   CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
@@ -334,6 +346,22 @@ model Transaction {
   @@index([monthId])
   @@index([columnId])
   @@index([ruleId])
+}
+
+// Merchants the optional Claude step was already asked about (see
+// src/lib/ai-categorize.ts), so a merchant costs at most one request per
+// household. A confident answer also becomes a CategoryRule; an unsure one
+// (columnName null) is only remembered here.
+model MerchantGuess {
+  id         String   @id @default(cuid())
+  key        String
+  columnName String?
+  createdAt  DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, key])
 }
 
 // "REWE → Lebensmittel": learned from the first manual assignment of a

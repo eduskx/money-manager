@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { scheduleClaudeCategorization } from "@/lib/ai-categorize";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -227,7 +228,10 @@ export async function syncBank(auto = false): Promise<SyncSummary | null> {
       { config: ctx.config },
     );
     // New rows, and the "Abgerufen vor …" line, come from the server.
-    if (summary.connections > 0) revalidateDashboard();
+    if (summary.connections > 0) {
+      revalidateDashboard();
+      scheduleClaudeCategorization(ctx.household.id);
+    }
     return summary;
   } catch (error) {
     console.warn("Bank sync failed", error instanceof Error ? error.name : "unknown");

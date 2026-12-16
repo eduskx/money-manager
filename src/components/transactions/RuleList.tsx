@@ -178,6 +178,7 @@ function RuleRow({
         <span className="block truncate text-body font-semibold">{rule.label}</span>
         <span className="block truncate text-caption text-muted">
           {countLabel(rule.count)}
+          {rule.suggested && " · Vorschlag von Claude"}
           {rule.columnMissing && <span className="font-semibold text-warning"> · Spalte fehlt</span>}
         </span>
       </span>
@@ -226,7 +227,10 @@ function RuleSheet({
       {rule && (
         <>
           <p className="mx-1 -mt-1 text-caption text-muted">
-            Neue Umsätze von {rule.label} landen automatisch hier. {countLabel(rule.count)} bisher.
+            {rule.suggested
+              ? `Claude hat ${rule.label} zugeordnet. Passt es nicht, tipp einfach das richtige Ziel an.`
+              : `Neue Umsätze von ${rule.label} landen automatisch hier.`}{" "}
+            {countLabel(rule.count)} bisher.
           </p>
 
           <fieldset className="mt-5" disabled={busy}>

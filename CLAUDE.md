@@ -260,6 +260,28 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   from a manual assignment (`learn`, replaces an older rule), then applied to
   the rest of the inbox. Rules only ever touch inbox rows, never a manual
   decision. Month missing or column renamed → stays in the inbox.
+- **Automatic categorization** (`categorizeInbox` = rules, then
+  `autoCategorize` in `transaction-autocat.ts`, pure logic in
+  `auto-categorize.ts` + `merchant-categories.ts`): plan entry of the
+  booking month (label in counterparty/purpose, else a unique exact amount
+  from 10 €; income by label or ±10 % from 300 €), then a built-in list of
+  well-known merchants mapped to column-name stems ("rewe" → a column
+  named Essen/Lebensmittel/…, only if exactly one fits). Bookings before
+  the first budget month are ignored as reviewed. Marked in
+  `Transaction.autoReason` (PLAN | MERCHANT_LIST | BEFORE_PLAN), shown as
+  automatic, cleared by any manual decision. Never learns a rule. Runs
+  after CSV import, after every bank sync (whole inbox) and after a month
+  import. Free and local by Edu's choice.
+- **Optional Claude step** (`src/lib/ai-categorize.ts`): off unless Vercel
+  has `ANTHROPIC_API_KEY`, and then only for households with a member in
+  `AI_CATEGORIZE_EMAILS` (no guests, strangers can't spend the key).
+  `AI_CATEGORIZE_MODEL` overrides the model (default `claude-opus-5-5`,
+  effort low). Runs via `after()` once a sync or CSV import has answered,
+  sends ONLY merchant display names + column names (no amounts, dates,
+  IBANs, purposes), asks each merchant once per household
+  (`MerchantGuess`), and turns a sure answer into a `CategoryRule`
+  (`createMany` + `skipDuplicates`, never over a manual rule). Errors log
+  the HTTP status only.
 - **Rules page** (`/dashboard/umsaetze/regeln`, `src/lib/category-rules.ts`,
   actions in `category-rule-actions.ts`, UI `RuleList`, Edu chose grouped):
   one section per target (plan column order, then Einnahme, Rücklage,
@@ -268,8 +290,10 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   a month without the new column sends them back to the inbox. Manual
   assignments never move. Delete keeps existing assignments (FK SetNull),
   toast offers undo (`restoreRule`). A rule pointing to a column the newest
-  month lacks is flagged in `warning`. Automatic guesses (plan, merchant
-  list) never create rules, so the page only shows learned ones.
+  month lacks is flagged in `warning`. Plan and merchant-list guesses never
+  create rules; rules from the optional Claude step show "Vorschlag von
+  Claude" (a `MerchantGuess` with the same key and column, no extra column).
+  Deleting one keeps the guess, so Claude is not asked again.
 - Actuals: `loadMonthActuals(monthId)`, EUR only, expense = −amount (refunds
   lower it).
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`

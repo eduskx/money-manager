@@ -8,7 +8,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { applyRules } from "@/lib/transactions";
+import { applyRules, categorizeInbox } from "@/lib/transactions";
 import { findColumnByName, resolveTarget, ruleTarget, type RuleTarget } from "@/lib/transaction-rules";
 
 /** One rule as the page shows it. */
@@ -20,6 +20,8 @@ export type RuleView = {
   count: number;
   /** EXPENSE rule whose column name is not in the current month. */
   columnMissing: boolean;
+  /** Created by the optional Claude step and unchanged since. */
+  suggested: boolean;
 };
 
 export type RulesPage = {
@@ -44,11 +46,12 @@ async function currentColumnNames(householdId: string): Promise<string[]> {
 }
 
 export async function loadRules(householdId: string): Promise<RulesPage> {
-  const [rows, columnNames] = await Promise.all([
+  const [rows, columnNames, guesses] = await Promise.all([
     prisma.categoryRule.findMany({
       where: { householdId },
       select: {
         id: true,
+        key: true,
         label: true,
         ignore: true,
         section: true,
@@ -57,7 +60,13 @@ export async function loadRules(householdId: string): Promise<RulesPage> {
       },
     }),
     currentColumnNames(householdId),
+    prisma.merchantGuess.findMany({
+      where: { householdId, columnName: { not: null } },
+      select: { key: true, columnName: true },
+    }),
   ]);
+  // A rule is Claude's suggestion while it still says what Claude said.
+  const guessByKey = new Map(guesses.map((g) => [g.key, g.columnName]));
   const columns = columnNames.map((name) => ({ name }));
   const rules = rows
     .map((r): RuleView => {
@@ -71,6 +80,8 @@ export async function loadRules(householdId: string): Promise<RulesPage> {
           target !== null && !target.ignore && target.section === "EXPENSE"
             ? findColumnByName(columns, target.columnName) === null
             : false,
+        suggested:
+          !r.ignore && r.section === "EXPENSE" && r.columnName !== null && guessByKey.get(r.key) === r.columnName,
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label, "de-DE", { sensitivity: "base" }));
@@ -89,10 +100,11 @@ function targetData(target: RuleTarget) {
   };
 }
 
-const UNASSIGNED = { ignored: false, monthId: null, section: null, columnId: null, ruleId: null };
+const UNASSIGNED = { ignored: false, monthId: null, section: null, columnId: null, ruleId: null, autoReason: null };
 
 /**
- * Points a rule somewhere else. Transactions the rule assigned move along
+ * Points a rule somewhere else (a Claude suggestion then counts as the
+ * person's own rule). Transactions the rule assigned move along
  * (in the month they count for now); one whose month lacks the new column
  * goes back to the inbox. Manual decisions are never touched. Afterwards
  * the rule runs over the inbox again. Returns how many transactions moved,
@@ -117,7 +129,7 @@ export async function updateRule(
     if (target.ignore) {
       const res = await db.transaction.updateMany({
         where: { householdId, ruleId: rule.id },
-        data: { ignored: true, monthId: null, section: null, columnId: null },
+        data: { ignored: true, monthId: null, section: null, columnId: null, autoReason: null },
       });
       moved = res.count;
     } else if (assigned.length > 0) {
@@ -146,7 +158,7 @@ export async function updateRule(
         const assignment = month ? resolveTarget(target, month.columns) : null;
         const data: Prisma.TransactionUncheckedUpdateManyInput =
           month && assignment && !assignment.ignored
-            ? { ignored: false, monthId: month.id, section: assignment.section, columnId: assignment.columnId }
+            ? { ignored: false, monthId: month.id, section: assignment.section, columnId: assignment.columnId, autoReason: null }
             : UNASSIGNED;
         const key = JSON.stringify(data);
         const group = groups.get(key) ?? { data, ids: [] };
@@ -162,7 +174,8 @@ export async function updateRule(
       }
     }
 
-    await applyRules(db, householdId);
+    // Rows that went back to the inbox get every automatic step again.
+    await categorizeInbox(db, householdId);
     return { moved };
   });
 }

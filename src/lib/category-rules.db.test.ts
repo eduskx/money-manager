@@ -96,6 +96,16 @@ describe("rules page", () => {
     ]);
   });
 
+  it("marks a rule from the Claude step until someone changes it", async () => {
+    const { edu, home, rule } = await setup();
+    await prisma.merchantGuess.create({ data: { householdId: home.id, key: "rewe", columnName: "Fixkosten" } });
+    expect((await loadRules(home.id)).rules[0].suggested).toBe(true);
+
+    session.userId = edu.id;
+    await changeRuleTarget(rule.id, { ignore: false, section: "EXPENSE", columnName: "Essen" });
+    expect((await loadRules(home.id)).rules[0].suggested).toBe(false);
+  });
+
   it("moves rule-assigned transactions to the new column, keeps manual ones", async () => {
     const { edu, rule, food, a, b, manual } = await setup();
     session.userId = edu.id;
@@ -121,11 +131,13 @@ describe("rules page", () => {
   });
 
   it("sends rows back to the inbox when the month lacks the column", async () => {
-    const { edu, rule, a } = await setup();
+    const { edu, rule, a, food } = await setup();
     session.userId = edu.id;
     await changeRuleTarget(rule.id, { ignore: false, section: "EXPENSE", columnName: "Urlaub" });
     const row = await prisma.transaction.findUniqueOrThrow({ where: { id: a.id } });
-    expect(row).toMatchObject({ monthId: null, section: null, columnId: null, ruleId: null });
+    // Back in the inbox, the automatic steps run again: REWE is on the
+    // built-in merchant list, so it lands in "Essen" as a guess.
+    expect(row).toMatchObject({ ruleId: null, columnId: food.id, autoReason: "MERCHANT_LIST" });
   });
 
   it("deletes a rule, keeps the assignments, and undo brings it back", async () => {
