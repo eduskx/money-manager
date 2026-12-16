@@ -51,14 +51,9 @@ model User {
   // E-Mail und Passwort sind Zufallswerte und für den Gast nicht nutzbar –
   // deshalb sperren die Profil-Actions diese Felder für ihn.
   isGuest      Boolean  @default(false)
-  // Soll der Restbetrag eines Monats als „Vormonat" in den nächsten fließen?
-  // Aus = jeder Monat steht für sich, die Vormonat-Zeile verschwindet.
-  //
-  // Liegt am User und nicht an der Vorlage, obwohl der Schalter dort sitzt:
-  // Es ist eine Regel fürs Rechnen, kein Inhalt der Vorlage – „Vorlage leeren"
-  // darf sie nicht mitreißen. Nicht nullbar wie `palette`, weil es hier kein
-  // „nie gewählt" braucht: An ist die sinnvolle Voreinstellung, und wer sie
-  // ausschaltet, meint genau das.
+  // LEGACY (expand/contract): Der Übertrags-Schalter liegt jetzt an
+  // Household.carryOver. Die Spalte bleibt nur, damit ein Rollback auf den
+  // alten Build funktioniert; ein späterer PR entfernt sie.
   carryOver    Boolean  @default(true)
   // Farbwelt der Oberfläche. null = der Nutzer hat noch nie eine gewählt –
   // dann gilt DEFAULT_PALETTE aus src/lib/palette.ts. Bewusst nullbar statt
@@ -71,11 +66,57 @@ model User {
   // Gerät und am Moment, nicht am Konto – gleiche Überlegung wie bei Hell/Dunkel.
   createdAt    DateTime @default(now())
 
-  months          Month[]
-  savingsAccounts SavingsAccount[]
+  // In welchen Haushalten der Nutzer Mitglied ist. Monate, Vorlage und
+  // Sparkonten hängen am Haushalt, nicht mehr am Nutzer.
+  memberships Membership[]
 
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Haushalte
+// -----------------------------------------------------------------------------
+
+// Rolle eines Mitglieds. Die Reihenfolge ist eine Rangfolge: Wer EDITOR
+// verlangt, lässt auch OWNER durch (siehe hasRole in src/lib/household-roles.ts).
+enum HouseholdRole {
+  OWNER // darf alles, später auch Mitglieder verwalten (Session 4)
+  EDITOR // darf Monate, Vorlage und Sparkonten ändern
+  VIEWER // sieht alles, ändert nichts
+}
+
+// Ein Haushalt besitzt Monate, Vorlage und Sparkonten. Jeder Nutzer hat
+// mindestens einen (seinen persönlichen); geteilte Haushalte (Paar, Familie)
+// haben mehrere Mitglieder mit eigenem Login.
+model Household {
+  id        String   @id @default(cuid())
+  name      String
+  // Soll der Restbetrag eines Monats als „Vormonat" in den nächsten fließen?
+  // Aus = jeder Monat steht für sich. Liegt am Haushalt, weil es eine Regel
+  // fürs Rechnen der gemeinsamen Monate ist: Zwei Mitglieder müssen dieselben
+  // Zahlen sehen.
+  carryOver Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  memberships     Membership[]
+  months          Month[]
+  savingsAccounts SavingsAccount[]
+}
+
+// Verbindet einen Nutzer mit einem Haushalt, samt Rolle.
+model Membership {
+  id        String        @id @default(cuid())
+  role      HouseholdRole
+  createdAt DateTime      @default(now())
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, householdId])
+  @@index([householdId])
 }
 
 // Grober Abschnitt eines Eintrags. Einnahmen und Abzüge sind feste Blöcke;
@@ -96,15 +137,22 @@ model Month {
   isTemplate Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  userId  String
-  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  entries Entry[]
-  columns ExpenseColumn[]
+  householdId String
+  household   Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  entries     Entry[]
+  columns     ExpenseColumn[]
+
+  // LEGACY (expand/contract): früher der Besitzer. Wird weiter mit dem
+  // anlegenden Nutzer befüllt, damit ein Rollback auf den alten Build die
+  // Daten wiederfindet. Bewusst ohne Relation: Löscht ein Mitglied sein
+  // Konto, darf das die Monate eines geteilten Haushalts nicht mitreißen.
+  // Ein späterer PR entfernt die Spalte.
+  userId String?
 
   // Verhindert doppelte echte Monate. Für die Vorlage (year/month = null)
   // greift der Constraint in Postgres nicht – dort sorgt die App-Logik dafür,
-  // dass pro User nur eine Vorlage existiert.
-  @@unique([userId, year, month])
+  // dass pro Haushalt nur eine Vorlage existiert.
+  @@unique([householdId, year, month])
   @@index([userId])
 }
 
@@ -172,10 +220,14 @@ model SavingsAccount {
   position  Int      @default(0)
   createdAt DateTime @default(now())
 
-  userId String
-  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  blocks TagesgeldBlock[]
+  householdId String
+  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  blocks      TagesgeldBlock[]
 
+  // LEGACY (expand/contract), siehe Month.userId.
+  userId String?
+
+  @@index([householdId])
   @@index([userId])
 }
 

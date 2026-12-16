@@ -18,6 +18,21 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Throwaway database for the integration tests (npm run test:db). It only
+    # exists inside this job; no secrets involved. Same major version as
+    # Supabase.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -32,5 +47,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Applies every migration to the empty database, then checks that one
+      # household's data is unreachable for non-members and read-only for
+      # viewers.
+      - run: npm run test:db
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
       # No database or secrets needed: every route is rendered on demand.
       - run: npm run build

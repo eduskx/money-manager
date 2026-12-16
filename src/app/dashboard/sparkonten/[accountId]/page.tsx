@@ -9,6 +9,7 @@ import {
   getSavingsAccount,
   sumEntries,
 } from "@/lib/tagesgeld";
+import { getActiveHousehold } from "@/lib/household";
 import { formatEuro } from "@/lib/format";
 import { TagesgeldBlockCard } from "@/components/TagesgeldBlockCard";
 import { AddCustomBlock } from "@/components/AddCustomBlock";
@@ -35,7 +36,8 @@ export default async function SparkontoPage({
   if (!session?.user?.id) redirect("/login");
 
   const { accountId } = await params;
-  const account = await getSavingsAccount(session.user.id, accountId);
+  const household = await getActiveHousehold(session.user.id);
+  const account = await getSavingsAccount(household.id, accountId);
   if (!account) notFound();
 
   // Jahr aus der URL; weiter als das echte aktuelle Jahr geht es nicht.

@@ -17,6 +17,13 @@ import {
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
+import {
+  deleteSoleHouseholds,
+  getActiveHousehold,
+  memberOf,
+  type HouseholdAccess,
+} from "@/lib/household";
+import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
 import {
   createGuestUser,
@@ -141,6 +148,20 @@ async function requireUserId(): Promise<string> {
   return session.user.id;
 }
 
+// Für Actions, die direkt im aktuellen Haushalt etwas anlegen oder löschen
+// (Monat importieren, Konto anlegen …): Haushalt + Schreibrecht, sonst null.
+// Ein VIEWER bekommt null und die Action bricht still ab – die Oberfläche
+// bietet ihm die Knöpfe ohnehin nicht an (ab Session 4).
+async function requireEditableHousehold(): Promise<{
+  userId: string;
+  household: HouseholdAccess;
+} | null> {
+  const userId = await requireUserId();
+  const household = await getActiveHousehold(userId);
+  if (!hasRole(household.role, "EDITOR")) return null;
+  return { userId, household };
+}
+
 function isSection(value: string): value is Section {
   return (Object.values(Section) as string[]).includes(value);
 }
@@ -156,10 +177,12 @@ function isSection(value: string): value is Section {
 // künftig nicht mehr durchgereicht wird – wieder einschalten stellt alles
 // unverändert her.
 export async function setCarryOver(enabled: boolean) {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
 
-  await prisma.user.update({
-    where: { id: userId },
+  // Liegt am Haushalt: Alle Mitglieder sollen dieselbe Kette sehen.
+  await prisma.household.update({
+    where: { id: ctx.household.id },
     data: { carryOver: Boolean(enabled) },
   });
 
@@ -221,16 +244,18 @@ export async function addEntry(formData: FormData) {
   // viel wie eine.
   //
   // Bei Ausgaben prüft die Spalten-Abfrage gleich beides mit: Gehört die Spalte
-  // zu diesem Monat, und gehört der Monat diesem User? Das ist über die
-  // Beziehung genauso sicher wie zwei getrennte Abfragen – nur eben in einer.
+  // zu diesem Monat, und darf der User in dessen Haushalt schreiben? Das ist
+  // über die Beziehung genauso sicher wie zwei getrennte Abfragen – nur eben
+  // in einer.
+  const editable = memberOf(userId, "EDITOR");
   const [owner, last] = await Promise.all([
     isExpense
       ? prisma.expenseColumn.findFirst({
-          where: { id: columnId!, month: { id: monthId, userId } },
+          where: { id: columnId!, month: { id: monthId, household: editable } },
           select: { id: true },
         })
       : prisma.month.findFirst({
-          where: { id: monthId, userId },
+          where: { id: monthId, household: editable },
           select: { id: true },
         }),
     prisma.entry.aggregate({
@@ -270,7 +295,7 @@ export async function addExpenseColumn(formData: FormData) {
   if (!monthId || !name) return;
 
   const month = await prisma.month.findFirst({
-    where: { id: monthId, userId },
+    where: { id: monthId, household: memberOf(userId, "EDITOR") },
     select: { id: true },
   });
   if (!month) return;
@@ -298,7 +323,7 @@ export async function renameExpenseColumn(formData: FormData) {
   if (!id || !name) return;
 
   const column = await prisma.expenseColumn.findFirst({
-    where: { id, month: { userId } },
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true },
   });
   if (!column) return;
@@ -315,7 +340,7 @@ export async function deleteExpenseColumn(formData: FormData) {
   if (!id) return;
 
   const column = await prisma.expenseColumn.findFirst({
-    where: { id, month: { userId } },
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true },
   });
   if (!column) return;
@@ -337,7 +362,7 @@ export async function updateEntry(formData: FormData) {
 
   // Eintrag user-scoped holen (Besitzprüfung über die Relation).
   const entry = await prisma.entry.findFirst({
-    where: { id, month: { userId } },
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true },
   });
   if (!entry) return;
@@ -361,7 +386,7 @@ export async function deleteEntry(formData: FormData) {
   if (!id) return;
 
   const entry = await prisma.entry.findFirst({
-    where: { id, month: { userId } },
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true },
   });
   if (!entry) return;
@@ -379,7 +404,8 @@ export async function deleteEntry(formData: FormData) {
 // ist seit dem Umbau der EINZIGE Weg, auf dem ein Monat entsteht – bloßes
 // Durchblättern legt nichts mehr an.
 export async function importTemplate(formData: FormData) {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
 
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
@@ -399,7 +425,11 @@ export async function importTemplate(formData: FormData) {
   // wer die Anfrage von Hand schickt, umgeht jede Oberfläche.
   if (isMonthAfter(year, month, maxSelectableMonth())) return;
 
-  await importMonthFromTemplate(userId, year, month);
+  await importMonthFromTemplate(
+    { householdId: ctx.household.id, userId: ctx.userId },
+    year,
+    month,
+  );
   revalidateBudget();
 }
 
@@ -407,9 +437,12 @@ export async function importTemplate(formData: FormData) {
 // Dort steht danach „Vorlage importieren" – automatisch neu erzeugt wird
 // nichts mehr.
 export async function deleteAllMonths() {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
 
-  await prisma.month.deleteMany({ where: { userId, isTemplate: false } });
+  await prisma.month.deleteMany({
+    where: { householdId: ctx.household.id, isTemplate: false },
+  });
 
   const now = new Date();
   revalidatePath("/dashboard");
@@ -420,7 +453,8 @@ export async function deleteAllMonths() {
 // danach wieder „Vorlage importieren". Deshalb bewusst kein Redirect: Ohne
 // ihn rendert die Seite unter derselben URL neu, und genau das ist gewollt.
 export async function deleteCurrentMonth(formData: FormData) {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
 
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
@@ -434,7 +468,7 @@ export async function deleteCurrentMonth(formData: FormData) {
   }
 
   await prisma.month.deleteMany({
-    where: { userId, isTemplate: false, year, month },
+    where: { householdId: ctx.household.id, isTemplate: false, year, month },
   });
 
   revalidatePath("/dashboard");
@@ -448,10 +482,11 @@ export async function deleteCurrentMonth(formData: FormData) {
 // Bestehende Monate bleiben unberührt: Die Vorlage ist nur die Grundlage für
 // NEU angelegte Monate, sie wirkt nicht rückwirkend.
 export async function clearTemplate() {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
 
   const template = await prisma.month.findFirst({
-    where: { userId, isTemplate: true },
+    where: { householdId: ctx.household.id, isTemplate: true },
     select: { id: true },
   });
 
@@ -495,7 +530,7 @@ export async function addTagesgeldEntry(formData: FormData) {
   // Besitz prüfen + Art bestimmen. Einnahmen UND Ausgaben werden pro Jahr
   // geführt; Rücklagen und eigene Blöcke zählen konto-gesamt (kein Jahr).
   const block = await prisma.tagesgeldBlock.findFirst({
-    where: { id: blockId, account: { userId } },
+    where: { id: blockId, account: { household: memberOf(userId, "EDITOR") } },
     select: { id: true, kind: true },
   });
   if (!block) return;
@@ -533,7 +568,7 @@ export async function updateTagesgeldEntry(formData: FormData) {
   if (!id) return;
 
   const entry = await prisma.tagesgeldEntry.findFirst({
-    where: { id, block: { account: { userId } } },
+    where: { id, block: { account: { household: memberOf(userId, "EDITOR") } } },
     select: { id: true },
   });
   if (!entry) return;
@@ -557,7 +592,7 @@ export async function deleteTagesgeldEntry(formData: FormData) {
   if (!id) return;
 
   await prisma.tagesgeldEntry.deleteMany({
-    where: { id, block: { account: { userId } } },
+    where: { id, block: { account: { household: memberOf(userId, "EDITOR") } } },
   });
 
   revalidateTagesgeld();
@@ -574,7 +609,7 @@ export async function addCustomBlock(formData: FormData) {
 
   // Besitz prüfen: Gehört das Konto diesem User?
   const account = await prisma.savingsAccount.findFirst({
-    where: { id: accountId, userId },
+    where: { id: accountId, household: memberOf(userId, "EDITOR") },
     select: { id: true },
   });
   if (!account) return;
@@ -605,7 +640,7 @@ export async function renameTagesgeldBlock(formData: FormData) {
   if (!id || !name) return;
 
   await prisma.tagesgeldBlock.updateMany({
-    where: { id, account: { userId }, kind: "CUSTOM" },
+    where: { id, account: { household: memberOf(userId, "EDITOR") }, kind: "CUSTOM" },
     data: { name },
   });
 
@@ -620,7 +655,7 @@ export async function deleteCustomBlock(formData: FormData) {
   if (!id) return;
 
   await prisma.tagesgeldBlock.deleteMany({
-    where: { id, account: { userId }, kind: "CUSTOM" },
+    where: { id, account: { household: memberOf(userId, "EDITOR") }, kind: "CUSTOM" },
   });
 
   revalidateTagesgeld();
@@ -633,19 +668,22 @@ export async function deleteCustomBlock(formData: FormData) {
 // Legt sofort ein weiteres Konto namens „Neues Konto" an – umbenennen kann der
 // Nutzer es direkt in der Übersicht.
 export async function addSavingsAccount() {
-  const userId = await requireUserId();
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return;
+  const householdId = ctx.household.id;
 
-  const count = await prisma.savingsAccount.count({ where: { userId } });
+  const count = await prisma.savingsAccount.count({ where: { householdId } });
   if (count >= MAX_SAVINGS_ACCOUNTS) return;
 
   const last = await prisma.savingsAccount.aggregate({
-    where: { userId },
+    where: { householdId },
     _max: { position: true },
   });
 
   await prisma.savingsAccount.create({
     data: {
-      userId,
+      householdId,
+      userId: ctx.userId, // Legacy-Spalte, siehe schema.prisma
       name: "Neues Konto",
       position: (last._max.position ?? -1) + 1,
     },
@@ -662,7 +700,7 @@ export async function renameSavingsAccount(formData: FormData) {
   if (!id || !name) return;
 
   await prisma.savingsAccount.updateMany({
-    where: { id, userId },
+    where: { id, household: memberOf(userId, "EDITOR") },
     data: { name },
   });
 
@@ -677,10 +715,20 @@ export async function deleteSavingsAccount(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
-  const count = await prisma.savingsAccount.count({ where: { userId } });
+  // Erst das Konto mit Schreibrecht finden, dann im SELBEN Haushalt zählen:
+  // „das letzte Konto" bezieht sich auf den Haushalt, nicht auf den Nutzer.
+  const account = await prisma.savingsAccount.findFirst({
+    where: { id, household: memberOf(userId, "EDITOR") },
+    select: { id: true, householdId: true },
+  });
+  if (!account) return;
+
+  const count = await prisma.savingsAccount.count({
+    where: { householdId: account.householdId },
+  });
   if (count <= 1) return;
 
-  await prisma.savingsAccount.deleteMany({ where: { id, userId } });
+  await prisma.savingsAccount.delete({ where: { id: account.id } });
 
   revalidateTagesgeld();
   redirect("/dashboard/sparkonten");
@@ -878,9 +926,13 @@ export async function deleteAccount(
   );
   if (!passwordsMatch) return { error: "Das Passwort ist falsch." };
 
-  // Löscht den User; Monate, Einträge und Tagesgeld-Blöcke werden per
-  // onDelete: Cascade automatisch mitgelöscht.
-  await prisma.user.delete({ where: { id: userId } });
+  // Erst die Haushalte, die nur ihm gehören (samt Monaten, Einträgen und
+  // Sparkonten per Cascade), dann den User selbst – seine Mitgliedschaften
+  // in geteilten Haushalten verschwinden per Cascade, deren Daten bleiben.
+  await prisma.$transaction(async (tx) => {
+    await deleteSoleHouseholds(tx, userId);
+    await tx.user.delete({ where: { id: userId } });
+  });
 
   await signOut({ redirectTo: "/login" });
   return {}; // nicht erreichbar – signOut leitet um

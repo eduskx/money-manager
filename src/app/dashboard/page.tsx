@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { getSessionUser } from "@/lib/user";
+import { getActiveHousehold } from "@/lib/household";
 import { deleteAllMonths, deleteCurrentMonth } from "@/lib/actions";
 import {
   computeTotals,
@@ -56,33 +57,35 @@ export default async function DashboardPage({
     redirect(`/dashboard?y=${maxMonthValue.year}&m=${maxMonthValue.month}`);
   }
 
+  // Der Haushalt, den der Nutzer gerade sieht: Ihm gehören die Monate, und er
+  // liefert `carryOver` für die Kette unten. Die Mitgliedschaft ist damit
+  // geprüft – alles Weitere filtert über household.id.
+  const household = await getActiveHousehold(session.user.id);
+  const carryOver = household.carryOver;
+
   // Nutzer und Monat holen. Der Nutzer kostet dank getSessionUser keine eigene
-  // Abfrage (das Layout hat ihn in derselben Anfrage schon geholt), liefert
-  // aber `carryOver` – und das braucht die Kette unten.
+  // Abfrage (das Layout hat ihn in derselben Anfrage schon geholt).
   //
   // `budgetMonth` kann null sein: Ein Monat existiert erst, wenn der Nutzer
   // auf „Vorlage importieren" geklickt hat. Bloßes Durchblättern legt nichts
   // mehr an.
-  const [profile, budgetMonth] = await Promise.all([
+  //
+  // Die Kette hängt nur am Haushalt, nicht am Monat – sie läuft deshalb schon
+  // hier mit, statt auf den Monat zu warten.
+  const [profile, budgetMonth, chain] = await Promise.all([
     getSessionUser(),
-    getMonth(session.user.id, year, month),
+    getMonth(household.id, year, month),
+    loadMonthChain(household.id, carryOver),
   ]);
   const displayName = profile?.name || profile?.email || session.user.email;
-  const carryOver = profile?.carryOver ?? true;
 
-  // Diese beiden wissen nichts voneinander – also nebeneinander statt
-  // nacheinander. Kostet damit die Zeit der langsameren statt die Summe.
-  //
   //   view  = die Ansicht dieses einen Monats (Spalten + Zeilen); entfällt,
   //           wenn der Monat noch gar nicht existiert
   //   chain = alle Monate durchgerechnet -> liefert den „Vormonat"-Übertrag
   //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
   //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
   //           MonthSwitcher, welche Monate schon erzeugt sind.
-  const [view, chain] = await Promise.all([
-    budgetMonth ? loadMonthView(budgetMonth.id) : null,
-    loadMonthChain(session.user.id, carryOver),
-  ]);
+  const view = budgetMonth ? await loadMonthView(budgetMonth.id) : null;
 
   const comp =
     chain.get(monthKey(year, month)) ??
