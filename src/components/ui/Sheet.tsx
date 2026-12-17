@@ -97,7 +97,19 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      // showModal() focuses the first field, which pops up the keyboard on
+      // phones before anyone asked for it. With `autofocus` on the dialog it
+      // focuses the dialog itself (React's autoFocus prop would instead focus
+      // on mount, hence the plain attribute); the check after it covers
+      // browsers without that rule. Screen readers still land in the sheet
+      // and hear its title, the keyboard waits for a tap into a field.
+      dialog.setAttribute("autofocus", "");
+      dialog.showModal();
+      if (dialog.contains(document.activeElement) && document.activeElement !== dialog) {
+        dialog.focus({ preventScroll: true });
+      }
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -105,6 +117,7 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      tabIndex={-1}
       onClose={onClose}
       onCancel={(e) => {
         // Escape: let the parent decide by closing through state.
@@ -117,7 +130,7 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
       }}
       className={cx(
         "fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain",
-        "rounded-t-sheet bg-surface px-5 pt-2.5 pb-[max(2rem,env(safe-area-inset-bottom))] font-ui text-ink",
+        "rounded-t-sheet bg-surface outline-none px-5 pt-2.5 pb-[max(2rem,env(safe-area-inset-bottom))] font-ui text-ink",
         "backdrop:bg-black/50 open:animate-sheet-in backdrop:animate-fade-in",
         className,
       )}

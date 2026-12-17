@@ -213,6 +213,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthChip`-Sheet ab dem
   Grenzjahr gesperrt). Das Sheet hat keine Vor/Zurück-Pfeile mehr, nur
   Jahres-Stepper + Monatsraster.
+- **Selected month follows across tabs** (Edu, 2026-12-17): tab bar, sidebar
+  and `SubPageHeader` back links add `?y=&m=` to links to month pages
+  (`isMonthPage`/`withMonth` in `month-params.ts`, hook `useMonthHref`). The
+  choice lives in `sessionStorage`, so a fresh app start opens today; a month
+  page without params shows today and clears it.
 
 **`src/lib/tagesgeld.ts`**
 - `Saldo = Σ Einnahmen − Σ Ausgaben` (**kumulativ über alle Jahre**);
@@ -546,7 +551,8 @@ kein `bg-gray-50`, kein `emerald`.
   `SegmentedControl`, `TextField`, `AmountField`, `ProgressBar`,
   `ProgressRing`, `Sheet` (natives `<dialog>` mit `showModal`; Griff/Titel
   nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
-  Hintergrund-Scroll), `TabBar`
+  Hintergrund-Scroll; das Sheet fokussiert sich selbst, nie das erste Feld,
+  damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`), `TabBar`
   (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
   `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|
