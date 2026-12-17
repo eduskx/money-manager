@@ -19,6 +19,7 @@ import { columnForMerchant } from "@/lib/merchant-categories";
 import { matchPlan, planStart, type PlanEntry } from "@/lib/auto-categorize";
 import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
+import { loadCountingMonth } from "@/lib/entry-links";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -29,10 +30,6 @@ export type AutoCategorizeSummary = {
 };
 
 type Update = { assignment: Assignment; monthId: string | null; reason: AutoReason };
-
-function monthKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}`;
-}
 
 /** Steps 2 and 3 plus "before the plan"; the caller runs the rules first (categorizeInbox). */
 export async function autoCategorize(db: Db, householdId: string): Promise<AutoCategorizeSummary> {
@@ -55,6 +52,9 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const summary: AutoCategorizeSummary = { byPlan: 0, byMerchantList: 0, beforePlan: 0 };
   if (rows.length === 0 || months.length === 0) return summary;
 
+  // The month a booking counts for: rent paid early belongs to the month it
+  // is due in (entry-links.ts), else the booking month.
+  const countingMonth = await loadCountingMonth(db, householdId, rows.map((r) => r.bookingDate));
   const start = planStart(months.map((m) => ({ year: m.year!, month: m.month! })));
   const monthByKey = new Map(
     months.map((m) => [
@@ -76,14 +76,15 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
 
   const updates = new Map<string, Update>();
   for (const t of rows) {
-    if (start && t.bookingDate < start) {
+    const amount = Number(t.amount);
+    const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount });
+    if (start && Date.UTC(counts.year, counts.month - 1, 1) < start.getTime()) {
       updates.set(t.id, { assignment: { ignored: true }, monthId: null, reason: AutoReason.BEFORE_PLAN });
       continue;
     }
-    const month = monthByKey.get(monthKey(t.bookingDate));
+    const month = monthByKey.get(`${counts.year}-${counts.month}`);
     if (!month) continue; // month not created yet: stays until it is
 
-    const amount = Number(t.amount);
     // Amounts in another currency say nothing about the euro plan.
     const planTarget =
       t.currency === "EUR"

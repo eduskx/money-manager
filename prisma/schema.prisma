@@ -252,6 +252,16 @@ model Entry {
   columnId String?
   column   ExpenseColumn? @relation(fields: [columnId], references: [id], onDelete: Cascade)
 
+  // Day of the month the item is due (1..31, clamped to the month's last
+  // day). A booking up to EARLY_DAYS before the due date of the NEXT month
+  // counts for that month (rent paid on 30.12 for January).
+  dueDay       Int?
+  // Merchant key (merchantKey()) of the booking that pays this item,
+  // learned from the first linked transaction and copied from the Vorlage.
+  matchKey     String?
+  // Transactions that paid this item (Ist per entry: paid / open).
+  transactions Transaction[]
+
   @@index([columnId])
   @@index([monthId])
 }
@@ -347,6 +357,11 @@ model Transaction {
   // shown as "automatisch", cleared by any manual decision.
   autoReason AutoReason?
 
+  // The plan entry this transaction pays (same month, section and column).
+  // Set automatically by linkEntries (src/lib/entry-links.ts).
+  entryId String?
+  entry   Entry?  @relation(fields: [entryId], references: [id], onDelete: SetNull)
+
   // The rule that assigned it, if any (shown as "automatisch zugeordnet").
   ruleId String?
   rule   CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
@@ -368,6 +383,7 @@ model Transaction {
   @@index([monthId])
   @@index([columnId])
   @@index([ruleId])
+  @@index([entryId])
 }
 
 // Merchants the optional Claude step was already asked about (see
@@ -393,16 +409,20 @@ model MerchantGuess {
 // column by NAME and finds it again in each month, the same way the
 // collapse state links columns across months.
 model CategoryRule {
-  id         String   @id @default(cuid())
+  id          String   @id @default(cuid())
   // Normalized merchant key, see merchantKey() in src/lib/transaction-rules.ts.
-  key        String
+  key         String
   // The counterparty as first seen, for display.
-  label      String
-  ignore     Boolean  @default(false)
-  section    Section?
-  columnName String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  label       String
+  ignore      Boolean  @default(false)
+  section     Section?
+  columnName  String?
+  // Months to add to the booking month: 1 = counts for the next month
+  // (salary paid on the 28th for the coming month). Learned from a manual
+  // assignment to the next month.
+  monthOffset Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   householdId  String
   household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
