@@ -4,6 +4,7 @@ import "./globals.css";
 import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
 import { patternInitScript } from "@/lib/patterns";
+import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
 
 export const metadata: Metadata = {
   title: "Monatsblick",
@@ -18,21 +19,21 @@ export const metadata: Metadata = {
 // bottom UI (tab bar, sheets) pads itself with env(safe-area-inset-bottom).
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c2128" },
-  ],
+  // Light by default. For anyone who picked dark, themeInitScript puts a dark
+  // tag in front of this one (the first matching tag wins). It does not edit
+  // this tag: React would re-add it after hydration.
+  themeColor: THEME_COLOR_LIGHT,
 };
 
 // Läuft synchron beim Parsen der Seite – also VOR dem ersten Paint, damit beim
 // Laden nichts von hell nach dunkel (oder umgekehrt) umspringt.
 //
-// Regel für hell/dunkel – dieselbe wie bei der Farbwelt, nur woanders
-// gespeichert: Wer selbst umgeschaltet hat, bekommt seine Wahl (sie steht in
-// localStorage). Wer nie umgeschaltet hat, folgt der Systemeinstellung.
+// Regel für hell/dunkel: Wer selbst umgeschaltet hat, bekommt seine Wahl
+// (sie steht in localStorage). Wer nie umgeschaltet hat, sieht HELL, nicht
+// die Systemeinstellung (Edu, 2026-12-17: der erste Eindruck ist Morgen).
 //
-// Deshalb die drei Fälle: "dark" -> dunkel, "light" -> hell, nichts -> das,
-// was das Betriebssystem sagt.
+// Also nur ein Fall: "dark" -> dunkel, alles andere -> hell. Die Farbe der
+// Browser-Leiste (meta theme-color) zieht mit, siehe viewport oben.
 //
 // Warum localStorage und nicht die DB wie bei der Farbwelt? Hell/Dunkel hängt
 // am Gerät (Handy abends dunkel, Arbeitsrechner hell), die Farbwelt am
@@ -47,7 +48,7 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})()`;
+const themeInitScript = `(function(){try{if(localStorage.getItem("theme")==="dark"){document.documentElement.classList.add("dark");var m=document.createElement("meta");m.name="theme-color";m.content="${THEME_COLOR_DARK}";document.head.prepend(m)}}catch(e){}})()`;
 
 export default function RootLayout({
   children,

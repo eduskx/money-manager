@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { IconMoon, IconSun } from "@/components/icons";
+import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
 
 // Ob der Dark-Mode aktiv ist, steht als `dark`-Klasse auf <html>. Das ist ein
 // „externer" Zustand außerhalb von React – dafür ist useSyncExternalStore
@@ -21,7 +22,7 @@ function getSnapshot() {
 }
 
 // Auf dem Server (SSR) gibt es kein `document`; das Inline-Script im Layout
-// setzt das Theme ohnehin erst im Browser. Server-Standard: hell.
+// setzt das Theme ohnehin erst im Browser. Standard ist hell, auch ohne Wahl.
 function getServerSnapshot() {
   return false;
 }
@@ -32,6 +33,9 @@ export function ThemeToggle() {
   function toggle() {
     const next = !dark;
     document.documentElement.classList.toggle("dark", next);
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+      meta.content = next ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+    });
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {

@@ -446,7 +446,8 @@ kein `bg-gray-50`, kein `emerald`.
   unterscheidbar. Standard ändern = eine Zeile dort (+ der `:root`-Block in
   `globals.css`), keine Migration.
 - **Hell/Dunkel** liegt dagegen in `localStorage` (hängt am Gerät, nicht am
-  Geschmack). Nie umgeschaltet → Systemeinstellung.
+  Geschmack). Nie umgeschaltet → **hell**, nicht die Systemeinstellung
+  (Edu, 2026-12-17). `meta theme-color` folgt der Wahl (`theme-color.ts`).
 - **`@theme inline`** ist Pflicht: Nur dadurch erzeugt Tailwind
   `color: var(--ink)` statt einer Indirektion — und nur dadurch funktioniert
   **`.saldo-scope`**, das die Rollen im Teilbaum der gefüllten Saldo-Kachel
@@ -637,9 +638,8 @@ kein `bg-gray-50`, kein `emerald`.
   Client-Navigation, Reset beim Verlassen). Keine Session-/Cookie-Lesung ins
   Root-Layout zurückholen, sonst wird jede Seite wieder dynamisch. Der Proxy
   läuft nur noch auf `/dashboard/:path*`.
-- **Kein 3-Zustands-Theme-Knopf:** Wer einmal hell/dunkel wählt, kommt nicht
-  mehr auf „Systemeinstellung folgen" zurück (der `localStorage`-Eintrag
-  bleibt). Bewusst offen gelassen.
+- **Kein „Systemeinstellung folgen":** Ohne eigene Wahl ist die App hell,
+  dunkel nur nach Umschalten im Profil (seit 2026-12-17).
 - **Haushalte (Session 3):** Datenmodell + Autorisierung + Datenübernahme
   (jeder User → persönlicher Haushalt, OWNER). Noch keine UI: Einladen,
   Rollen ändern und Umschalter folgen in Session 4. Offen für Session 4: Was
