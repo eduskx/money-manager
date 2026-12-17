@@ -197,11 +197,6 @@ function StartBody({
             <DueSoon items={due} href={`/dashboard/budget${monthQuery(selected)}`} />
           </section>
 
-          {START_VARIANT === "B" ? (
-            <LinkRows className="mt-6 lg:mt-0">
-              <LinkRow href={`/dashboard/budget${monthQuery(selected)}`}>Budget ansehen</LinkRow>
-            </LinkRows>
-          ) : (
           <section aria-labelledby="plan-heading" className="mt-6 lg:mt-0">
             <h2 id="plan-heading" className="mx-1 mb-3 text-section lg:sr-only">
               Plan und Ist
@@ -231,7 +226,6 @@ function StartBody({
               </Link>
             </Card>
           </section>
-          )}
         </div>
   );
 }
@@ -320,8 +314,6 @@ function Hero({
  * what was spent, the right side says what is left or how far over. Over
  * plan is amber, never red.
  */
-const START_VARIANT = process.env.NEXT_PUBLIC_START_VARIANT === "B" ? "B" : "A";
-
 function PlanRow({ name, plan, actual }: { name: string; plan: number; actual: number }) {
   // Same words as the Budget tiles ("x € frei", "x € drüber", "Noch kein Plan").
   const status = columnStatus({ plan, actual, income: 0 });

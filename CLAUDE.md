@@ -477,6 +477,11 @@ One name per number, no spreadsheet words in the UI:
 - Category tiles (Edu's pick A) lead with **„x € frei" / „x € drüber"**,
   „spent von plan" small underneath. Einnahmen/Rücklagen tiles lead with the
   actual amount, „von Plan" small. The Vorlage shows plan + share of income.
+- Start (S2, Edu's pick A): the inbox is ONE row „N Umsätze prüfen" →
+  `/dashboard/umsaetze/pruefen` (the sort cards live in Umsätze only);
+  „Plan und Ist" stays compact: one row per category with the `columnStatus`
+  text + bar, Rücklagen as „Ist von Plan". The household title shows avatars
+  only when the household has more than one member.
 
 ## Farben — KEINE Farbe gehört in eine Komponente
 
@@ -557,8 +562,8 @@ kein `bg-gray-50`, kein `emerald`.
   Toast mit „Rückgängig" = `unassignTransaction`). Zuordnen lernt die Regel
   automatisch (mit Edu entschieden). Vorschlag: letzte Spalte des Händlers,
   sonst die Spalte mit ähnlichstem typischem Betrag (`closestColumnByAmount`).
-  Toast-Baustein: `Toast` + `useToast` in `ui/`. Start zeigt die erste
-  Inbox-Karte und „Plan und Ist" je Spalte, Budget eine Ist-Zeile unter jeder
+  Toast-Baustein: `Toast` + `useToast` in `ui/`. Start zeigt eine
+  „Umsätze prüfen"-Zeile und „Plan und Ist" je Spalte, Budget eine Ist-Zeile unter jeder
   Spaltensumme. Monat importieren wendet danach die Regeln an.
 - **Gast**: `seedTransactions` liest `buildDemoStatement` (synthetischer
   DKB-Export, `src/lib/demo-statement.ts`) über den echten Import-Pfad ein,
