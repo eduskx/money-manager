@@ -80,10 +80,14 @@ export function BudgetBoard({
             Ausgaben
           </h2>
           <span className="text-[13px] text-muted tabular-nums">
-            Plan <span className="font-semibold text-ink">{formatEuro(totals.ausgaben)}</span>
-            {summary.ist && (
+            {summary.ist ? (
               <>
-                {" · "}Ist <span className="font-semibold text-ink">{formatEuro(summary.ist.expenses)}</span>
+                <span className="font-semibold text-ink">{formatEuro(summary.ist.expenses)}</span> von{" "}
+                {formatEuro(totals.ausgaben)}
+              </>
+            ) : (
+              <>
+                Plan <span className="font-semibold text-ink">{formatEuro(totals.ausgaben)}</span>
               </>
             )}
           </span>

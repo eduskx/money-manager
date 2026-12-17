@@ -12,7 +12,7 @@ export type SplitSegment = {
 };
 
 export type BudgetSummary = {
-  /** Planned Saldo (what stays free by plan). Negative = planned more than income. */
+  /** What stays by plan ("Laut Plan übrig"). Negative = planned more than income. */
   saldo: number;
   over: boolean;
   /** Ausgaben · Rücklagen · frei as one bar, each a share of the income. */
@@ -23,8 +23,6 @@ export type BudgetSummary = {
     income: number;
     ruecklagen: number;
     expenses: number;
-    /** What is really left so far: income − expenses − Rücklagen. */
-    saldo: number;
   } | null;
 };
 
@@ -52,7 +50,7 @@ export function budgetSummary(
   const split: SplitSegment[] = [
     { key: "ausgaben", label: "Ausgaben", amount: totals.ausgaben, percent: pct(totals.ausgaben) },
     { key: "ruecklagen", label: "Rücklagen", amount: totals.ruecklagen, percent: pct(totals.ruecklagen) },
-    { key: "frei", label: "frei", amount: free, percent: pct(free) },
+    { key: "frei", label: "übrig", amount: free, percent: pct(free) },
   ];
 
   if (!actuals) return { saldo, over, split, ist: null };
@@ -66,7 +64,6 @@ export function budgetSummary(
       income,
       ruecklagen: actuals.ruecklagen,
       expenses: actuals.expenses,
-      saldo: income - actuals.expenses - actuals.ruecklagen,
     },
   };
 }

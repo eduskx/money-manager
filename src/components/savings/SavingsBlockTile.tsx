@@ -14,7 +14,7 @@ import { IconTrash } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 
 function postenText(count: number) {
-  return count === 1 ? "1 Posten" : `${count} Posten`;
+  return count === 1 ? "1 Eintrag" : `${count} Einträge`;
 }
 
 /**
@@ -48,7 +48,7 @@ export function SavingsBlockTile({
     <>
       <TileTrigger
         anchor={`block-${blockId}`}
-        label={`${heading}: ${formatEuro(sum)}, ${meta}. Posten anzeigen`}
+        label={`${heading}: ${formatEuro(sum)}, ${meta}. Einträge anzeigen`}
         onOpen={() => setOpen(true)}
         className="min-h-28"
       >

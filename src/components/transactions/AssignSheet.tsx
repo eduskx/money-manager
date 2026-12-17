@@ -71,7 +71,7 @@ export function AssignSheet({
           )}
 
           <fieldset className="mt-5" disabled={busy}>
-            <legend className="mx-1 text-caption font-semibold text-muted">Ausgaben-Spalte</legend>
+            <legend className="mx-1 text-caption font-semibold text-muted">Kategorie</legend>
             {columns && columns.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 {columns.map((c) => (

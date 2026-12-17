@@ -66,7 +66,7 @@ export default async function VorlagePage() {
               )}
               <p>
                 <strong className="text-ink">Vorlage leeren</strong> löscht alle
-                Einträge und Ausgaben-Spalten der Vorlage. Bestehende Monate
+                Einträge und Kategorien der Vorlage. Bestehende Monate
                 bleiben auch dabei unberührt.
               </p>
             </TemplateInfoButton>
@@ -78,7 +78,7 @@ export default async function VorlagePage() {
           <CarryOverSwitch enabled={household.carryOver} />
           <form action={clearTemplate}>
             <ConfirmSubmit
-              message="Vorlage wirklich leeren? Alle Einträge UND alle Ausgaben-Spalten der Vorlage werden gelöscht. Bestehende Monate bleiben unberührt."
+              message="Vorlage wirklich leeren? Alle Einträge UND alle Kategorien der Vorlage werden gelöscht. Bestehende Monate bleiben unberührt."
               className="inline-flex min-h-11 items-center rounded-full border border-red-300 px-3.5 text-callout font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
             >
               Vorlage leeren

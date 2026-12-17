@@ -11,37 +11,28 @@ const SEGMENT_CLASS = {
 } as const;
 
 /**
- * The Saldo of a month or the template, slim and without a filled tile
- * (Budget variant B): the planned amount, one bar that splits the income into
- * Ausgaben, Rücklagen and what stays free, and for real months the actual
- * Saldo so far.
+ * What stays by plan, slim and without a filled tile (Budget variant B): the
+ * amount and one bar that splits the income into Ausgaben, Rücklagen and what
+ * is left. Deliberately one number only: the actual amounts live in the tiles
+ * below, and Start shows the forecast ("Noch frei").
  */
 export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
-  const { saldo, over, split, ist } = summary;
+  const { saldo, over, split } = summary;
   const spoken = split.map((s) => `${s.label} ${formatEuro(s.amount)}`).join(", ");
 
   return (
     <section aria-labelledby="saldo-heading" className="min-w-0 px-1">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="saldo-heading" className="text-[13px] text-muted">
-            Saldo
-          </h2>
-          <p className="text-[clamp(2rem,9vw,2.5rem)] font-bold leading-tight tracking-tight tabular-nums">
-            {formatEuro(saldo)}
-          </p>
-        </div>
-        <span
-          className={cx(
-            "mb-1.5 shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold",
-            over
-              ? "bg-[color-mix(in_srgb,var(--warning)_14%,var(--surface))] text-warning"
-              : "bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] text-accent",
-          )}
-        >
-          {over ? "über Plan" : "bleibt frei"}
-        </span>
-      </div>
+      <h2 id="saldo-heading" className="text-[13px] text-muted">
+        {over ? "Laut Plan zu viel verplant" : "Laut Plan übrig"}
+      </h2>
+      <p
+        className={cx(
+          "text-[clamp(2rem,9vw,2.5rem)] font-bold leading-tight tracking-tight tabular-nums",
+          over && "text-warning",
+        )}
+      >
+        {formatEuro(over ? -saldo : saldo)}
+      </p>
 
       <div role="img" aria-label={`Aufteilung der Einnahmen laut Plan: ${spoken}`} className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {split.map((s) =>
@@ -60,17 +51,6 @@ export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
         ))}
       </ul>
 
-      {ist && (
-        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-2.5 text-[13px] tabular-nums">
-          <span className="text-muted">Ist bisher</span>
-          <span className="font-semibold text-ink">
-            {formatEuro(ist.saldo)}
-          </span>
-          <span className="basis-full text-[12px] text-faint">
-            {formatEuro(ist.income)} rein, {formatEuro(ist.expenses)} ausgegeben, {formatEuro(ist.ruecklagen)} zurückgelegt
-          </span>
-        </p>
-      )}
     </section>
   );
 }

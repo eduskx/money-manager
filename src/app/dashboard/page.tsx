@@ -178,7 +178,7 @@ function StartBody({
               perPeriod={freeAmountPer(free, daysLeftInMonth(selected, now), freeAmountPeriod)}
             />
             {active && (
-              <p className="mt-2 text-center text-caption text-muted">nach allen noch offenen Posten</p>
+              <p className="mt-2 text-center text-caption text-muted">nach allen offenen Zahlungen</p>
             )}
             <div className="mt-5 grid grid-cols-3 gap-2">
               {active ? (
@@ -300,7 +300,7 @@ function Hero({
   const over = free < 0;
   return (
     <ProgressRing value={planned} max={income} label="Anteil der Einnahmen, der verplant ist" className="mt-5 lg:mt-0">
-      <span className="text-caption font-medium text-muted">{over ? "über Plan" : "frei verfügbar"}</span>
+      <span className="text-caption font-medium text-muted">{over ? "über Plan" : "noch frei"}</span>
       <span className={cx("mt-0.5 text-display tabular-nums", over && "text-warning")}>
         {formatEuro(over ? -free : free)}
       </span>
@@ -403,7 +403,7 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
         Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
-        <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Ausgaben-Spalten als Vorlage" current />
+        <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Kategorien festlegen" current />
         <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="CSV-Export deiner Bank importieren" />
         <Step
           n={3}
