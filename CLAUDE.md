@@ -350,6 +350,19 @@ so CSV import and bank sync both get it.
   `ConnectionView.summary`; card per connection with status + refresh, renew when expiring, connect prompt,
   callback toast), `ConnectSheet` (step 1 app id + .pem, step 2 bank list),
   `BankSettings` in Profil. Labels via `src/lib/bank/view.ts`.
+- **Consent reminder** (feedback session 8, Edu chose in-app + Web Push, no
+  mail): from 14 days before `validUntil` (or once invalid) the profile avatar
+  shows a "!" badge (`loadConsentAttention`, `attention.ts`, active household,
+  own connections only), Profil shows `ConsentHint` with "Jetzt verlängern",
+  the bank page card a renew row. Web Push: `public/sw.js` (no caching,
+  `no-store` header in `next.config.ts`), opt-in per device in Profil
+  (`PushOptIn`, `PushSubscription` table, endpoint unique = a device follows
+  whoever signs in, only known push-service hosts accepted). Daily Vercel Cron
+  `/api/cron/bank-reminders` (Bearer `CRON_SECRET`) reads only our DB, never
+  Enable Banking; stages 14/3/1/0 days (`reminder.ts`), the stage is claimed
+  with a conditional `updateMany` before sending (at most once), renewal
+  resets `remindedStage`. Off without `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`.
+  Push text names only the bank (lock screen).
 - Local end-to-end test: `ENABLE_BANKING_API_URL` points the client at a mock
   (never set in Vercel); `ENABLE_BANKING_REDIRECT_URL` at localhost.
 

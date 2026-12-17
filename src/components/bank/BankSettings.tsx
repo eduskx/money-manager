@@ -10,6 +10,7 @@ import { Card, cx, focusRing } from "@/components/ui";
 import { BankTile } from "./BankTile";
 import { RenewButton } from "./BankSync";
 import { ConnectSheet } from "./ConnectSheet";
+import { PushOptIn } from "./PushOptIn";
 
 const rowButton = cx(
   "flex min-h-12 w-full items-center justify-between gap-3 text-left text-body font-semibold",
@@ -26,9 +27,12 @@ const dangerButton = cx(
 export function BankSettings({
   connections,
   hasCredential,
+  pushKey,
 }: {
   connections: ConnectionView[];
   hasCredential: boolean;
+  /** VAPID public key; null when Web Push is not set up on this deployment. */
+  pushKey: string | null;
 }) {
   const [sheet, setSheet] = useState<"connect" | "key" | null>(null);
 
@@ -74,6 +78,8 @@ export function BankSettings({
           </form>
         </Card>
       ))}
+
+      {pushKey && connections.length > 0 && <PushOptIn publicKey={pushKey} />}
 
       <Card className="mt-3">
         {hasCredential ? (

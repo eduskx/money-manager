@@ -231,6 +231,8 @@ export async function completeConnection(
         sessionIdSealed: seal(session.session_id, key, sessionContext(base.id)),
         validUntil: new Date(session.access.valid_until),
         invalidSince: null,
+        // A new consent: remind again before it ends.
+        remindedStage: null,
       },
     });
     for (const account of session.accounts) {

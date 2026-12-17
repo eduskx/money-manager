@@ -237,7 +237,7 @@ describe("connect and sync", () => {
     const household = await createHousehold([[edu.id, "OWNER"]]);
     state.transactions = [tx("a")];
     await connect(edu.id, household.id, deps);
-    await prisma.bankConnection.updateMany({ data: { invalidSince: new Date() } });
+    await prisma.bankConnection.updateMany({ data: { invalidSince: new Date(), remindedStage: 0 } });
 
     const renewed = await completeConnection(
       { userId: edu.id, householdId: household.id, code: "code-2", psu: PSU },
@@ -247,7 +247,8 @@ describe("connect and sync", () => {
     expect(renewed).toMatchObject({ ok: true, sync: { status: "ok", added: 0 } });
     expect(await prisma.bankConnection.count()).toBe(1);
     expect(await prisma.bankAccount.count()).toBe(1);
-    expect((await prisma.bankConnection.findFirstOrThrow()).invalidSince).toBeNull();
+    // A new consent: no longer invalid, and the reminders start over.
+    expect(await prisma.bankConnection.findFirstOrThrow()).toMatchObject({ invalidSince: null, remindedStage: null });
     expect(state.deleted).toEqual(["session-1"]);
     expect(state.fetches[1]).toMatchObject({ uid: "uid-1-s2", dateFrom: "2026-11-28" });
   });

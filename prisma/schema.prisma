@@ -97,9 +97,12 @@ model User {
   invitesCreated  HouseholdInvite[] @relation("InviteCreatedBy")
   invitesAccepted HouseholdInvite[] @relation("InviteAcceptedBy")
 
-  transactionsCreated Transaction[]    @relation("TransactionCreatedBy")
-  bankConnections     BankConnection[]
-  bankCredential      BankCredential?
+  transactionsCreated Transaction[] @relation("TransactionCreatedBy")
+
+  // Devices that agreed to Web Push (reminders before a bank consent ends).
+  pushSubscriptions PushSubscription[]
+  bankConnections   BankConnection[]
+  bankCredential    BankCredential?
 
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
@@ -447,6 +450,10 @@ model BankConnection {
   // valid before validUntil (revoked at the bank, expired early).
   invalidSince    DateTime?
   lastSyncedAt    DateTime?
+  // Lowest reminder stage (days before the end, see REMINDER_STAGES in
+  // src/lib/bank/reminder.ts) already pushed for the current validUntil.
+  // null = none yet. Renewing resets it, so the next consent reminds again.
+  remindedStage   Int?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -458,6 +465,24 @@ model BankConnection {
   accounts BankAccount[]
 
   @@unique([householdId, userId, aspspName, aspspCountry])
+  @@index([userId])
+}
+
+// A browser on one device that allowed Web Push for this user. The endpoint
+// is the push service's address for that browser; p256dh and auth encrypt
+// the payload (RFC 8291). They only let us SEND to the device, they read
+// nothing, so they are stored as they come. A device signed in by someone
+// else later moves to that user (endpoint is unique).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
