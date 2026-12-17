@@ -12,7 +12,7 @@ import { choiceLabel } from "./labels";
 
 const FAILED: Record<string, string> = {
   "not-found": "Diesen Umsatz gibt es nicht mehr.",
-  "no-month": "Diesen Monat gibt es noch nicht. Importiere zuerst die Vorlage.",
+  "no-month": "Dieser Monat hat noch keinen Plan. Leg ihn zuerst im Budget an.",
   "no-column": "Diese Kategorie gibt es in dem Monat nicht.",
 };
 

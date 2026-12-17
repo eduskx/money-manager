@@ -42,7 +42,7 @@ import {
   deleteEntry,
   deleteExpenseColumn,
   deleteSavingsAccount,
-  importTemplate,
+  createMonthPlan,
   renameExpenseColumn,
   renameSavingsAccount,
   setCarryOver,
@@ -221,7 +221,7 @@ describe("a non-member cannot change another household", () => {
   });
 
   it("acts only on their own household when using household-wide actions", async () => {
-    await importTemplate(form({ year: 2026, month: 11 }));
+    await createMonthPlan(form({ year: 2026, month: 11 }));
     await deleteAllMonths().catch(() => {}); // ends in a redirect
     await setCarryOver(false);
 
@@ -247,7 +247,7 @@ describe("a viewer can read but not change", () => {
     await addEntry(form({ monthId: data.month.id, section: "INCOME", label: "Neu", amount: "1" }));
     await addExpenseColumn(form({ monthId: data.month.id, name: "Neu" }));
     await setColumnLimit(form({ id: data.column.id, limit: "50" }));
-    await importTemplate(form({ year: 2026, month: 11 }));
+    await createMonthPlan(form({ year: 2026, month: 11 }));
     await addSavingsAccount();
     await clearTemplate();
     await setCarryOver(false);
@@ -267,7 +267,7 @@ describe("an editor can change the shared household", () => {
 
   it("edits rows and imports months", async () => {
     await updateEntry(form({ id: data.entry.id, label: "Gehalt", amount: "=2000+500" }));
-    await importTemplate(form({ year: 2026, month: 11 }));
+    await createMonthPlan(form({ year: 2026, month: 11 }));
 
     expect(await entryAmount()).toBe(2500);
     const imported = await getMonth(shared.id, 2026, 11);
@@ -293,7 +293,7 @@ describe("an editor can change the shared household", () => {
       data: { name: "Essen", position: 7, month: { connect: { id: await templateIdOf(shared.id) } } },
     });
     await setColumnLimit(form({ id: templateColumn.id, limit: "250" }));
-    await importTemplate(form({ year: 2026, month: 10 }));
+    await createMonthPlan(form({ year: 2026, month: 10 }));
     const october = await getMonth(shared.id, 2026, 10);
     const copied = await prisma.expenseColumn.findFirstOrThrow({ where: { monthId: october!.id, name: "Essen" } });
     expect(Number(copied.budgetLimit)).toBe(250);

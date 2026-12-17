@@ -21,7 +21,7 @@ import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-param
 import { hasTransactions, loadInbox, loadMonthActuals } from "@/lib/transactions";
 import { dueItems, monthForecast, type DueItem } from "@/lib/forecast";
 import { berlinToday } from "@/lib/entry-pill";
-import { ImportTemplateTile } from "@/components/ImportTemplateTile";
+import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { IconChevronRight, IconHome } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
@@ -98,7 +98,7 @@ export default async function StartPage({
       {!view || !comp ? (
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
           <div className="mt-6">
-            <ImportTemplateTile year={year} month={month} />
+            <EmptyMonthTile householdId={household.id} year={year} month={month} />
           </div>
         </ReadOnlyScope>
       ) : (
@@ -404,7 +404,7 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
         Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
-        <Step n={1} href="/dashboard/vorlage" title="Plan anlegen" hint="Einnahmen und Kategorien festlegen" current />
+        <Step n={1} href="/dashboard/einrichten" title="Plan anlegen" hint="Einnahmen und Kategorien festlegen" current />
         <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="CSV-Export deiner Bank importieren" />
         <Step
           n={3}

@@ -10,7 +10,7 @@ import { PatternPicker } from "@/components/PatternPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FreeAmountPeriodToggle } from "@/components/FreeAmountPeriodToggle";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
-import { Card } from "@/components/ui";
+import { Card, LinkRow, LinkRows } from "@/components/ui";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSettings } from "@/components/bank/BankSettings";
 import { ConsentHint } from "@/components/bank/ConsentHint";
@@ -61,6 +61,16 @@ export default async function ProfilPage() {
           <FreeAmountPeriodToggle period={user.freeAmountPeriod} />
         </div>
       </Card>
+
+      {/* The standard plan moved here from Budget (simplify S3): new months
+          copy the previous month, so it is a setting, not a daily screen. */}
+      <h2 className="mx-1 mt-6 mb-2 text-section">Budget</h2>
+      <LinkRows>
+        <LinkRow href="/dashboard/vorlage">
+          Standardplan
+          <span className="block truncate text-caption text-muted">Für den ersten Monat und Neustarts</span>
+        </LinkRow>
+      </LinkRows>
 
       {bank.enabled && (
         <BankSettings

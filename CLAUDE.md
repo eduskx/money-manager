@@ -200,19 +200,25 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `loadMonthActuals`); its own `restbetrag` stays the plan. Running,
   future and plan-only months pass on their plan rest. `carryIsActual`
   marks a carry that came from actuals.
-- **Kein Vorlagen-Sync (mehr).** Die Vorlage ist ausschließlich die **Grundlage
-  für neu importierte Monate** (`importMonthFromTemplate`). Bestehende Monate
-  bleiben unberührt; wer die neue Vorlage in einem Monat will, **löscht ihn und
-  importiert neu**. Früher spiegelten unberührte Monate die Vorlage automatisch
-  (`applyTemplateToMonths` + `customized`-Flag) — beides ist entfernt.
-- **Monate entstehen NICHT mehr automatisch.** Ein nie erzeugter Monat zeigt
-  eine gestrichelte Kachel mit „Vorlage importieren" (`ImportTemplateTile`);
-  erst der Klick ruft `importMonthFromTemplate` (`buildCopy`,
-  Spalten-Zuordnung über `position`). Bloßes Durchblättern legt nichts an.
-  `getMonth` liefert deshalb `Month | null`. Monat löschen = Zeile weg, man
-  **bleibt** auf dem Monat (kein Redirect). „Generiert" = Zeile existiert —
-  der Monats-Chip (`MonthChip`) markiert diese Monate farbig (`generatedKeys`, Format
-  wie `monthKey()`). Der Gast-Seed legt den aktuellen Monat deshalb selbst an.
+- **New months copy the previous month's plan** (simplify S3, Edu
+  2026-12-17). An empty month shows `EmptyMonthTile`: "Plan von ‹Vormonat›
+  übernehmen" (`createMonth`, source = latest EARLIER month, gaps skipped,
+  `findPlanSource`), the **Standardplan** (= the template month, UI name,
+  route still `/dashboard/vorlage`, linked from Profil > Budget) only when
+  there is no earlier month or when chosen ("Lieber mit dem Standardplan
+  starten"). `buildCopy` maps columns by `position` and copies limits, due
+  days and match keys. Copies are independent, nothing syncs back.
+- **Monate entstehen NICHT automatisch.** Bloßes Durchblättern legt nichts
+  an; `getMonth` liefert `Month | null`. Monat löschen = Zeile weg, man
+  **bleibt** auf dem Monat. „Generiert" = Zeile existiert, der Monats-Chip
+  markiert diese Monate (`generatedKeys`, Format wie `monthKey()`). Der
+  Gast-Seed legt seine Monate selbst an.
+- **Guided first plan** (`/dashboard/einrichten`, onboarding step 1,
+  `first-plan.ts` + `createFirstPlan`): income (entry "Gehalt") and the
+  suggested categories Fixkosten (no amount, entries later), Lebensmittel,
+  Freizeit (optional amount = `budgetLimit`). Writes the Standardplan and
+  creates the current month; refuses once any month or template entry
+  exists. "2.400" counts as 2400 € there (thousands dots).
 - `loadMonthView` (+ `flattenEntries`) liefert die Ansicht;
   `Totals = { income, ausgaben, ruecklagen, restbetrag }`.
 - Monatsgrenze (`maxSelectableMonth`, seit 2026-12-17): **das ganze laufende
@@ -529,7 +535,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
   lesen dieselben vier Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
-  Sparen; Vorlage zählt zu Budget). Jede Seite rendert ihren Kopf selbst:
+  Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
@@ -656,7 +662,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
-| `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
+| `/dashboard/vorlage` | Standardplan (the template) — same layout, reached from Profil |
+| `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand, Blöcke als Kacheln → Sheet, Name/Art/Löschen, `?year=` |
 | `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
