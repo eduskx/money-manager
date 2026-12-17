@@ -27,6 +27,7 @@ import {
 import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
+import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
 import {
   closestColumnByAmount,
   displayName,
@@ -182,6 +183,8 @@ export async function insertTransactions(
   const autoAssigned =
     addedIds.length - (await db.transaction.count({ where: { householdId, id: { in: addedIds }, ...INBOX_WHERE } }));
   const reconciled = await reconcilePaypal(db, householdId);
+  // Pairing can hand a bank row's assignment to its PayPal row.
+  await linkEntries(db, householdId);
   const toReview = await db.transaction.count({
     where: { householdId, id: { in: addedIds }, ...INBOX_WHERE },
   });
@@ -195,7 +198,9 @@ export async function insertTransactions(
  */
 export async function categorizeInbox(db: Db, householdId: string): Promise<number> {
   const byRule = await applyRules(db, householdId);
-  return byRule + autoCategorizedCount(await autoCategorize(db, householdId));
+  const total = byRule + autoCategorizedCount(await autoCategorize(db, householdId));
+  await linkEntries(db, householdId);
+  return total;
 }
 
 function assignmentData(a: Assignment, monthId: string | null) {
@@ -226,16 +231,32 @@ export async function applyRules(
       ...INBOX_WHERE,
       ...(opts.transactionIds ? { id: { in: opts.transactionIds } } : {}),
     },
-    select: { id: true, counterparty: true, purpose: true, bookingDate: true },
+    select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true },
   });
 
-  const matched = candidates.flatMap((t) => {
+  const withRule = candidates.flatMap((t) => {
     const key = merchantKey(t.counterparty, t.purpose);
     const rule = key ? ruleByKey.get(key) : undefined;
     const target = rule ? ruleTarget(rule) : null;
-    return rule && target ? [{ t, rule, target, ...monthOfDate(t.bookingDate) }] : [];
+    return rule && target ? [{ t, key, rule, target }] : [];
   });
-  if (matched.length === 0) return 0;
+  if (withRule.length === 0) return 0;
+  // The month each booking counts for: the rule's offset (salary for next
+  // month), an entry it pays early (rent on 30.12 for January), else its
+  // booking month.
+  const countingMonth = await loadCountingMonth(
+    db,
+    householdId,
+    withRule.map((m) => m.t.bookingDate),
+  );
+  const matched = withRule.map((m) => ({
+    ...m,
+    ...ruleMonth(
+      m.rule.monthOffset,
+      { ...m.t, key: m.key, amount: Number(m.t.amount) },
+      countingMonth,
+    ),
+  }));
 
   // One query for every month the matches fall into.
   const wanted = new Map(matched.map((m) => [`${m.year}-${m.month}`, m]));
@@ -313,9 +334,16 @@ export async function assignTransaction(args: {
     // A bank row paired with PayPal is not assignable: its PayPal row counts.
     const t = await db.transaction.findFirst({
       where: { id: args.transactionId, householdId, matchedToId: null },
-      select: { id: true, counterparty: true, purpose: true, bookingDate: true },
+      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true },
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
+    const key = merchantKey(t.counterparty, t.purpose);
+    // Without an explicit month: where the booking counts (rent paid early
+    // belongs to the month it is due in).
+    const counting =
+      args.month ??
+      (await loadCountingMonth(db, householdId, [t.bookingDate]))({ ...t, key, amount: Number(t.amount) });
+    let monthOffset = 0;
 
     let target: RuleTarget;
     if (choice.kind === "ignore") {
@@ -325,7 +353,7 @@ export async function assignTransaction(args: {
       });
       target = { ignore: true };
     } else {
-      const { year, month } = args.month ?? monthOfDate(t.bookingDate);
+      const { year, month } = counting;
       const budgetMonth = await db.month.findFirst({
         where: { householdId, isTemplate: false, year, month },
         select: { id: true, columns: { select: { id: true, name: true } } },
@@ -342,6 +370,8 @@ export async function assignTransaction(args: {
       } else {
         assignment = { ignored: false, section: choice.section, columnId: null };
         target = { ignore: false, section: choice.section };
+        // "Zählt für Folgemonat" on income becomes part of the rule.
+        if (choice.section === "INCOME" && args.month) monthOffset = learnedOffset(t.bookingDate, args.month);
       }
       await db.transaction.update({
         where: { id: t.id },
@@ -349,14 +379,17 @@ export async function assignTransaction(args: {
       });
     }
 
-    const key = args.learn ? merchantKey(t.counterparty, t.purpose) : null;
-    if (!key) return { ok: true, alsoAssigned: 0, learned: false } as const;
+    if (!args.learn || !key) {
+      await linkEntries(db, householdId);
+      return { ok: true, alsoAssigned: 0, learned: false } as const;
+    }
 
     const ruleData = {
       label: t.counterparty ?? key,
       ignore: target.ignore,
       section: target.ignore ? null : target.section,
       columnName: !target.ignore && target.section === "EXPENSE" ? target.columnName : null,
+      monthOffset,
     };
     await db.categoryRule.upsert({
       where: { householdId_key: { householdId, key } },
@@ -364,6 +397,7 @@ export async function assignTransaction(args: {
       update: ruleData,
     });
     const alsoAssigned = await applyRules(db, householdId);
+    await linkEntries(db, householdId);
     return { ok: true, alsoAssigned, learned: true } as const;
   });
 }
@@ -372,7 +406,7 @@ export async function assignTransaction(args: {
 export async function unassignTransaction(householdId: string, transactionId: string) {
   const res = await prisma.transaction.updateMany({
     where: { id: transactionId, householdId, matchedToId: null },
-    data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null, autoReason: null },
+    data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null, autoReason: null, entryId: null },
   });
   return res.count > 0;
 }
@@ -526,11 +560,16 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
     amountsByColumn.set(name, [...(amountsByColumn.get(name) ?? []), Number(h.amount)]);
   }
 
+  // The month each item counts for (rent booked early → the month it is due).
+  const countingMonth = await loadCountingMonth(prisma, householdId, rows.map((r) => r.bookingDate));
+  const countsFor = new Map(
+    rows.map((r) => [
+      r.id,
+      countingMonth({ ...r, key: merchantKey(r.counterparty, r.purpose), amount: Number(r.amount) }),
+    ]),
+  );
   const wanted = new Map<string, { year: number; month: number }>();
-  for (const r of rows) {
-    const m = monthOfDate(r.bookingDate);
-    wanted.set(`${m.year}-${m.month}`, m);
-  }
+  for (const m of countsFor.values()) wanted.set(`${m.year}-${m.month}`, m);
   const months = wanted.size
     ? await prisma.month.findMany({
         where: { householdId, isTemplate: false, OR: Array.from(wanted.values()) },
@@ -544,7 +583,7 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
   const columnsByMonth = new Map(months.map((m) => [`${m.year}-${m.month}`, m.columns]));
 
   const items = rows.map((r): InboxItem => {
-    const { year, month } = monthOfDate(r.bookingDate);
+    const { year, month } = countsFor.get(r.id)!;
     const columns = columnsByMonth.get(`${year}-${month}`) ?? null;
     const view = toView(r);
     const known = lastColumnByKey.get(merchantKey(r.counterparty, r.purpose) ?? "");

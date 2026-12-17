@@ -27,6 +27,7 @@ import {
   type SavingsAccountType,
 } from "@/lib/savings-types";
 import { categorizeInbox } from "@/lib/transactions";
+import { linkEntries } from "@/lib/entry-links";
 import {
   deleteSoleHouseholds,
   getActiveHousehold,
@@ -1144,6 +1145,8 @@ export async function addQuickEntry(
       columnId: e.columnId,
     },
   });
+  // A manual payment can be the rent of this month: mark the entry paid.
+  await linkEntries(prisma, ctx.household.id);
 
   revalidateBudget();
   return { status: "saved", at: Date.now() };

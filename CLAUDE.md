@@ -323,6 +323,27 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Upload limit `MAX_IMPORT_BYTES` (1.5 MB) + `serverActions.bodySizeLimit`
   `2mb` in `next.config.ts`. Never log file contents.
 
+**Paid / open per entry (review session A, `src/lib/entry-match.ts` pure,
+`src/lib/entry-links.ts` DB)**
+- `Transaction.entryId` = the plan entry it pays (same month, section and
+  column). `linkEntries` runs after `categorizeInbox`, PayPal pairing, every
+  manual assignment and the "+" button: drops links that no longer fit, then
+  links by learned key (`Entry.matchKey`), label, else the one entry with
+  this exact amount (from 10 €; income ±10 %). The first still-open entry
+  wins. An entry learns the merchant key from a label match or a manual/rule
+  assignment (never from a plan amount guess), and so does the Vorlage entry
+  of the same name. `buildCopy` copies `dueDay` + `matchKey`.
+- `Entry.dueDay` (1..31, clamped): a booking 1–`EARLY_DAYS` (5) days before
+  an entry's due date in the NEXT month counts for that month (rent on
+  30.12 → January), by key or label only. A missing next month is judged by
+  the Vorlage, so the booking waits in the inbox. Used by rules, autocat,
+  manual assignment without a month and the inbox view (`loadCountingMonth`).
+- `CategoryRule.monthOffset`: income assigned by hand to the next month
+  learns offset 1; the rule applies it only from the 15th on (a late payment
+  on the 3rd stays in its month).
+- `entryStatus` (paid / partial / open / overdue; overdue only with a due
+  day) and `openAmount` are ready for the UI (session A2).
+
 **Reconciliation (session 9, `src/lib/reconcile.ts` pure,
 `src/lib/transaction-reconcile.ts` DB)** — runs inside `insertTransactions`,
 so CSV import and bank sync both get it.

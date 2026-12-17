@@ -265,6 +265,8 @@ type TemplateEntry = {
   formula: string | null;
   position: number;
   columnId: string | null;
+  dueDay: number | null;
+  matchKey: string | null;
 };
 
 /**
@@ -299,6 +301,8 @@ function buildCopy(
       amount: e.amount,
       formula: e.formula,
       position: e.position,
+      dueDay: e.dueDay,
+      matchKey: e.matchKey,
       columnId: pos != null ? (newIdByPosition.get(pos) ?? null) : null,
     };
   });
