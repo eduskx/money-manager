@@ -41,7 +41,8 @@ export function HouseholdSwitcher({
         aria-haspopup="dialog"
         className={cx("-ml-1 flex min-h-12 min-w-0 max-w-full items-center gap-2.5 rounded-field px-1", focusRing)}
       >
-        <AvatarStack initials={active?.initials ?? []} />
+        {/* Avatars only in a shared household: alone, they repeat the profile avatar. */}
+        {(active?.initials.length ?? 0) > 1 && <AvatarStack initials={active?.initials ?? []} />}
         {/* Not a heading: every page brings its own h1 below the header. */}
         <span className="truncate font-ui text-xl font-extrabold tracking-tight text-ink sm:text-headline">
           {active?.name ?? "Haushalt"}
