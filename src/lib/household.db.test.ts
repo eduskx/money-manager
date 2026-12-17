@@ -400,7 +400,7 @@ describe("the add sheet (quick entry)", () => {
     await seedMonth(malloryHome.id);
     // Mallory's own December exists, but the column id belongs to "Wir zwei".
     const result = await addQuickEntry(idle, expense());
-    expect(result).toEqual({ status: "error", message: "Diese Spalte gibt es nicht mehr." });
+    expect(result).toEqual({ status: "error", message: "Diese Kategorie gibt es nicht mehr." });
     expect(await prisma.transaction.count()).toBe(0);
   });
 });

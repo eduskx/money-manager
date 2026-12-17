@@ -20,15 +20,15 @@ import { columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
 /**
- * One expense column as a tile (ring + name + plan vs actual). A tap opens a
+ * One expense column as a tile (ring + name + plan vs actual). Real months
+ * lead with what is still free ("140,88 € frei", Edu's pick A in simplify S1),
+ * spent vs plan small underneath. A tap opens a
  * bottom sheet with the column's entries, where they are edited inline as
  * before (values directly, the name via the pencil).
  *
  * `actual` is set for real months. The template has no actuals, so there the
  * ring shows the column's share of the income instead.
  */
-const TILE_VARIANT = process.env.NEXT_PUBLIC_TILE_VARIANT === "B" ? "B" : "A";
-
 const MODE_OPTIONS = [
   { value: "sum", label: "Summe der Einträge" },
   { value: "limit", label: "Eigenes Limit" },
@@ -103,7 +103,7 @@ export function ExpenseColumnTile({
             <span className="mt-1 text-[15px] font-bold tabular-nums">{formatEuro(plan)}</span>
             <span className="text-[13px] text-muted tabular-nums">{status.text}</span>
           </>
-        ) : TILE_VARIANT === "A" ? (
+        ) : (
           <>
             <span className={`mt-1 text-[15px] font-bold tabular-nums ${status.headlineTone}`}>{status.text}</span>
             {(plan > 0 || actual > 0) && (
@@ -111,13 +111,6 @@ export function ExpenseColumnTile({
                 {formatEuro(actual)} von {formatEuro(plan)}
               </span>
             )}
-          </>
-        ) : (
-          <>
-            <span className="mt-1 text-[15px] font-bold tabular-nums">{formatEuro(actual)}</span>
-            <span className="text-[13px] text-muted tabular-nums">
-              von {formatEuro(plan)} · <span className={status.toneClass}>{status.text}</span>
-            </span>
           </>
         )}
       </TileTrigger>

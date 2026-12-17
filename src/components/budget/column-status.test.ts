@@ -10,12 +10,15 @@ describe("columnStatus", () => {
     const s = columnStatus({ plan: 380, actual: 115.7, income: 2800 });
     expect(norm(s.text)).toBe("264,30 € frei");
     expect(s.toneClass).toBe("text-muted");
+    // As the tile's main number it reads in ink, not muted.
+    expect(s.headlineTone).toBe("text-ink");
   });
 
   it("shows the overspend in warning amber, never red", () => {
     const s = columnStatus({ plan: 250, actual: 268.4, income: 2800 });
     expect(norm(s.text)).toBe("18,40 € drüber");
     expect(s.toneClass).toBe("text-warning");
+    expect(s.headlineTone).toBe("text-warning");
   });
 
   it("handles a column without a plan", () => {
