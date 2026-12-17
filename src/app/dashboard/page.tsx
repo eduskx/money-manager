@@ -67,6 +67,7 @@ export default async function StartPage({
       tool={
         <MonthChip
           year={year}
+          today={{ year: now.getFullYear(), month: now.getMonth() + 1 }}
           month={month}
           maxYear={max.year}
           maxMonth={max.month}

@@ -120,6 +120,7 @@ export default async function BudgetPage({
           tool={
             <MonthChip
               year={year}
+              today={{ year: now.getFullYear(), month: now.getMonth() + 1 }}
               month={month}
               maxYear={maxMonthValue.year}
               maxMonth={maxMonthValue.month}

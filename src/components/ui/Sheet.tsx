@@ -33,7 +33,8 @@ type Drag = { pointerId: number; startY: number; startTime: number; dy: number }
  * A tap on the dimmed backdrop closes it as well, and so does dragging the
  * grab handle or the heading down (past a quarter of the height, or a quick
  * flick). The page behind cannot scroll while a sheet is open: see the
- * `html:has(dialog[open])` rule in globals.css.
+ * `html:has(dialog[open])` rule in globals.css. At least 40 % of the screen
+ * high, so short sheets don't look like a stray strip (Edu, 2026-12-17).
  */
 export function Sheet({ open, onClose, title, hideTitle = false, children, className }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -129,7 +130,7 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
         if (e.target === e.currentTarget) onClose();
       }}
       className={cx(
-        "fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain",
+        "fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-lg min-h-[40dvh] max-h-[90dvh] overflow-y-auto overscroll-contain",
         "rounded-t-sheet bg-surface outline-none px-5 pt-2.5 pb-[max(2rem,env(safe-area-inset-bottom))] font-ui text-ink",
         "backdrop:bg-black/50 open:animate-sheet-in backdrop:animate-fade-in",
         className,

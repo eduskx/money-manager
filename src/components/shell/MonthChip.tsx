@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
-import { cx, focusRing, Sheet } from "@/components/ui";
+import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
@@ -22,6 +22,10 @@ const iconButton = cx(
  * neighbouring months, the grid already does that job. The choice goes into
  * the URL (?y=&m=) of the current page, so Start and Budget keep the month.
  *
+ * "Aktueller Monat" jumps back to today; it only shows while another month
+ * is selected (Edu, 2026-12-17, variant D2: chip beside the legend, in
+ * thumb reach and without extra height).
+ *
  * maxYear/maxMonth: the latest selectable month (see maxSelectableMonth: the
  * current year, in December also the next one). generatedKeys: months that
  * already exist, tinted in the grid. Format "2026-7" like monthKey() in
@@ -30,12 +34,15 @@ const iconButton = cx(
 export function MonthChip({
   year,
   month,
+  today,
   maxYear,
   maxMonth,
   generatedKeys,
 }: {
   year: number;
   month: number;
+  /** Today's month on the server, target of the "Aktueller Monat" chip. */
+  today: { year: number; month: number };
   maxYear: number;
   maxMonth: number;
   generatedKeys: string[];
@@ -59,6 +66,7 @@ export function MonthChip({
   }
 
   const current = monthLong.format(new Date(year, month - 1));
+  const isToday = year === today.year && month === today.month;
 
   return (
     <>
@@ -134,10 +142,17 @@ export function MonthChip({
             );
           })}
         </div>
-        <p className="mt-3 flex items-center gap-2 text-caption text-muted">
-          <span aria-hidden className="h-3 w-3 rounded-full bg-accent/15 ring-1 ring-accent/40" />
-          Getönt = schon angelegt
-        </p>
+        <div className="mt-3 flex min-h-11 items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-caption text-muted">
+            <span aria-hidden className="h-3 w-3 rounded-full bg-accent/15 ring-1 ring-accent/40" />
+            Getönt = schon angelegt
+          </p>
+          {!isToday && (
+            <Button variant="outline" size="sm" onClick={() => go(today.year, today.month)}>
+              Aktueller Monat
+            </Button>
+          )}
+        </div>
       </Sheet>
     </>
   );

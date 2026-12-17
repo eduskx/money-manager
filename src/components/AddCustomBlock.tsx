@@ -15,7 +15,7 @@ export function AddCustomBlock({ accountId }: { accountId: string }) {
       <button
         type="submit"
         className={cx(
-          "flex min-h-28 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-tile border-[1.5px] border-dashed border-line p-4 text-muted",
+          "flex min-h-28 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-tile border-[1.5px] border-dashed border-ink p-4 text-ink",
           "transition duration-(--motion-fast) ease-standard hover:border-accent/60 hover:text-accent",
           focusRing,
         )}
