@@ -7,6 +7,7 @@ import { ProfileSettings } from "@/components/ProfileSettings";
 import { DEFAULT_PALETTE } from "@/lib/palette";
 import { PaletteToggle } from "@/components/PaletteToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { FreeAmountPeriodToggle } from "@/components/FreeAmountPeriodToggle";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { Card } from "@/components/ui";
 import { loadBankStatus } from "@/lib/bank/actions";
@@ -45,6 +46,10 @@ export default async function ProfilPage() {
         <div className="mt-2 flex items-center justify-between gap-3">
           <span className="text-body">Farbwelt</span>
           <PaletteToggle palette={user.palette ?? DEFAULT_PALETTE} />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="text-body">Frei verfügbar anzeigen</span>
+          <FreeAmountPeriodToggle period={user.freeAmountPeriod} />
         </div>
       </Card>
 

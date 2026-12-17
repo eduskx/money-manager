@@ -41,30 +41,39 @@ enum Palette {
 
 // Ein Benutzerkonto. Das Passwort wird niemals im Klartext gespeichert,
 // sondern nur als bcrypt-Hash (siehe passwordHash).
+enum FreeAmountPeriod {
+  DAY
+  WEEK
+}
+
 model User {
-  id           String   @id @default(cuid())
-  name         String?
-  email        String   @unique
-  passwordHash String
+  id               String           @id @default(cuid())
+  name             String?
+  email            String           @unique
+  passwordHash     String
   // Gast-Konto: per Klick angelegt, ohne Registrierung, mit Beispieldaten
   // gefüllt. Wird nach GUEST_TTL_DAYS (src/lib/guest.ts) automatisch gelöscht.
   // E-Mail und Passwort sind Zufallswerte und für den Gast nicht nutzbar –
   // deshalb sperren die Profil-Actions diese Felder für ihn.
-  isGuest      Boolean  @default(false)
+  isGuest          Boolean          @default(false)
   // LEGACY (expand/contract): Der Übertrags-Schalter liegt jetzt an
   // Household.carryOver. Die Spalte bleibt nur, damit ein Rollback auf den
   // alten Build funktioniert; ein späterer PR entfernt sie.
-  carryOver    Boolean  @default(true)
+  carryOver        Boolean          @default(true)
   // Farbwelt der Oberfläche. null = der Nutzer hat noch nie eine gewählt –
   // dann gilt DEFAULT_PALETTE aus src/lib/palette.ts. Bewusst nullbar statt
   // mit DB-Default: Nur so bleibt „nie gewählt" von „genau diese Farbe
   // gewählt" unterscheidbar, und der Standard lässt sich später an genau
   // einer Stelle im Code ändern.
-  palette      Palette?
+  palette          Palette?
+  // Start page: show the free amount per day or per week (Profil >
+  // Darstellung). A taste preference like the color world, so it lives on the
+  // account, not on the device.
+  freeAmountPeriod FreeAmountPeriod @default(DAY)
   // Der Klappzustand der Blöcke liegt bewusst NICHT hier, sondern auf dem Gerät
   // (localStorage, Prefix "collapse:"): Ob ein Block eingeklappt ist, hängt am
   // Gerät und am Moment, nicht am Konto – gleiche Überlegung wie bei Hell/Dunkel.
-  createdAt    DateTime @default(now())
+  createdAt        DateTime         @default(now())
 
   // In welchen Haushalten der Nutzer Mitglied ist. Monate, Vorlage und
   // Sparkonten hängen am Haushalt, nicht mehr am Nutzer.
@@ -246,6 +255,9 @@ model ExpenseColumn {
   name      String
   position  Int      @default(0)
   createdAt DateTime @default(now())
+  // Optional spending limit. When set it is the column's plan instead of the
+  // sum of its entries (ring, "von Plan", Saldo). null = sum of the entries.
+  budgetLimit Decimal? @db.Decimal(12, 2)
 
   monthId      String
   month        Month         @relation(fields: [monthId], references: [id], onDelete: Cascade)

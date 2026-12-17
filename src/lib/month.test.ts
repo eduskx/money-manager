@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 // so importing the module never needs a database connection.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { computeChain, computeTotals, isMonthAfter, maxSelectableMonth, monthKey } from "./month";
+import { columnPlan, computeChain, computeTotals, isMonthAfter, maxSelectableMonth, monthKey } from "./month";
 
 const { INCOME, EXPENSE, RUECKLAGE } = Section;
 
@@ -50,6 +50,39 @@ describe("computeTotals", () => {
       ruecklagen: 0,
       restbetrag: 0,
     });
+  });
+});
+
+describe("budget limits", () => {
+  const entries = [
+    { section: INCOME, amount: 2000 },
+    { section: EXPENSE, amount: 320, columnId: "essen" },
+    { section: EXPENSE, amount: 60, columnId: "essen" },
+    { section: EXPENSE, amount: 900, columnId: "fix" },
+  ];
+
+  it("counts a column's limit instead of the sum of its entries", () => {
+    const totals = computeTotals(entries, new Map([["essen", 400]]));
+    expect(totals.ausgaben).toBe(1300);
+    expect(totals.restbetrag).toBe(700);
+  });
+
+  it("counts a limit of a column without entries", () => {
+    expect(computeTotals(entries, new Map([["luxus", 150]])).ausgaben).toBe(1430);
+  });
+
+  it("uses the limit as the column plan, else the entry sum", () => {
+    expect(columnPlan({ budgetLimit: 400, entries: [{ amount: 320 }] })).toBe(400);
+    expect(columnPlan({ budgetLimit: 0, entries: [{ amount: 320 }] })).toBe(0);
+    expect(columnPlan({ budgetLimit: null, entries: [{ amount: 320 }, { amount: 60 }] })).toBe(380);
+  });
+
+  it("carries the remainder with limits into the next month", () => {
+    const chain = computeChain([
+      { year: 2026, month: 11, entries, limits: new Map([["essen", 400]]) },
+      { year: 2026, month: 12, entries: [] },
+    ]);
+    expect(chain.get(monthKey(2026, 12))?.carry).toBe(700);
   });
 });
 

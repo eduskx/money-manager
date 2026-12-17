@@ -46,6 +46,7 @@ import {
   renameExpenseColumn,
   renameSavingsAccount,
   setCarryOver,
+  setColumnLimit,
   updateEntry,
   updateTagesgeldEntry,
 } from "@/lib/actions";
@@ -192,10 +193,12 @@ describe("a non-member cannot change another household", () => {
   it("cannot touch expense columns", async () => {
     await addExpenseColumn(form({ monthId: data.month.id, name: "Hack" }));
     await renameExpenseColumn(form({ id: data.column.id, name: "Hack" }));
+    await setColumnLimit(form({ id: data.column.id, limit: "1" }));
     await deleteExpenseColumn(form({ id: data.column.id }));
 
     const columns = await prisma.expenseColumn.findMany({ where: { monthId: data.month.id } });
     expect(columns.map((c) => c.name)).toEqual(["Fixkosten"]);
+    expect(columns[0].budgetLimit).toBeNull();
   });
 
   it("cannot touch savings accounts or their entries", async () => {
@@ -237,6 +240,7 @@ describe("a viewer can read but not change", () => {
     await updateEntry(form({ id: data.entry.id, label: "Neu", amount: "1" }));
     await addEntry(form({ monthId: data.month.id, section: "INCOME", label: "Neu", amount: "1" }));
     await addExpenseColumn(form({ monthId: data.month.id, name: "Neu" }));
+    await setColumnLimit(form({ id: data.column.id, limit: "50" }));
     await importTemplate(form({ year: 2026, month: 11 }));
     await addSavingsAccount();
     await clearTemplate();
@@ -265,7 +269,37 @@ describe("an editor can change the shared household", () => {
     // Legacy column records who created it (rollback safety).
     expect(imported?.userId).toBe(ben.id);
   });
+
+  it("sets and clears a column limit, and a month import copies it", async () => {
+    await setColumnLimit(form({ id: data.column.id, limit: "=300+99,999" }));
+    let column = await prisma.expenseColumn.findUniqueOrThrow({ where: { id: data.column.id } });
+    expect(Number(column.budgetLimit)).toBe(400);
+
+    await setColumnLimit(form({ id: data.column.id, limit: "-5" })); // ignored
+    column = await prisma.expenseColumn.findUniqueOrThrow({ where: { id: data.column.id } });
+    expect(Number(column.budgetLimit)).toBe(400);
+
+    await setColumnLimit(form({ id: data.column.id, limit: "" }));
+    column = await prisma.expenseColumn.findUniqueOrThrow({ where: { id: data.column.id } });
+    expect(column.budgetLimit).toBeNull();
+
+    const templateColumn = await prisma.expenseColumn.create({
+      data: { name: "Essen", position: 7, month: { connect: { id: await templateIdOf(shared.id) } } },
+    });
+    await setColumnLimit(form({ id: templateColumn.id, limit: "250" }));
+    await importTemplate(form({ year: 2026, month: 10 }));
+    const october = await getMonth(shared.id, 2026, 10);
+    const copied = await prisma.expenseColumn.findFirstOrThrow({ where: { monthId: october!.id, name: "Essen" } });
+    expect(Number(copied.budgetLimit)).toBe(250);
+  });
 });
+
+async function templateIdOf(householdId: string) {
+  const template = await prisma.month.findFirst({ where: { householdId, isTemplate: true } });
+  if (template) return template.id;
+  const created = await prisma.month.create({ data: { householdId, isTemplate: true } });
+  return created.id;
+}
 
 describe("the add sheet (quick entry)", () => {
   const idle = { status: "idle" } as const;

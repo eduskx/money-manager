@@ -168,7 +168,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - **`Entry`**: `section ∈ {INCOME, EXPENSE, RUECKLAGE}`. Bei `EXPENSE` steht die
   konkrete Spalte in **`columnId`** (die Spalten sind KEIN Enum mehr).
   `amount Decimal(12,2)`, optional **`formula`** (siehe unten).
-- **`ExpenseColumn`** `{ name, position, monthId }` — frei benennbar,
+- **`ExpenseColumn`** `{ name, position, monthId, budgetLimit? }` — frei benennbar,
   max. **`MAX_EXPENSE_COLUMNS = 5`** (in `month.ts`). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
 - **`SavingsAccount`** `{ name, position, userId }` — für Nutzer unbegrenzt;
@@ -379,17 +379,15 @@ so CSV import and bank sync both get it.
   `collapse:`), nicht am Nutzer — gleiche Überlegung wie bei Hell/Dunkel: hängt
   am Gerät und am Moment, nicht am Konto. Gespeichert wird nur der
   *eingeklappte* Zustand (Wert `"1"`); fehlt der Schlüssel → offen. Die
-  Schlüssel sind **seitenbezogen**, nicht pro Monat: `dashboard:…`, `vorlage:…`,
-  `sparkonten:…`. So teilen sich im Dashboard alle Monate einen Zustand
-  (Sparkonto-Blöcke über ihre Art `kind` bzw. bei eigenen über ihren Namen;
-  Ausgaben-Spalten klappen nicht, sie sind Kacheln). Eine Komponente dafür: der Hook
+  Schlüssel sind **seitenbezogen**: `sparkonten:…` (Sparkonto-Blöcke über
+  ihre Art `kind` bzw. bei eigenen über ihren Namen). Das Budget klappt
+  nichts mehr, es besteht aus Kacheln mit Sheets. Eine Komponente dafür: der Hook
   **`src/components/useCollapse.ts`** — kein DB-Zugriff, keine Server-Action,
   kein Netz. Server + erster Client-Render zeigen `defaultOpen`; ein `useEffect`
   zieht den gespeicherten Zustand danach nach (vermeidet Hydration-Diskrepanz),
   und `ready` hält die Transition-Animation aus, bis dieser Zustand einmal
   ohne Animation sitzt — sonst klappte es beim Laden sichtbar herein.
-  CollapsibleBlock und TagesgeldBlockCard nehmen `collapseKey`
-  (bzw. `blockKey`) von der jeweiligen Seite; `defaultOpen` ist überall offen.
+  TagesgeldBlockCard nimmt `collapseKey` von der Seite; `defaultOpen` ist offen.
 - **Layout:** alle Flex-/Grid-Elemente in Eintragszeilen brauchen **`min-w-0`**,
   sonst überlaufen die Ausgaben-Spalten ineinander (war ein echter Bug).
 - Destruktives immer mit `ConfirmSubmit` (Rückfrage) und rot abgesetzt.
@@ -472,9 +470,33 @@ kein `bg-gray-50`, kein `emerald`.
   `warning`), Ist, „von Plan", „x € frei/drüber" (`columnStatus`). In der
   Vorlage (kein Ist) zeigt der Ring den Anteil an den Einnahmen. Tippen öffnet
   ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
-  Stift, „Spalte löschen" unten. Der Auslöser ist bewusst ein `<a role=button>`:
-  `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für VIEWER klickbar.
-  „Neue Spalte" ist die gestrichelte Kachel am Ende des Rasters.
+  Stift, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
+  `<a role=button>`: `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für
+  VIEWER klickbar. „Neue Spalte" ist die gestrichelte Kachel am Ende des Rasters.
+- **Budget-Kopf = Variante B** (Edu, 2026-12-17): `SaldoSummary` (schlanker
+  Saldo ohne gefüllte Kachel, Pille „bleibt frei"/„über Plan", ein
+  Aufteilungs-Balken Ausgaben · Rücklagen · frei) und zwei `SectionTile`s
+  (Einnahmen, Rücklagen → Sheet mit den Posten, Übertrag-Zeile im
+  Einnahmen-Sheet). Echte Monate zeigen überall **Plan und Ist**
+  (`budgetSummary`): Ist-Einnahmen = Übertrag + zugeordnete Geldeingänge,
+  „Ist bisher" = Ist-Einnahmen − Ist-Ausgaben − Ist-Rücklagen (vor dem
+  Gehalt also negativ, das ist gewollt). Die Vorlage zeigt nur den Plan.
+- **Budget-Limit je Spalte** (Edu, 2026-12-17): `ExpenseColumn.budgetLimit`
+  (nullbar). Gesetzt ersetzt es die Summe der Posten als Plan der Spalte
+  (`columnPlan`, `totalsOfView`, `computeTotals(entries, limits)`), also auch
+  im Saldo und in der Übertrags-Kette. Monat importieren kopiert es. UI =
+  Variante B: Umschalter „Summe der Posten | Eigenes Limit" im Spalten-Sheet;
+  unter „Eigenes Limit" stehen nur Feld, „Diesen Monat ausgegeben" und
+  Balken, keine Posten. Zurück auf „Summe" löscht das Limit
+  (`setColumnLimit` mit leerem Wert).
+- **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
+  Hintergrund), „Vormonat übertragen" (`CarryOverSwitch`) und „Vorlage
+  leeren" als Chips (beide auf Edus Wunsch behalten).
+- **Start**: Rücklagen stehen nicht als Balken („übrig" las sich wie
+  Ausgabegeld), sondern als Zeile „laut Budget-Plan" mit Ist daneben. Der
+  Betrag unter dem Ring folgt `User.freeAmountPeriod` (DAY | WEEK, Profil >
+  Darstellung, am Konto wie die Farbwelt), Rechnung in `free-amount.ts`
+  (Woche = Tag × 7, höchstens der freie Betrag). Das Wort „Verplant" bleibt.
 
 ## Design-System (Prototyp Richtung C · Fokus)
 

@@ -2,8 +2,8 @@
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 
-// Gemeinsame Klapp-Logik für alle Blöcke. Ein Ort dafür, damit sich
-// CollapsibleBlock, BudgetColumn und TagesgeldBlockCard exakt gleich verhalten.
+// Klapp-Logik der Sparkonto-Blöcke (TagesgeldBlockCard). Das Budget klappt
+// nichts mehr: Dort öffnen Kacheln ein Sheet.
 //
 // Der Zustand liegt AUF DEM GERÄT (localStorage), nicht mehr am Nutzer in der
 // DB. Gleiche Überlegung wie bei Hell/Dunkel: Ob ein Block eingeklappt ist,
@@ -62,8 +62,7 @@ export function useCollapse(blockKey: string, defaultOpen = true) {
   const [ready, setReady] = useState(false);
 
   const toggle = useCallback(() => {
-    // Nicht-klappbare Blöcke (Einnahmen/Abzüge) laufen mit leerem Schlüssel mit –
-    // ihr Pfeil steckt im umschließenden CollapsibleBlock. Nichts zu tun.
+    // Ohne Schlüssel gibt es nichts zu merken.
     if (!blockKey) return;
 
     if (localStorage.getItem(PREFIX + blockKey) === "1") {
