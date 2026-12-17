@@ -4,6 +4,8 @@ import type { EntryView } from "@/lib/month";
 import { EntryRow } from "@/components/EntryRow";
 import { AddEntry } from "@/components/AddEntry";
 import { EntryStatusPill } from "@/components/budget/EntryStatusPill";
+import { ReserveAccountChip } from "@/components/budget/ReserveAccountChip";
+import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 // Die Zeilen eines Abschnitts (Einnahmen oder Rücklagen) mit „Neuer Eintrag".
 // Steht im Sheet der jeweiligen Kachel (`budget/SectionTile`); Ausgaben-Spalten
@@ -13,11 +15,14 @@ export function BudgetColumn({
   entries,
   monthId,
   tracking = null,
+  savingsAccounts = null,
 }: {
   section: Section;
   entries: EntryView[];
   monthId: string;
   tracking?: EntryTracking;
+  /** Rücklagen: the accounts a reserve can go to (chip under each row). */
+  savingsAccounts?: SavingsAccountOption[] | null;
 }) {
   return (
     <div className="flex min-w-0 flex-col">
@@ -29,7 +34,21 @@ export function BudgetColumn({
             label={e.label}
             amount={e.amount}
             formula={e.formula}
-            status={<EntryStatusPill entry={e} tracking={tracking} />}
+            status={
+              savingsAccounts ? (
+                <span className="flex flex-wrap justify-end gap-1">
+                  <ReserveAccountChip
+                    entryId={e.id}
+                    label={e.label}
+                    accountId={e.savingsAccountId}
+                    accounts={savingsAccounts}
+                  />
+                  <EntryStatusPill entry={e} tracking={tracking} />
+                </span>
+              ) : (
+                <EntryStatusPill entry={e} tracking={tracking} />
+              )
+            }
           />
         ))}
       </div>

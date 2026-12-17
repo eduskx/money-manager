@@ -8,6 +8,7 @@ import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { IconCoin, IconShield } from "@/components/icons";
 import { Sheet } from "@/components/ui";
+import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { TileTrigger } from "./TileTrigger";
 
@@ -39,6 +40,7 @@ export function SectionTile({
   carry = null,
   carryLabel = "Vormonat",
   tracking = null,
+  savingsAccounts = null,
 }: {
   section: keyof typeof SECTIONS;
   monthId: string;
@@ -50,6 +52,8 @@ export function SectionTile({
   carry?: number | null;
   carryLabel?: string;
   tracking?: EntryTracking;
+  /** Rücklagen: the savings accounts a reserve can go to. */
+  savingsAccounts?: SavingsAccountOption[] | null;
 }) {
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor } = SECTIONS[section];
@@ -94,7 +98,13 @@ export function SectionTile({
               <span className="h-9 w-9 shrink-0" aria-hidden />
             </div>
           )}
-          <BudgetColumn section={section} entries={entries} monthId={monthId} tracking={tracking} />
+          <BudgetColumn
+            section={section}
+            entries={entries}
+            monthId={monthId}
+            tracking={tracking}
+            savingsAccounts={savingsAccounts}
+          />
         </div>
       </Sheet>
     </>

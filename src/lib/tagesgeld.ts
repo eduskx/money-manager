@@ -9,9 +9,10 @@
 //   - Saldo ist kumulativ/konto-gesamt über ALLE Jahre.
 //   - Einnahmen und Ausgaben werden pro Jahr eingetragen (Jahres-Umschalter),
 //     zählen aber mit allen Jahren in den Saldo.
-//   - Saldo               = Σ Einnahmen − Σ Ausgaben
-//   - Saldo exkl. Rückl.  = Saldo − Σ Rücklagen
+//   - Saldo = Σ Einnahmen − Σ Ausgaben
 //   - CUSTOM-Blöcke (ETF, Aktien, Krypto) zählen NICHT in den Saldo.
+//   - Since S4 the account page shows both blocks as ONE list of movements
+//     (savings-movements.ts / savings-deposits.ts).
 
 import { TagesgeldKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -31,7 +32,10 @@ import {
  */
 export const MAX_SAVINGS_ACCOUNTS = 100;
 
-// Die drei Standardblöcke (einer je Konto) in Anzeigereihenfolge.
+// The two standard blocks of an account: deposits and withdrawals. (The
+// former third block "Rücklagen", money set aside inside the account, is no
+// longer created or shown since S4: plan reserves now point to an account.
+// Existing rows stay untouched.)
 export const STANDARD_BLOCKS: {
   kind: TagesgeldKind;
   name: string;
@@ -39,7 +43,6 @@ export const STANDARD_BLOCKS: {
 }[] = [
   { kind: TagesgeldKind.EINNAHMEN, name: "Einnahmen", position: 0 },
   { kind: TagesgeldKind.AUSGABEN, name: "Ausgaben", position: 1 },
-  { kind: TagesgeldKind.ZURUECKGELEGT, name: "Rücklagen", position: 2 },
 ];
 
 export type TagesgeldEntryView = {
@@ -188,9 +191,7 @@ function sumKind(blocks: TagesgeldBlockView[], kind: TagesgeldKind): number {
 export type TagesgeldTotals = {
   einnahmen: number; // alle Jahre
   ausgaben: number;
-  zurueckgelegt: number;
   saldo: number; // einnahmen − ausgaben
-  saldoExklZurueck: number; // saldo − zurueckgelegt
 };
 
 export function computeTagesgeldTotals(
@@ -198,15 +199,7 @@ export function computeTagesgeldTotals(
 ): TagesgeldTotals {
   const einnahmen = sumKind(blocks, TagesgeldKind.EINNAHMEN);
   const ausgaben = sumKind(blocks, TagesgeldKind.AUSGABEN);
-  const zurueckgelegt = sumKind(blocks, TagesgeldKind.ZURUECKGELEGT);
-  const saldo = einnahmen - ausgaben;
-  return {
-    einnahmen,
-    ausgaben,
-    zurueckgelegt,
-    saldo,
-    saldoExklZurueck: saldo - zurueckgelegt,
-  };
+  return { einnahmen, ausgaben, saldo: einnahmen - ausgaben };
 }
 
 // ---------------------------------------------------------------------------
@@ -243,7 +236,7 @@ export async function loadAccountSummaries(
       select: {
         accountId: true,
         kind: true,
-        entries: { select: { amount: true, year: true, createdAt: true } },
+        entries: { select: { amount: true, year: true, createdAt: true, date: true } },
       },
     }),
   ]);
@@ -254,7 +247,13 @@ export async function loadAccountSummaries(
     const sign = b.kind === TagesgeldKind.EINNAHMEN ? 1 : -1;
     const list = byAccount.get(b.accountId) ?? [];
     for (const e of b.entries) {
-      list.push({ sign, amount: Number(e.amount), year: e.year, createdAt: e.createdAt });
+      list.push({
+        sign,
+        amount: Number(e.amount),
+        year: e.year,
+        createdAt: e.createdAt,
+        date: e.date ? e.date.toISOString().slice(0, 10) : null,
+      });
     }
     byAccount.set(b.accountId, list);
   }
@@ -275,4 +274,15 @@ export async function loadAccountSummaries(
 /** Number of savings accounts of a household (the last one can't be deleted). */
 export function countSavingsAccounts(householdId: string): Promise<number> {
   return prisma.savingsAccount.count({ where: { householdId } });
+}
+
+/** Savings accounts a plan reserve can point to (Budget, S4). Creates nothing. */
+export type SavingsAccountOption = { id: string; name: string; type: SavingsAccountView["type"] };
+
+export function loadAccountOptions(householdId: string): Promise<SavingsAccountOption[]> {
+  return prisma.savingsAccount.findMany({
+    where: { householdId },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    select: { id: true, name: true, type: true },
+  });
 }

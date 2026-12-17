@@ -9,6 +9,7 @@ import {
 } from "@/lib/month";
 import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
+import { loadAccountOptions } from "@/lib/tagesgeld";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { CarryOverSwitch } from "@/components/CarryOverSwitch";
@@ -92,6 +93,7 @@ export default async function VorlagePage() {
             monthId={template.id}
             view={view}
             totals={totals}
+            savingsAccounts={await loadAccountOptions(household.id)}
           />
         </div>
         </ReadOnlyScope>

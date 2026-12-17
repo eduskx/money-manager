@@ -96,6 +96,8 @@ export type EntryView = {
   matchKey: string | null;
   /** Money already linked to it this month (positive). 0 in the Vorlage. */
   paid: number;
+  /** Rücklagen only: the savings account this reserve goes to. */
+  savingsAccountId: string | null;
 };
 
 export type ColumnView = {
@@ -127,6 +129,8 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     prisma.entry.findMany({
       where: { monthId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      // A reserve paid in on its savings account counts as paid (S4).
+      include: { savingsDeposit: { select: { amount: true } } },
     }),
     prisma.expenseColumn.findMany({
       where: { monthId },
@@ -171,7 +175,10 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       formula: r.formula,
       dueDay: r.dueDay,
       matchKey: r.matchKey,
-      paid: Math.round((paid.get(r.id) ?? 0) * 100) / 100,
+      savingsAccountId: r.savingsAccountId,
+      // Bank bookings or the deposit on the savings account, whichever is
+      // more: both can describe the same transfer, so they never add up.
+      paid: Math.round(Math.max(paid.get(r.id) ?? 0, Number(r.savingsDeposit?.amount ?? 0)) * 100) / 100,
     };
     if (r.section === Section.INCOME) view.income.push(entry);
     else if (r.section === Section.RUECKLAGE) view.ruecklagen.push(entry);
@@ -289,6 +296,7 @@ type TemplateEntry = {
   columnId: string | null;
   dueDay: number | null;
   matchKey: string | null;
+  savingsAccountId: string | null;
 };
 
 /**
@@ -325,6 +333,7 @@ function buildCopy(
       position: e.position,
       dueDay: e.dueDay,
       matchKey: e.matchKey,
+      savingsAccountId: e.savingsAccountId,
       columnId: pos != null ? (newIdByPosition.get(pos) ?? null) : null,
     };
   });

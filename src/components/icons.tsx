@@ -23,6 +23,14 @@ export function IconPlus({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+export function IconMinus({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
 export function IconTrash({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>

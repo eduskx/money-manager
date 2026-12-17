@@ -262,8 +262,16 @@ model Entry {
   // Transactions that paid this item (Ist per entry: paid / open).
   transactions Transaction[]
 
+  // Only for section = RUECKLAGE: the savings account this reserve goes to.
+  // Deleting the account keeps the plan entry (SetNull).
+  savingsAccountId String?
+  savingsAccount   SavingsAccount? @relation(fields: [savingsAccountId], references: [id], onDelete: SetNull)
+  // The deposit this reserve became on its savings account (at most one).
+  savingsDeposit   TagesgeldEntry?
+
   @@index([columnId])
   @@index([monthId])
+  @@index([savingsAccountId])
 }
 
 // Eine frei benennbare Ausgaben-Spalte eines Monats (oder der Vorlage), z. B.
@@ -568,6 +576,8 @@ model SavingsAccount {
   householdId String
   household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
   blocks      TagesgeldBlock[]
+  // Plan reserves (Entry, section RUECKLAGE) that go to this account.
+  reserves    Entry[]
 
   // LEGACY (expand/contract), siehe Month.userId.
   userId String?
@@ -591,13 +601,24 @@ model TagesgeldBlock {
 }
 
 model TagesgeldEntry {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   label     String
-  amount    Decimal  @db.Decimal(12, 2)
+  amount    Decimal   @db.Decimal(12, 2)
   formula   String? // optionale Rechenformel, analog zu Entry.formula
   year      Int? // nur für EINNAHMEN relevant (Jahresfilter); sonst null
-  position  Int      @default(0)
-  createdAt DateTime @default(now())
+  // Day of the movement (session S4). Null for entries typed in before, which
+  // only know their year; the list shows those under the year.
+  date      DateTime? @db.Date
+  position  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  // A deposit that came from a plan reserve (Entry, RUECKLAGE). Unique: one
+  // deposit per reserve and month. The plan entry may go, the money stays.
+  sourceEntryId String? @unique
+  sourceEntry   Entry?  @relation(fields: [sourceEntryId], references: [id], onDelete: SetNull)
+  // Booked by the app from a bank booking linked to the reserve (not by a
+  // tap). Only these are corrected or removed when the link goes away.
+  fromBank      Boolean @default(false)
 
   blockId String
   block   TagesgeldBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)

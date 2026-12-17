@@ -17,6 +17,7 @@ import {
   type YearMonth,
 } from "@/lib/entry-match";
 import { actualAmount, merchantKey } from "@/lib/transaction-rules";
+import { bookLinkedDeposits } from "@/lib/savings-deposits";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -112,6 +113,13 @@ export function learnedOffset(bookingDate: Date, chosen: YearMonth): number {
  * transactions got linked.
  */
 export async function linkEntries(db: Db, householdId: string): Promise<number> {
+  const count = await linkTransactions(db, householdId);
+  // Reserves with a savings account follow their bank bookings (S4).
+  await bookLinkedDeposits(db, householdId);
+  return count;
+}
+
+async function linkTransactions(db: Db, householdId: string): Promise<number> {
   await db.$executeRaw`
     UPDATE "Transaction" t SET "entryId" = NULL
     FROM "Entry" e

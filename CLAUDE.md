@@ -181,7 +181,14 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   der Übersichtskachel, nie die Rechnung. `targetAmount` nur für GOAL.
 - **`TagesgeldBlock`** `{ kind ∈ EINNAHMEN|AUSGABEN|ZURUECKGELEGT|CUSTOM }` —
   hängt am **Konto** (`accountId`), NICHT mehr am User.
-- **`TagesgeldEntry`**: `year` nur bei EINNAHMEN/AUSGABEN gesetzt.
+- **`TagesgeldEntry`**: `year` nur bei EINNAHMEN/AUSGABEN gesetzt. Since S4
+  also `date` (day of the movement; null for older year-only entries),
+  `sourceEntryId` (unique, the plan reserve it came from, SetNull) and
+  `fromBank` (booked by the app from a linked bank booking).
+- **`Entry.savingsAccountId`** (RUECKLAGE only, SetNull): the savings account
+  a plan reserve goes to. Copied by `buildCopy`; set via the chip in the
+  Rücklagen sheet (`ReserveAccountChip`, `setReserveAccount`) for this month,
+  later months and the Vorlage (same label).
 
 ## Kernlogik & Semantik (das Nicht-Offensichtliche)
 
@@ -234,6 +241,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Krypto) zählen NICHT in den Saldo.**
 - Einnahmen und Ausgaben laufen **pro Jahr** (gemeinsames `?year=`), Grenze =
   echtes aktuelles Jahr. Rücklagen + CUSTOM bleiben konto-gesamt (ohne Jahr).
+- **Account = one list (simplify S4, Edu 2026-12-17, nothing moved in the
+  DB):** the account page shows the balance with „Einzahlen"/„Abheben"
+  (Depot/Ziel: „Auszahlen"), then EINNAHMEN (+) and AUSGABEN (−) entries as
+  one list by month (`savings-movements.ts` pure, `savings-deposits.ts` DB,
+  actions in `savings-actions.ts`, UI `MovementList`/`MovementSheet`).
+  No year switcher, no „Rücklagen" block inside an account any more (not
+  created, existing rows untouched), no new own blocks; existing CUSTOM
+  blocks stay under „Weitere Werte". **Reserve → deposit (pick A):** the
+  account asks about this and last month's linked reserves („Eingezahlt",
+  `ReserveCard`, `bookReserve`); with bank data `linkEntries` books them by
+  itself (`bookLinkedDeposits`: amount = linked bookings, removed again when
+  the link goes, a tapped deposit is never touched). A deposit counts as
+  paid for the reserve's pill (`EntryView.paid` = max(bank, deposit)).
 - **Sparen-UI (Session 7, Edu's pick B, `src/components/savings/`):** Übersicht
   = Kachel-Raster (Icon je Typ, Name, Saldo, Untertitel), **ohne Verlaufslinie
   und ohne Prozente** (Einträge sind von Hand, ein Depot stiege nur). Untertitel
@@ -242,9 +262,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `TagesgeldEntry` hat kein Monatsfeld, also `createdAt`, Berliner Zeit), sonst
   das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
   „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen legt an und öffnet
-  das Konto. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), die
-  Blöcke als Kacheln → Sheet mit den Einträgen (`SavingsBlockTile`), unten
-  „Konto" mit Name (Stift), Art, Löschen.
+  das Konto. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
+  S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (Stift), Art,
+  Löschen.
 
 **`src/lib/calc.ts`** (client-sicher, **kein** Prisma-Import!)
 - Betragsfelder verstehen **Excel-Formeln**: `=60+30`, `100/4`, `(60+40)*2`.
@@ -653,7 +673,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
 | `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
-| `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand, Blöcke als Kacheln → Sheet, Name/Art/Löschen, `?year=` |
+| `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Name/Art/Löschen |
 | `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
