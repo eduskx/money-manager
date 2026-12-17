@@ -14,12 +14,14 @@ import { auth, signIn, signOut } from "@/auth";
 import { parseAmount, readAmountInput } from "@/lib/calc";
 import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
-  importMonthFromTemplate,
+  createFirstPlan,
+  createMonth,
   isMonthAfter,
   MAX_EXPENSE_COLUMNS,
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
+import { FIRST_PLAN_INCOME_LABEL, parseFirstPlan, type FirstPlanState } from "@/lib/first-plan";
 import {
   isSavingsAccountType,
   MAX_SAVINGS_TARGET,
@@ -506,10 +508,11 @@ export async function deleteEntry(formData: FormData) {
 // Monat erzeugen / Löschen / Zurücksetzen
 // ---------------------------------------------------------------------------
 
-// „Vorlage importieren": erzeugt den angezeigten Monat aus der Vorlage. Das
-// ist seit dem Umbau der EINZIGE Weg, auf dem ein Monat entsteht – bloßes
-// Durchblättern legt nichts mehr an.
-export async function importTemplate(formData: FormData) {
+// Creates the shown month: by default a copy of the previous month's plan
+// ("Plan von November übernehmen"), with `source=standard` from the standard
+// plan. This is the ONLY way a month comes into existence; browsing creates
+// nothing.
+export async function createMonthPlan(formData: FormData) {
   const ctx = await requireEditableHousehold();
   if (!ctx) return;
 
@@ -531,18 +534,43 @@ export async function importTemplate(formData: FormData) {
   // wer die Anfrage von Hand schickt, umgeht jede Oberfläche.
   if (isMonthAfter(year, month, maxSelectableMonth())) return;
 
-  await importMonthFromTemplate(
+  await createMonth(
     { householdId: ctx.household.id, userId: ctx.userId },
     year,
     month,
+    formData.get("source") === "standard" ? "standard" : "previous",
   );
   // Waiting transactions of this month can now find their columns.
   await categorizeInbox(prisma, ctx.household.id);
   revalidateBudget();
 }
 
+// Onboarding: the guided first plan. Writes income + chosen categories into
+// the standard plan and creates the current month from it, then opens Start.
+// A household that already has a plan is sent to the budget unchanged.
+export async function setupFirstPlan(
+  _prev: FirstPlanState,
+  formData: FormData,
+): Promise<FirstPlanState> {
+  const ctx = await requireEditableHousehold();
+  if (!ctx) return { status: "error", field: "form", message: "Du kannst in diesem Haushalt nichts anlegen." };
+
+  const plan = parseFirstPlan(formData);
+  if ("status" in plan) return plan;
+
+  const now = new Date();
+  const created = await createFirstPlan(
+    { householdId: ctx.household.id, userId: ctx.userId },
+    { income: { label: FIRST_PLAN_INCOME_LABEL, amount: plan.income }, categories: plan.categories },
+    { year: now.getFullYear(), month: now.getMonth() + 1 },
+  );
+  if (created) await categorizeInbox(prisma, ctx.household.id);
+  revalidateBudget();
+  redirect(created ? "/dashboard" : "/dashboard/budget");
+}
+
 // Alle Monate löschen (Vorlage bleibt) und zum echten aktuellen Monat gehen.
-// Dort steht danach „Vorlage importieren" – automatisch neu erzeugt wird
+// Dort steht danach „Plan übernehmen" – automatisch neu erzeugt wird
 // nichts mehr.
 export async function deleteAllMonths() {
   const ctx = await requireEditableHousehold();
@@ -558,7 +586,7 @@ export async function deleteAllMonths() {
 }
 
 // Den gerade angezeigten Monat löschen. Man BLEIBT auf dem Monat – der zeigt
-// danach wieder „Vorlage importieren". Deshalb bewusst kein Redirect: Ohne
+// danach wieder „Plan übernehmen". Deshalb bewusst kein Redirect: Ohne
 // ihn rendert die Seite unter derselben URL neu, und genau das ist gewollt.
 export async function deleteCurrentMonth(formData: FormData) {
   const ctx = await requireEditableHousehold();

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
@@ -18,11 +17,10 @@ import { hasTransactions, loadMonthActuals } from "@/lib/transactions";
 import { berlinToday } from "@/lib/entry-pill";
 import { BudgetBoard } from "@/components/BudgetBoard";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { ImportTemplateTile } from "@/components/ImportTemplateTile";
+import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
-import { buttonClasses } from "@/components/ui";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 
 const monthYear = new Intl.DateTimeFormat("de-DE", {
@@ -31,8 +29,8 @@ const monthYear = new Intl.DateTimeFormat("de-DE", {
 });
 
 // Der Budget-Tab: der Monat zum Bearbeiten (Einnahmen, Ausgaben-Spalten,
-// Saldo). Der Monat kommt aus dem Monats-Chip im Kopf (?y=&m=), die Vorlage
-// hängt als Unterseite daran.
+// Saldo). Der Monat kommt aus dem Monats-Chip im Kopf (?y=&m=), neue Monate
+// übernehmen den Plan des Vormonats (Standardplan liegt im Profil).
 // searchParams ist in Next 16 asynchron.
 export default async function BudgetPage({
   searchParams,
@@ -62,7 +60,7 @@ export default async function BudgetPage({
   // Monat und Kette holen.
   //
   // `budgetMonth` kann null sein: Ein Monat existiert erst, wenn der Nutzer
-  // auf „Vorlage importieren" geklickt hat. Bloßes Durchblättern legt nichts
+  // ihn über „Plan übernehmen" angelegt hat. Bloßes Durchblättern legt nichts
   // mehr an.
   //
   // Die Kette hängt nur am Haushalt, nicht am Monat – sie läuft deshalb schon
@@ -154,31 +152,22 @@ export default async function BudgetPage({
               tracking={{ month: { year, month }, today: berlinToday(now), active }}
             />
           ) : (
-            <ImportTemplateTile year={year} month={month} />
+            <EmptyMonthTile householdId={household.id} year={year} month={month} />
           )}
         </div>
         </ReadOnlyScope>
-
-        {/* Die Vorlage gehört zum Budget (Prototyp C): Grundlage für jeden
-            neuen Monat. */}
-        <Link
-          href="/dashboard/vorlage"
-          className={buttonClasses({ variant: "outline", size: "lg", block: true, className: "mt-6 lg:mx-auto lg:max-w-sm" })}
-        >
-          Vorlage bearbeiten
-        </Link>
 
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
         {/* Löschoptionen – bewusst dezent und vom Rest abgesetzt. Nur zu
             sehen, wenn es etwas zu löschen gibt: Auf einem leeren Monat wäre
             „Diesen Monat löschen" ein Knopf ohne Wirkung. */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
           {budgetMonth && (
             <form action={deleteCurrentMonth}>
               <input type="hidden" name="year" value={year} />
               <input type="hidden" name="month" value={month} />
               <ConfirmSubmit
-                message={`„${monthYear.format(new Date(year, month - 1))}“ wirklich löschen? Alle Einträge dieses Monats gehen verloren. Du bleibst auf dem Monat und kannst die Vorlage neu importieren.`}
+                message={`„${monthYear.format(new Date(year, month - 1))}“ wirklich löschen? Alle Einträge dieses Monats gehen verloren. Du bleibst auf dem Monat und kannst den Plan neu übernehmen.`}
                 className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
               >
                 Diesen Monat löschen
@@ -189,7 +178,7 @@ export default async function BudgetPage({
           {generatedKeys.length > 0 && (
             <form action={deleteAllMonths}>
               <ConfirmSubmit
-                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren – die Vorlage bleibt. Jeder Monat zeigt danach wieder „Vorlage importieren“; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
+                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren, der Standardplan bleibt. Jeder Monat ist danach wieder leer; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
                 className="rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400"
               >
                 Alle Monate löschen
