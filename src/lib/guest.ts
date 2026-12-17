@@ -139,7 +139,7 @@ export async function deleteExpiredGuests(): Promise<number> {
 // Ausgaben-Spalten, ein echter Vormonats-Übertrag, eine gespeicherte Formel,
 // ein Sparkonto mit Jahres-Blöcken und ein saldoneutraler CUSTOM-Block.
 
-type SeedEntry = { label: string; amount: number; formula?: string };
+type SeedEntry = { label: string; amount: number; formula?: string; dueDay?: number };
 type SeedColumn = { name: string; entries: SeedEntry[] };
 type SeedMonth = {
   year: number | null; // null => Vorlage
@@ -152,14 +152,14 @@ type SeedMonth = {
 
 // Die Fixkosten sind in Vorlage und Vormonat gleich – deshalb einmal hier.
 const FIXKOSTEN: SeedEntry[] = [
-  { label: "Miete", amount: 890 },
-  { label: "Strom", amount: 62 },
-  { label: "Internet", amount: 39.99 },
-  { label: "Handyvertrag", amount: 12.99 },
-  { label: "Deutschlandticket", amount: 58 },
+  { label: "Miete", amount: 890, dueDay: 1 },
+  { label: "Strom", amount: 62, dueDay: 2 },
+  { label: "Internet", amount: 39.99, dueDay: 15 },
+  { label: "Handyvertrag", amount: 12.99, dueDay: 20 },
+  { label: "Deutschlandticket", amount: 58, dueDay: 28 },
   { label: "Fitnessstudio", amount: 29.9 },
-  { label: "Netflix", amount: 13.99 },
-  { label: "Spotify", amount: 10.99 },
+  { label: "Netflix", amount: 13.99, dueDay: 3 },
+  { label: "Spotify", amount: 10.99, dueDay: 3 },
 ];
 
 function demoMonths(): SeedMonth[] {
@@ -272,6 +272,7 @@ async function createMonth(
         label: e.label,
         amount: new Prisma.Decimal(e.amount),
         formula: e.formula ?? null,
+        dueDay: e.dueDay ?? null,
         position: i,
       })),
       ...seed.ruecklagen.map((e, i) => ({
@@ -280,6 +281,7 @@ async function createMonth(
         label: e.label,
         amount: new Prisma.Decimal(e.amount),
         formula: e.formula ?? null,
+        dueDay: e.dueDay ?? null,
         position: i,
       })),
     ],
@@ -300,6 +302,7 @@ async function createMonth(
         label: e.label,
         amount: new Prisma.Decimal(e.amount),
         formula: e.formula ?? null,
+        dueDay: e.dueDay ?? null,
         position: j,
       })),
     });

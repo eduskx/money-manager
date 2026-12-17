@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
@@ -37,6 +38,7 @@ export function SectionTile({
   share,
   carry = null,
   carryLabel = "Vormonat",
+  tracking = null,
 }: {
   section: keyof typeof SECTIONS;
   monthId: string;
@@ -47,6 +49,7 @@ export function SectionTile({
   share?: number;
   carry?: number | null;
   carryLabel?: string;
+  tracking?: EntryTracking;
 }) {
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor } = SECTIONS[section];
@@ -87,7 +90,7 @@ export function SectionTile({
               <span className="h-9 w-9 shrink-0" aria-hidden />
             </div>
           )}
-          <BudgetColumn section={section} entries={entries} monthId={monthId} />
+          <BudgetColumn section={section} entries={entries} monthId={monthId} tracking={tracking} />
         </div>
       </Sheet>
     </>

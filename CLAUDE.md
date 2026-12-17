@@ -349,7 +349,24 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   learns offset 1; the rule applies it only from the 15th on (a late payment
   on the 3rd stays in its month).
 - `entryStatus` (paid / partial / open / overdue; overdue only with a due
-  day) and `openAmount` are ready for the UI (session A2).
+  day) and `openAmount`. `EntryView.paid` = linked money (`loadMonthView`).
+- **UI (session A2, Edu chose variant C, 2026-12-17):** `EntryStatusPill`
+  under each entry's amount (`EntryRow` `status` slot), text/tone from
+  `entryPill` (`entry-pill.ts`): bezahlt / eingegangen (positive),
+  überfällig / noch nicht da (warning), „fällig am 20.", „x € offen",
+  „offen". Paid/overdue only when the household has transactions
+  (`tracking.active`); the Vorlage and households without bank data show
+  „fällig am X." or „Termin". A tap opens the due-day sheet (1–31, „Kein
+  fester Termin", „Erkannt an <matchKey>"); `setEntryDueDay` sets the day
+  on the entry, the Vorlage and every LATER month's entry of the same
+  section + label, then re-runs `categorizeInbox`.
+- **Start with bank data** (mock S): the ring is `monthForecast`
+  (`forecast.ts`): carry + max(plan, actual) income − Σ per column
+  max(plan, actual) − max(plan, actual) Rücklagen ("nach allen noch
+  offenen Posten"). Tiles Eingegangen · Ausgegeben · Noch offen; „Demnächst
+  fällig" (`dueItems`: unpaid items with a due day, overdue first, 3 rows +
+  „Alle N"). Without any transactions Start stays plan-only (Einnahmen ·
+  Ausgegeben · Verplant). The guest seed sets due days on its Fixkosten.
 
 **Reconciliation (session 9, `src/lib/reconcile.ts` pure,
 `src/lib/transaction-reconcile.ts` DB)** — runs inside `insertTransactions`,
@@ -573,7 +590,8 @@ kein `bg-gray-50`, kein `emerald`.
   Ausgabegeld), sondern als Zeile „laut Budget-Plan" mit Ist daneben. Der
   Betrag unter dem Ring folgt `User.freeAmountPeriod` (DAY | WEEK, Profil >
   Darstellung, am Konto wie die Farbwelt), Rechnung in `free-amount.ts`
-  (Woche = Tag × 7, höchstens der freie Betrag). Das Wort „Verplant" bleibt.
+  (Woche = Tag × 7, höchstens der freie Betrag). Das Wort „Verplant" bleibt
+  (nur ohne Bankdaten; mit Bankdaten steht dort „Noch offen", Session A2).
 
 ## Design-System (Prototyp Richtung C · Fokus)
 

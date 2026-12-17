@@ -19,7 +19,9 @@ import {
 } from "@/lib/month";
 import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
 import { hasRole } from "@/lib/household-roles";
-import { loadInbox, loadMonthActuals } from "@/lib/transactions";
+import { hasTransactions, loadInbox, loadMonthActuals } from "@/lib/transactions";
+import { dueItems, monthForecast, type DueItem } from "@/lib/forecast";
+import { berlinToday } from "@/lib/entry-pill";
 import { InboxList } from "@/components/transactions/InboxList";
 import { ImportTemplateTile } from "@/components/ImportTemplateTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
@@ -54,10 +56,11 @@ export default async function StartPage({
     loadMonthChain(household.id, household.carryOver),
     templateHasEntries(household.id),
   ]);
-  const [view, actuals, inbox] = await Promise.all([
+  const [view, actuals, inbox, active] = await Promise.all([
     budgetMonth ? loadMonthView(budgetMonth.id) : null,
     budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
     loadInbox(household.id, 1),
+    hasTransactions(household.id),
   ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
@@ -100,24 +103,102 @@ export default async function StartPage({
           </div>
         </ReadOnlyScope>
       ) : (
+        <StartBody
+          selected={selected}
+          view={view}
+          comp={comp}
+          actuals={actuals}
+          active={active}
+          inbox={inbox}
+          readOnly={!hasRole(household.role, "EDITOR")}
+          freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
+          now={now}
+        />
+      )}
+    </div>
+  );
+}
+
+type View = NonNullable<Awaited<ReturnType<typeof loadMonthView>>>;
+type Comp = NonNullable<ReturnType<Awaited<ReturnType<typeof loadMonthChain>>["get"]>>;
+
+/**
+ * The month at a glance. With bank data (`active`) the ring is honest:
+ * money that came in or is still expected, minus what was spent and what
+ * the plan still has to pay (monthForecast). Without bank data it shows
+ * the plan, as before.
+ */
+function StartBody({
+  selected,
+  view,
+  comp,
+  actuals,
+  active,
+  inbox,
+  readOnly,
+  freeAmountPeriod,
+  now,
+}: {
+  selected: { year: number; month: number };
+  view: View;
+  comp: Comp;
+  actuals: Awaited<ReturnType<typeof loadMonthActuals>> | null;
+  active: boolean;
+  inbox: Awaited<ReturnType<typeof loadInbox>>;
+  readOnly: boolean;
+  freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
+  now: Date;
+}) {
+  const forecast = monthForecast({
+    carry: comp.carry,
+    planIncome: comp.income - comp.carry,
+    actualIncome: actuals?.income ?? 0,
+    columns: view.columns.map((c) => ({ plan: columnPlan(c), actual: actuals?.byColumn[c.id] ?? 0 })),
+    planRuecklagen: comp.ruecklagen,
+    actualRuecklagen: actuals?.ruecklagen ?? 0,
+  });
+  const free = active ? forecast.free : comp.restbetrag;
+  const income = active ? forecast.expectedIncome : comp.income;
+  const committed = active ? forecast.committed : comp.ausgaben + comp.ruecklagen;
+  const due = active
+    ? dueItems(
+        [...view.ruecklagen, ...view.columns.flatMap((c) => (c.budgetLimit === null ? c.entries : []))],
+        selected,
+        new Date(`${berlinToday(now)}T00:00:00Z`),
+      )
+    : [];
+
+  return (
         <div className="lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
           <section aria-label="Monat auf einen Blick" className="lg:rounded-card lg:bg-surface lg:p-6">
             <Hero
-              income={comp.income}
-              planned={comp.ausgaben + comp.ruecklagen}
-              free={comp.restbetrag}
-              perPeriod={freeAmountPer(comp.restbetrag, daysLeftInMonth(selected, now), user?.freeAmountPeriod ?? "DAY")}
+              income={income}
+              planned={committed}
+              free={free}
+              perPeriod={freeAmountPer(free, daysLeftInMonth(selected, now), freeAmountPeriod)}
             />
+            {active && (
+              <p className="mt-2 text-center text-caption text-muted">nach allen noch offenen Posten</p>
+            )}
             <div className="mt-5 grid grid-cols-3 gap-2">
-              <StatTile label="Einnahmen" value={formatEuro(comp.income)} className="lg:bg-sunken" />
+              {active ? (
+                <StatTile label="Eingegangen" value={formatEuro(forecast.received)} className="lg:bg-sunken" />
+              ) : (
+                <StatTile label="Einnahmen" value={formatEuro(comp.income)} className="lg:bg-sunken" />
+              )}
               <StatTile label="Ausgegeben" value={formatEuro(actuals?.expenses ?? 0)} className="lg:bg-sunken" />
-              <StatTile
-                label="Verplant"
-                value={comp.income > 0 ? `${Math.round(((comp.ausgaben + comp.ruecklagen) / comp.income) * 100)} %` : "–"}
-                className="lg:bg-sunken"
-              />
+              {active ? (
+                <StatTile label="Noch offen" value={formatEuro(forecast.open)} className="lg:bg-sunken" />
+              ) : (
+                <StatTile
+                  label="Verplant"
+                  value={comp.income > 0 ? `${Math.round(((comp.ausgaben + comp.ruecklagen) / comp.income) * 100)} %` : "–"}
+                  className="lg:bg-sunken"
+                />
+              )}
             </div>
-            <InboxTeaser items={inbox.items} total={inbox.total} readOnly={!hasRole(household.role, "EDITOR")} />
+            <InboxTeaser items={inbox.items} total={inbox.total} readOnly={readOnly} />
+            <DueSoon items={due} href={`/dashboard/budget${monthQuery(selected)}`} />
           </section>
 
           <section aria-labelledby="plan-heading" className="mt-6 lg:mt-0">
@@ -150,7 +231,57 @@ export default async function StartPage({
             </Card>
           </section>
         </div>
-      )}
+  );
+}
+
+/**
+ * Plan items still to pay, overdue first (mock S, 2026-12-17). Three rows,
+ * the rest behind "Alle N" in the Budget. Hidden when nothing is due.
+ */
+function DueSoon({ items, href }: { items: DueItem[]; href: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-5">
+      <div className="mx-1 mb-2 flex items-center justify-between">
+        <h2 className="text-body font-bold">Demnächst fällig</h2>
+        {items.length > 3 && (
+          <Link
+            href={href}
+            className={cx("flex min-h-11 items-center rounded-field px-2 text-callout font-semibold text-accent hover:bg-sunken", focusRing)}
+          >
+            Alle {items.length}
+          </Link>
+        )}
+      </div>
+      <Card padding="none" className="flex flex-col divide-y divide-line px-[18px] py-1">
+        {items.slice(0, 3).map((item) => (
+          <DueRow key={item.id} item={item} />
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+function DueRow({ item }: { item: DueItem }) {
+  const overdue = item.status === "overdue";
+  return (
+    <div className="flex min-w-0 items-center gap-3 py-2.5">
+      <span
+        aria-hidden
+        className={cx(
+          "grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-micro font-extrabold",
+          overdue ? "border-warning text-warning" : "border-faint",
+        )}
+      >
+        {overdue ? "!" : null}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-body">{item.label}</div>
+        <div className={cx("text-caption", overdue ? "text-warning" : "text-muted")}>
+          {overdue ? `überfällig seit dem ${item.dueDay}.` : `fällig am ${item.dueDay}.`}
+        </div>
+      </div>
+      <span className="shrink-0 text-body tabular-nums">{formatEuro(item.open)}</span>
     </div>
   );
 }

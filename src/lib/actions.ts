@@ -442,6 +442,49 @@ export async function updateEntry(formData: FormData) {
   revalidateBudget();
 }
 
+const dueDaySchema = z.union([z.literal(""), z.coerce.number().int().min(1).max(31)]);
+
+/**
+ * Sets (or clears, with an empty value) the day an entry is due. "Jeden
+ * Monat fällig": the same item (same section and label) in the Vorlage and
+ * in every later month gets the day too, so the next import knows it.
+ * Afterwards the inbox runs again: a booking that now counts as paid early
+ * for next month finds its place.
+ */
+export async function setEntryDueDay(formData: FormData) {
+  const userId = await requireUserId();
+  const id = String(formData.get("id") ?? "");
+  const parsed = dueDaySchema.safeParse(formData.get("day") ?? "");
+  if (!id || !parsed.success) return;
+  const dueDay = parsed.data === "" ? null : parsed.data;
+
+  const entry = await prisma.entry.findFirst({
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
+    select: { id: true, label: true, section: true, month: { select: { householdId: true, year: true, month: true } } },
+  });
+  if (!entry) return;
+  const { householdId, year, month } = entry.month;
+  const later =
+    year !== null && month !== null
+      ? [{ year: { gt: year } }, { year, month: { gt: month } }]
+      : [];
+
+  await prisma.$transaction(async (db) => {
+    await db.entry.update({ where: { id: entry.id }, data: { dueDay } });
+    await db.entry.updateMany({
+      where: {
+        id: { not: entry.id },
+        section: entry.section,
+        label: { equals: entry.label, mode: "insensitive" },
+        month: { householdId, OR: [{ isTemplate: true }, ...later] },
+      },
+      data: { dueDay },
+    });
+    await categorizeInbox(db, householdId);
+  });
+  revalidateBudget();
+}
+
 export async function deleteEntry(formData: FormData) {
   const userId = await requireUserId();
 

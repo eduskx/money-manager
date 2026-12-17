@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import { deleteExpenseColumn, renameExpenseColumn, setColumnLimit } from "@/lib/actions";
 import { formatAmountInput, formatEuro } from "@/lib/format";
@@ -14,6 +15,7 @@ import { IconTrash } from "@/components/icons";
 import { ProgressBar, ProgressRing, SegmentedControl, Sheet } from "@/components/ui";
 
 import { ColumnLimitField } from "./ColumnLimitField";
+import { EntryStatusPill } from "./EntryStatusPill";
 import { columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
@@ -36,6 +38,7 @@ export function ExpenseColumnTile({
   plan,
   actual,
   income,
+  tracking = null,
 }: {
   monthId: string;
   column: { id: string; name: string; budgetLimit: number | null; entries: EntryView[] };
@@ -43,6 +46,7 @@ export function ExpenseColumnTile({
   plan: number;
   actual?: number;
   income: number;
+  tracking?: EntryTracking;
 }) {
   const [open, setOpen] = useState(false);
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
@@ -171,6 +175,7 @@ export function ExpenseColumnTile({
                   label={e.label}
                   amount={e.amount}
                   formula={e.formula}
+                  status={<EntryStatusPill entry={e} tracking={tracking} />}
                 />
               ))}
             </div>
