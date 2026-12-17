@@ -21,8 +21,8 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { changeRuleTarget, removeRule, undoRemoveRule } from "@/lib/category-rule-actions";
-import { loadRules } from "@/lib/category-rules";
-import { applyRules } from "@/lib/transactions";
+import { loadRule, loadRules } from "@/lib/category-rules";
+import { applyRules, loadRuleTransactions } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";
 
 async function createUser(name: string) {
@@ -154,6 +154,23 @@ describe("rules page", () => {
 
     await undoRemoveRule(deleted!);
     expect(await prisma.categoryRule.count({ where: { householdId: home.id, key: "rewe" } })).toBe(1);
+  });
+
+  it("lists only what the rule assigned, by month, never across households", async () => {
+    const { home, rule, a, b, manual } = await setup();
+    const groups = await loadRuleTransactions(home.id, rule.id);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ year: 2026, month: 3 });
+    expect(groups[0].columns?.map((c) => c.name)).toEqual(["Fixkosten", "Essen"]);
+    expect(groups[0].items.map((t) => t.id)).toEqual([b.id, a.id]);
+    expect(groups[0].items.some((t) => t.id === manual.id)).toBe(false);
+
+    const found = await loadRule(home.id, rule.id);
+    expect(found?.rule).toMatchObject({ label: "REWE", count: 2 });
+
+    const other = await createHousehold("Fremd", []);
+    expect(await loadRule(other.id, rule.id)).toBeNull();
+    expect(await loadRuleTransactions(other.id, rule.id)).toEqual([]);
   });
 
   it("a viewer or another household changes nothing", async () => {

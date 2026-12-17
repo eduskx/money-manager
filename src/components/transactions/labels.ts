@@ -26,6 +26,13 @@ export function formatShortDay(iso: string): string {
   return shortDayFormat.format(new Date(`${iso}T00:00:00Z`));
 }
 
+const monthNameFormat = new Intl.DateTimeFormat("de-DE", { month: "long" });
+
+/** 12 → "Dezember" (the year is in the month chip). */
+export function formatMonthName(month: number): string {
+  return monthNameFormat.format(new Date(2000, month - 1));
+}
+
 export function formatMonth(year: number, month: number): string {
   return monthFormat.format(new Date(year, month - 1));
 }
@@ -39,5 +46,6 @@ export function choiceLabel(choice: ManualChoice, columns: readonly ColumnOption
 /** Signed money for lists: "+2.450,00 €" for income, "−3,20 €" for spending. */
 export function formatSigned(amount: number, currency: string): string {
   const abs = new Intl.NumberFormat("de-DE", { style: "currency", currency }).format(Math.abs(amount));
+  if (amount === 0) return abs;
   return amount > 0 ? `+${abs}` : `−${abs}`;
 }

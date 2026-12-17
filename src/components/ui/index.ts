@@ -3,6 +3,7 @@
 export { Button, buttonClasses, focusRing } from "./Button";
 export type { ButtonSize, ButtonVariant } from "./Button";
 export { Card, StatTile } from "./Card";
+export { LinkRow, LinkRows } from "./LinkRow";
 export { Chip, SegmentedControl } from "./Chip";
 export { AmountField, TextField } from "./Field";
 export { ProgressBar, ProgressRing } from "./Progress";

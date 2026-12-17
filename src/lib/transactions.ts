@@ -611,6 +611,52 @@ export async function loadMonthTransactions(
   return rows.map(toView);
 }
 
+/** The transactions of one month on a rule's detail page. */
+export type RuleTransactionGroup = {
+  year: number;
+  month: number;
+  /** Columns of that budget month (to move a row), null if it does not exist. */
+  columns: ColumnOption[] | null;
+  items: TransactionView[];
+};
+
+/**
+ * What a rule assigned (`ruleId`, the same rows its count shows), grouped by
+ * the month they count for (booking month when ignored), newest first.
+ */
+export async function loadRuleTransactions(householdId: string, ruleId: string): Promise<RuleTransactionGroup[]> {
+  const rows = await prisma.transaction.findMany({
+    where: { householdId, ruleId, matchedToId: null },
+    orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
+    take: 500,
+    select: { ...VIEW_SELECT, month: { select: { year: true, month: true } } },
+  });
+  const groups = new Map<string, RuleTransactionGroup>();
+  for (const r of rows) {
+    // Template rows never carry transactions, so a month here has a year.
+    const { year, month } =
+      r.month?.year != null && r.month.month != null
+        ? { year: r.month.year, month: r.month.month }
+        : monthOfDate(r.bookingDate);
+    const key = `${year}-${month}`;
+    const group: RuleTransactionGroup = groups.get(key) ?? { year, month, columns: null, items: [] };
+    group.items.push(toView(r));
+    groups.set(key, group);
+  }
+  const list = Array.from(groups.values()).sort((a, b) => b.year - a.year || b.month - a.month);
+  if (list.length === 0) return list;
+  const months = await prisma.month.findMany({
+    where: { householdId, isTemplate: false, OR: list.map(({ year, month }) => ({ year, month })) },
+    select: {
+      year: true,
+      month: true,
+      columns: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+    },
+  });
+  const columnsByKey = new Map(months.map((m) => [`${m.year}-${m.month}`, m.columns]));
+  return list.map((g) => ({ ...g, columns: columnsByKey.get(`${g.year}-${g.month}`) ?? null }));
+}
+
 /** True once the household has any transaction (for empty states). */
 export async function hasTransactions(householdId: string): Promise<boolean> {
   return (await prisma.transaction.count({ where: { householdId }, take: 1 })) > 0;

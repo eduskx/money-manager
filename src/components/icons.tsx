@@ -211,3 +211,13 @@ export function IconInfo({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function IconBank({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m3 9 9-5 9 5" />
+      <path d="M4 20h16" />
+      <path d="M6 10v7M10 10v7M14 10v7M18 10v7" />
+    </svg>
+  );
+}
