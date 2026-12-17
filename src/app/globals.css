@@ -94,37 +94,7 @@
   --saldo: #ececee;
   --on-saldo: #111113;
   --line: #26262a;
-  --line-soft: #1d1d20;
-}
-
-/* --- Indigo (Standard) --- */
-:root[data-palette="indigo"] {
-  --canvas: #f4f4fb;
-  --surface: #ffffff;
-  --sunken: #eeeef9;
-  --ink: #16162b;
-  --muted: #5f5f7d;
-  --faint: #9595ad;
-  --accent: #4b46d6;
-  --on-accent: #ffffff;
-  --saldo: #4b46d6;
-  --on-saldo: #ffffff;
-  --line: #e2e2f2;
-  --line-soft: #eeeef9;
-}
-:root[data-palette="indigo"].dark {
-  --canvas: #0d0d1a;
-  --surface: #161628;
-  --sunken: #1c1c33;
-  --ink: #e9e9f6;
-  --muted: #9d9dba;
-  --faint: #71718c;
-  --accent: #7b76f0;
-  --on-accent: #0d0d1a;
-  --saldo: #7b76f0;
-  --on-saldo: #0d0d1a;
-  --line: #26264a;
-  --line-soft: #1d1d38;
+  --line-soft: #1b1b1e;
 }
 
 /* --- Marine: tiefes Navy, ruhig und seriös --- */
@@ -154,130 +124,146 @@
   --saldo: #6ba3dd;
   --on-saldo: #08131f;
   --line: #1f2e3d;
-  --line-soft: #182430;
+  --line-soft: #15202c;
 }
 
-/* --- Salbei: gedecktes Grün, weich --- */
-:root[data-palette="salbei"] {
-  --canvas: #f3f6f2;
-  --surface: #ffffff;
-  --sunken: #edf2ea;
-  --ink: #17211a;
-  --muted: #5d6b5f;
-  --faint: #94a396;
-  --accent: #4a7c59;
-  --on-accent: #ffffff;
-  --saldo: #4a7c59;
-  --on-saldo: #ffffff;
-  --line: #dfe7dc;
-  --line-soft: #edf2ea;
-}
-:root[data-palette="salbei"].dark {
-  --canvas: #0b110c;
-  --surface: #121a14;
-  --sunken: #17211a;
-  --ink: #e8f0e9;
-  --muted: #97a999;
-  --faint: #6e7f70;
-  --accent: #6faf80;
-  --on-accent: #08120a;
-  --saldo: #6faf80;
-  --on-saldo: #08120a;
-  --line: #223026;
-  --line-soft: #1a251d;
-}
-
-/* --- Pflaume: dunkles Violett auf hellem Lila --- */
-:root[data-palette="pflaume"] {
-  --canvas: #f8f3f8;
-  --surface: #ffffff;
-  --sunken: #f2e9f2;
-  --ink: #241726;
-  --muted: #6d5a6f;
-  --faint: #a08fa2;
-  --accent: #6d2c63;
-  --on-accent: #ffffff;
-  --saldo: #6d2c63;
-  --on-saldo: #ffffff;
-  --line: #e8dbe8;
-  --line-soft: #f2e9f2;
-}
-:root[data-palette="pflaume"].dark {
-  --canvas: #130d14;
-  --surface: #1c141d;
-  --sunken: #241a26;
-  --ink: #f0e6f1;
-  --muted: #a893aa;
-  --faint: #7d6a80;
-  --accent: #b061a4;
-  --on-accent: #110610;
-  --saldo: #b061a4;
-  --on-saldo: #110610;
-  --line: #2e2130;
-  --line-soft: #231927;
-}
-
-/* --- Sand: warme Neutraltöne, Espresso als Akzent --- */
-:root[data-palette="sand"] {
-  --canvas: #f6f4f0;
-  --surface: #ffffff;
-  --sunken: #f0ece5;
-  --ink: #201d18;
-  --muted: #6b6459;
-  --faint: #a09889;
-  --accent: #4a4136;
-  --on-accent: #ffffff;
-  --saldo: #4a4136;
-  --on-saldo: #ffffff;
-  --line: #e6e1d8;
-  --line-soft: #f0ece5;
-}
-:root[data-palette="sand"].dark {
-  --canvas: #121110;
-  --surface: #1b1917;
-  --sunken: #22201d;
-  --ink: #efeae2;
-  --muted: #a89f92;
-  --faint: #7d7568;
-  --accent: #cbb99a;
-  --on-accent: #191510;
-  --saldo: #cbb99a;
-  --on-saldo: #191510;
-  --line: #2c2925;
-  --line-soft: #211f1c;
-}
-
-/* --- Rosé: sanftes Beere/Rosa, warme Neutraltöne mit leichtem Rosa-Stich --- */
+/* --- Rosé: helles Rosa, sanfter Grund --- */
 :root[data-palette="rose"] {
-  --canvas: #fdf2f5;
+  --canvas: #fdf7f9;
   --surface: #ffffff;
-  --sunken: #fbe8ee;
-  --ink: #2a1720;
-  --muted: #7c5560;
-  --faint: #b28c98;
-  --accent: #c03a63;
+  --sunken: #f9edf1;
+  --ink: #2d1d24;
+  --muted: #7a5d67;
+  --faint: #b59aa3;
+  --accent: #b4506f;
   --on-accent: #ffffff;
-  --saldo: #c03a63;
+  --saldo: #b4506f;
   --on-saldo: #ffffff;
-  --line: #f3dbe3;
-  --line-soft: #fbedf1;
+  --line: #f2e2e8;
+  --line-soft: #f9edf1;
+  --positive: #2f7a55;
+  --warning: #9a5b1c;
 }
 :root[data-palette="rose"].dark {
-  --canvas: #160f13;
-  --surface: #20161b;
-  --sunken: #291d24;
-  --ink: #f4e6ec;
-  --muted: #bd97a4;
-  --faint: #8a6c78;
-  --accent: #ec7ba1;
-  --on-accent: #1b0d13;
-  --saldo: #ec7ba1;
-  --on-saldo: #1b0d13;
-  --line: #33222b;
-  --line-soft: #271a21;
+  --canvas: #1b1518;
+  --surface: #251c21;
+  --sunken: #2e242a;
+  --ink: #f6eaef;
+  --muted: #c4a6b1;
+  --faint: #8e737d;
+  --accent: #f2a9c0;
+  --on-accent: #2a1019;
+  --saldo: #f2a9c0;
+  --on-saldo: #2a1019;
+  --line: #3b2c33;
+  --line-soft: #2e242a;
+  --positive: #7fcfa2;
+  --warning: #e9b071;
 }
 
-/* Bedeutungs-Farben, die jede Welt teilt (Morgen/Abend setzt eigene, unten):
+/* --- Lavendel: weiches Lila, kühl und leise --- */
+:root[data-palette="lavendel"] {
+  --canvas: #f8f6fc;
+  --surface: #ffffff;
+  --sunken: #f0ecf8;
+  --ink: #221d33;
+  --muted: #645d7d;
+  --faint: #a29cb8;
+  --accent: #6e5bb5;
+  --on-accent: #ffffff;
+  --saldo: #6e5bb5;
+  --on-saldo: #ffffff;
+  --line: #e7e2f3;
+  --line-soft: #f0ecf8;
+  --positive: #2f7a55;
+  --warning: #9a5b1c;
+}
+:root[data-palette="lavendel"].dark {
+  --canvas: #16141f;
+  --surface: #1f1c2b;
+  --sunken: #272336;
+  --ink: #ece9f7;
+  --muted: #aaa3c5;
+  --faint: #7c7696;
+  --accent: #b7a9ee;
+  --on-accent: #1a1530;
+  --saldo: #b7a9ee;
+  --on-saldo: #1a1530;
+  --line: #332e45;
+  --line-soft: #272336;
+  --positive: #7fcfa2;
+  --warning: #e9b071;
+}
+
+/* --- Fjord: Schiefer-Blau, nordisch kühl --- */
+:root[data-palette="fjord"] {
+  --canvas: #f3f5f7;
+  --surface: #ffffff;
+  --sunken: #eaeef2;
+  --ink: #1b232c;
+  --muted: #5b6876;
+  --faint: #97a3af;
+  --accent: #46667f;
+  --on-accent: #ffffff;
+  --saldo: #46667f;
+  --on-saldo: #ffffff;
+  --line: #dfe5eb;
+  --line-soft: #eaeef2;
+  --positive: #2f7a55;
+  --warning: #9a5b1c;
+}
+:root[data-palette="fjord"].dark {
+  --canvas: #13181d;
+  --surface: #1b2128;
+  --sunken: #222a32;
+  --ink: #e6ebf0;
+  --muted: #9aa8b6;
+  --faint: #6f7c89;
+  --accent: #9cb8d2;
+  --on-accent: #0f1a24;
+  --saldo: #9cb8d2;
+  --on-saldo: #0f1a24;
+  --line: #2b343e;
+  --line-soft: #222a32;
+  --positive: #7fcfa2;
+  --warning: #e9b071;
+}
+
+/* --- Pfirsich: warmes Apricot, freundlich, nicht grell --- */
+:root[data-palette="pfirsich"] {
+  --canvas: #fcf7f3;
+  --surface: #fffdfb;
+  --sunken: #f7ede5;
+  --ink: #2e221b;
+  --muted: #75625a;
+  --faint: #ae9a8f;
+  --accent: #ad5d3f;
+  --on-accent: #ffffff;
+  --saldo: #ad5d3f;
+  --on-saldo: #ffffff;
+  --line: #efe1d6;
+  --line-soft: #f7ede5;
+  --positive: #2f7a55;
+  --warning: #8a5a14;
+}
+:root[data-palette="pfirsich"].dark {
+  --canvas: #1c1613;
+  --surface: #261e1a;
+  --sunken: #2f2621;
+  --ink: #f5ebe4;
+  --muted: #c1aa9d;
+  --faint: #8f7a6e;
+  --accent: #f3ab8c;
+  --on-accent: #2a140b;
+  --saldo: #f3ab8c;
+  --on-saldo: #2a140b;
+  --line: #3b2f29;
+  --line-soft: #2f2621;
+  --positive: #7fcfa2;
+  --warning: #e9c071;
+}
+
+/* Bedeutungs-Farben für Graphit und Marine (die übrigen Welten setzen eigene):
    --positive  Einnahmen, „im Plan", Erfolg
    --warning   Überzogen. Bewusst ein weiches Bernstein und NIE Alarm-Rot:
                Ein überzogenes Budget ist eine Info, kein Fehler. Rot bleibt
@@ -466,41 +452,96 @@
 .dark .swatch-graphit {
   background-color: #ececee;
 }
-.swatch-indigo {
-  background-color: #4b46d6;
-}
-.dark .swatch-indigo {
-  background-color: #7b76f0;
-}
 .swatch-marine {
   background-color: #1c3f66;
 }
 .dark .swatch-marine {
   background-color: #6ba3dd;
 }
-.swatch-salbei {
-  background-color: #4a7c59;
-}
-.dark .swatch-salbei {
-  background-color: #6faf80;
-}
-.swatch-pflaume {
-  background-color: #6d2c63;
-}
-.dark .swatch-pflaume {
-  background-color: #b061a4;
-}
-.swatch-sand {
-  background-color: #4a4136;
-}
-.dark .swatch-sand {
-  background-color: #cbb99a;
-}
 .swatch-rose {
-  background-color: #c03a63;
+  background-color: #b4506f;
 }
 .dark .swatch-rose {
-  background-color: #ec7ba1;
+  background-color: #f2a9c0;
+}
+.swatch-lavendel {
+  background-color: #6e5bb5;
+}
+.dark .swatch-lavendel {
+  background-color: #b7a9ee;
+}
+.swatch-fjord {
+  background-color: #46667f;
+}
+.dark .swatch-fjord {
+  background-color: #9cb8d2;
+}
+.swatch-pfirsich {
+  background-color: #ad5d3f;
+}
+.dark .swatch-pfirsich {
+  background-color: #f3ab8c;
+}
+
+/* Hintergrundmuster (Profil > Hintergrund, pro Gerät in localStorage).
+   Sie liegen NUR auf dem Seitenhintergrund (canvas), nie auf Kacheln.
+
+   Farbe kommt wieder nur aus einer Rolle: Die SVG-Kacheln sind schwarze
+   Masken, gefärbt wird mit var(--line). So passt jedes Muster ohne eigene
+   Farbwerte zu jeder Welt und zu hell/dunkel.
+
+   data-pattern sitzt auf <html> (Inline-Script im Root-Layout, nur gültige
+   Werte, „Ohne" = kein Attribut). Die Vorschau im Auswahl-Sheet setzt
+   dasselbe Attribut auf ihre Kacheln und nutzt dieselbe Variable. */
+[data-pattern="punkte"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Ccircle cx='9' cy='9' r='1.6' fill='%23000'/%3E%3C/svg%3E");
+}
+[data-pattern="karo"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23000' stroke-width='1' fill='none'/%3E%3C/svg%3E");
+}
+[data-pattern="wellen"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M0 10 Q10 2 20 10 T40 10' stroke='%23000' stroke-width='1.4' fill='none'/%3E%3C/svg%3E");
+}
+[data-pattern="diagonal"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M-2 16L16 -2M12 16L16 12M-2 2L2 -2' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+[data-pattern="plus"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M13 9v8M9 13h8' stroke='%23000' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+[data-pattern="rauten"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2L26 14 14 26 2 14z' stroke='%23000' stroke-width='1.1' fill='none'/%3E%3C/svg%3E");
+}
+[data-pattern="kreise"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='12' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3Ccircle cx='0' cy='0' r='6' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3Ccircle cx='44' cy='44' r='6' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3Ccircle cx='44' cy='0' r='6' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3Ccircle cx='0' cy='44' r='6' stroke='%23000' stroke-width='1.2' fill='none'/%3E%3C/svg%3E");
+}
+[data-pattern="terrazzo"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='%23000'%3E%3Cpath d='M8 10l5-2 2 4-5 2z'/%3E%3Cpath d='M38 6l4 1-1 4-4-2z'/%3E%3Ccircle cx='26' cy='24' r='2.2'/%3E%3Cpath d='M48 30l6 1-2 5-5-2z'/%3E%3Cpath d='M12 40l3-3 4 2-2 4z'/%3E%3Ccircle cx='34' cy='50' r='1.6'/%3E%3Ccircle cx='54' cy='14' r='1.3'/%3E%3Cpath d='M24 4l2 1-1 2z'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-pattern="sterne"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg fill='%23000'%3E%3Cpath d='M10 6l1.2 2.8L14 10l-2.8 1.2L10 14l-1.2-2.8L6 10l2.8-1.2z'/%3E%3Cpath d='M28 22l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-pattern="haeschen"] {
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='%23000'%3E%3Cellipse cx='13' cy='10' rx='2' ry='5'/%3E%3Cellipse cx='19' cy='10' rx='2' ry='5'/%3E%3Ccircle cx='16' cy='18' r='5.5'/%3E%3Cg transform='translate(24 24)'%3E%3Cellipse cx='13' cy='10' rx='2' ry='5'/%3E%3Cellipse cx='19' cy='10' rx='2' ry='5'/%3E%3Ccircle cx='16' cy='18' r='5.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Die Ebene hinter dem Dashboard-Inhalt. `isolation` macht .app-canvas zum
+   Stapelkontext: z-index -1 liegt dann über dessen bg-canvas, aber unter
+   allem Inhalt. Fixed, damit beim Scrollen nichts neu gemalt werden muss. */
+.app-canvas {
+  isolation: isolate;
+}
+html[data-pattern] .app-canvas::before,
+.pattern-swatch {
+  background-color: var(--line);
+  -webkit-mask-image: var(--pattern);
+  mask-image: var(--pattern);
+}
+html[data-pattern] .app-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 body {

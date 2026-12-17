@@ -2,8 +2,7 @@
 
 import { useLayoutEffect } from "react";
 
-import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
-import type { Palette } from "@prisma/client";
+import { DEFAULT_PALETTE, paletteAttr, type ActivePalette } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
 
 // Puts the signed-in user's color world on <html>.
@@ -25,7 +24,7 @@ import { InlineScript } from "@/components/InlineScript";
 //
 // Leaving the dashboard (sign out) restores the default, so /login looks
 // the same for everyone.
-export function PaletteSync({ palette }: { palette: Palette }) {
+export function PaletteSync({ palette }: { palette: ActivePalette }) {
   const value = paletteAttr(palette);
 
   useLayoutEffect(() => {

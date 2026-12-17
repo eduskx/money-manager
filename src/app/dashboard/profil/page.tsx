@@ -4,8 +4,9 @@ import { auth } from "@/auth";
 import { GUEST_TTL_DAYS } from "@/lib/guest";
 import { getSessionUser } from "@/lib/user";
 import { ProfileSettings } from "@/components/ProfileSettings";
-import { DEFAULT_PALETTE } from "@/lib/palette";
+import { resolvePalette } from "@/lib/palette";
 import { PaletteToggle } from "@/components/PaletteToggle";
+import { PatternPicker } from "@/components/PatternPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FreeAmountPeriodToggle } from "@/components/FreeAmountPeriodToggle";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
@@ -45,7 +46,10 @@ export default async function ProfilPage() {
         </div>
         <div className="mt-2 flex items-center justify-between gap-3">
           <span className="text-body">Farbwelt</span>
-          <PaletteToggle palette={user.palette ?? DEFAULT_PALETTE} />
+          <PaletteToggle palette={resolvePalette(user.palette)} />
+        </div>
+        <div className="mt-2">
+          <PatternPicker />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <span className="text-body">Frei verfügbar anzeigen</span>

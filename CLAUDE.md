@@ -403,9 +403,20 @@ Die Oberfläche kennt nur **Rollen**, nie Farbwerte: `bg-canvas`, `bg-surface`,
 in `globals.css`**, je Welt und Modus. Neue UI immer über die Rollen bauen —
 kein `bg-gray-50`, kein `emerald`.
 
-- **8 Farbwelten** (Morgen/Abend · Graphit · Indigo · Marine · Salbei · Pflaume · Sand · Rosé), jede
-  mit Hell- und Dunkel-Satz. Quelle der Werte ist das Artefakt der Entwürfe;
-  Abweichungen davon sind Fehler, keine Freiheit.
+- **7 Farbwelten** (Morgen/Abend · Graphit · Marine · Rosé · Lavendel · Fjord ·
+  Pfirsich, Edu 2026-12-17), jede mit Hell- und Dunkel-Satz. Quelle der Werte:
+  `design/session3-lab/worlds.js` (Projektdateien). Abweichungen davon sind
+  Fehler, keine Freiheit. Indigo, Salbei, Pflaume und Sand sind **retired**
+  (expand/contract): Das Enum kennt sie noch, `resolvePalette` zeigt dafür den
+  Standard, `isPalette` lässt sie nicht mehr speichern. Ein Contract-PR setzt
+  sie auf `null` und entfernt die Enum-Werte.
+- **Hintergrundmuster** (Profil > Hintergrund, `PatternPicker`,
+  `src/lib/patterns.ts`): 10 Muster + „Ohne" (Standard), **pro Gerät** in
+  `localStorage` (`pattern`), Inline-Script im Root-Layout setzt
+  `data-pattern` auf `<html>` (nur gültige Werte, „Ohne" = kein Attribut).
+  Nur auf dem Canvas: `.app-canvas::before` (fixed, `z-index:-1`, Wrapper mit
+  `isolation`). Die Muster sind schwarze SVG-Masken in `globals.css`, gefärbt
+  mit `var(--line)`, also ohne eigene Farbwerte in jeder Welt passend.
 - **`User.palette` ist nullbar**: `null` = „nie gewählt" → es gilt
   `DEFAULT_PALETTE` (Morgen/Abend) aus `src/lib/palette.ts`. Bewusst **kein**
   DB-Default — sonst wäre „nie gewählt" nicht von „genau das gewählt"
@@ -472,7 +483,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **Farbwelten-Wähler = Dropdown** (`PaletteToggle`, war früher ein
   Durchschalt-Knopf), mit einem **Vorschau-Punkt je Welt**. Diese Punkte sind
   die **einzige weitere Ausnahme** von „Farbe nur als Rolle": Weil das Menü alle
-  8 Welten gleichzeitig zeigt, stehen ihre Akzentwerte als `.swatch-<welt>`-
+  Welten gleichzeitig zeigt, stehen ihre Akzentwerte als `.swatch-<welt>`-
   Klassen (hell **und** dunkel) in `globals.css`. Ändert sich ein `--accent`,
   gehört der passende Swatch mitgeändert. **Nicht** in eine Komponente ziehen,
   und nicht als „toten Code" entfernen.

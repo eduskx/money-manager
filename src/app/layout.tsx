@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
+import { patternInitScript } from "@/lib/patterns";
 
 export const metadata: Metadata = {
   title: "Monatsblick",
@@ -57,7 +58,7 @@ export default function RootLayout({
   // static /login and /register included. Everyone starts with the default
   // color world; the dashboard layout swaps in the user's own (PaletteSync).
   //
-  // suppressHydrationWarning: data-palette and the "dark" class are changed
+  // suppressHydrationWarning: data-palette, data-pattern and the "dark" class are changed
   // by inline scripts before React hydrates.
   return (
     <html
@@ -68,6 +69,7 @@ export default function RootLayout({
     >
       <head>
         <InlineScript html={themeInitScript} />
+        <InlineScript html={patternInitScript} />
       </head>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
