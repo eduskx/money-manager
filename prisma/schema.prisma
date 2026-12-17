@@ -27,6 +27,10 @@ datasource db {
 // Die gewählte Farbwelt der Oberfläche. Der Wert landet als data-palette auf
 // <html>; welche Farben dahinterstecken, steht ausschließlich in globals.css.
 // Hell/Dunkel ist davon unabhängig (dark-Klasse) – jede Welt hat beide Modi.
+//
+// Retired (expand/contract, 2026-12-17): INDIGO, SALBEI, PFLAUME and SAND are
+// no longer offered; the app shows the default for them (resolvePalette in
+// src/lib/palette.ts). A later contract PR resets them to null and drops them.
 enum Palette {
   GRAPHIT
   INDIGO
@@ -37,6 +41,9 @@ enum Palette {
   ROSE
   // Morgen (hell) / Abend (dunkel): Standard seit dem Design-System.
   MORGEN
+  LAVENDEL
+  FJORD
+  PFIRSICH
 }
 
 // Ein Benutzerkonto. Das Passwort wird niemals im Klartext gespeichert,

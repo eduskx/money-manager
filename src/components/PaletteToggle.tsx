@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { Palette } from "@prisma/client";
 import { setPalette } from "@/lib/actions";
-import { paletteAttr, PALETTE_LABELS, PALETTE_ORDER } from "@/lib/palette";
+import { paletteAttr, PALETTE_LABELS, PALETTE_ORDER, type ActivePalette } from "@/lib/palette";
 import { IconCheck, IconPalette } from "@/components/icons";
 
 // Öffnet ein Menü mit allen Farbwelten – die aktive ist mit einem Haken
 // markiert. Früher schaltete der Knopf im Kreis eine weiter; das war schnell,
-// aber bei acht Welten zum Ansteuern einer bestimmten umständlich.
+// aber bei sieben Welten zum Ansteuern einer bestimmten umständlich.
 //
 // Beim Auswählen passiert zweierlei, und die Reihenfolge ist Absicht:
 //  1. data-palette auf <html> sofort setzen -> die Farben wechseln unmittelbar,
@@ -18,13 +17,13 @@ import { IconCheck, IconPalette } from "@/components/icons";
 //     einer Transition, damit der Klick nicht blockiert.
 //
 // Bewusst OHNE Farb-Kacheln je Welt: Farbwerte gehören ausschließlich in
-// globals.css. Sieben Vorschau-Farben gleichzeitig zu zeigen hieße, sie hier zu
+// globals.css. Alle Vorschau-Farben gleichzeitig zu zeigen hieße, sie hier zu
 // hinterlegen – dieselbe Regel, an der die restliche App festhält.
 //
 // `palette` ist der Wert aus der DB (vom Server gerendert) und dient nur als
 // Startwert – ab der ersten Auswahl führt der lokale State.
-export function PaletteToggle({ palette }: { palette: Palette }) {
-  const [current, setCurrent] = useState<Palette>(palette);
+export function PaletteToggle({ palette }: { palette: ActivePalette }) {
+  const [current, setCurrent] = useState<ActivePalette>(palette);
   const [open, setOpen] = useState(false);
   const [, startTransition] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -49,7 +48,7 @@ export function PaletteToggle({ palette }: { palette: Palette }) {
     };
   }, [open]);
 
-  function choose(next: Palette) {
+  function choose(next: ActivePalette) {
     setOpen(false);
     if (next === current) return;
     setCurrent(next);

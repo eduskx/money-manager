@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { hasLiveBankConnection } from "@/lib/bank/context";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
-import { DEFAULT_PALETTE } from "@/lib/palette";
+import { resolvePalette } from "@/lib/palette";
 import { getSessionUser } from "@/lib/user";
 import { BankAutoRefresh } from "@/components/bank/BankAutoRefresh";
 import { PaletteSync } from "@/components/PaletteSync";
@@ -46,14 +46,14 @@ export default async function DashboardLayout({
 
   return (
     <>
-      <PaletteSync palette={user.palette ?? DEFAULT_PALETTE} />
+      <PaletteSync palette={resolvePalette(user.palette)} />
       <a
         href="#inhalt"
         className="sr-only z-50 rounded-full bg-accent px-4 py-3 font-ui text-callout font-bold text-on-accent focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Zum Inhalt springen
       </a>
-      <div className="flex min-h-dvh flex-1 bg-canvas font-ui text-ink">
+      <div className="app-canvas flex min-h-dvh flex-1 bg-canvas font-ui text-ink">
         <Sidebar canAdd={canAdd} />
         {/* pb-36: room below the content for the floating tab bar and the
             home indicator, so the last card can scroll free of it. */}

@@ -1,63 +1,67 @@
 import type { Palette } from "@prisma/client";
 
-// Alles rund um die Farbwelten – bewusst client-sicher (kein Prisma-Import zur
-// Laufzeit, `import type` verschwindet beim Kompilieren). Damit kann sowohl das
-// Server-Layout als auch der PaletteToggle im Browser dieselbe Logik benutzen.
+// Everything about the color worlds, client-safe on purpose (`import type`
+// disappears at compile time), so the server layout and the PaletteToggle in
+// the browser share the same logic.
 //
-// WICHTIG: Hier stehen KEINE Farben. Die liegen ausschließlich in globals.css.
-// Hier steht nur, welche Welten es gibt und in welcher Reihenfolge das Icon
-// durchschaltet – so gibt es die Farben genau an einer Stelle.
+// IMPORTANT: no colors here. They live only in globals.css. This file only
+// says which worlds exist and in which order the menu lists them.
 
-// Reihenfolge des Durchschaltens. Entspricht der Auswahl aus den Entwürfen.
+// The worlds offered in the menu, in menu order (picked by Edu, 2026-12-17).
+//
+// The DB enum still knows the retired worlds INDIGO, SALBEI, PFLAUME and SAND
+// (expand/contract: a rollback to the old build must still read them). They
+// are not offered any more, and `resolvePalette` maps them to the default.
+// A later contract PR resets those rows to null and drops the enum values.
 export const PALETTE_ORDER = [
   "MORGEN",
   "GRAPHIT",
-  "INDIGO",
   "MARINE",
-  "SALBEI",
-  "PFLAUME",
-  "SAND",
   "ROSE",
+  "LAVENDEL",
+  "FJORD",
+  "PFIRSICH",
 ] as const satisfies readonly Palette[];
 
-// Standard für neue Nutzer, für Gäste und für alle, die nie umgeschaltet
-// haben (User.palette ist dann null). Auch das Login-Fenster zeigt ihn.
-//
-// Der Standard steht bewusst NUR hier und nicht als Default in der DB: So
-// ändert ein Wechsel hier den Start-Zustand für alle, die nie gewählt haben –
-// ohne Migration und ohne jemandem seine Wahl zu überschreiben.
-// Gegenstück in globals.css: der :root-Block ohne data-palette.
-export const DEFAULT_PALETTE: Palette = "MORGEN";
+/** A world the app still offers (the enum may hold retired ones). */
+export type ActivePalette = (typeof PALETTE_ORDER)[number];
 
-export const PALETTE_LABELS: Record<Palette, string> = {
+// Default for new users, guests and everyone who never picked one
+// (User.palette is null). The login screen shows it too.
+//
+// The default lives ONLY here, not as a DB default: changing it here changes
+// the start state for everyone who never chose, without a migration and
+// without overwriting anyone's choice.
+// Counterpart in globals.css: the :root block without data-palette.
+export const DEFAULT_PALETTE: ActivePalette = "MORGEN";
+
+export const PALETTE_LABELS: Record<ActivePalette, string> = {
   MORGEN: "Morgen",
   GRAPHIT: "Graphit",
-  INDIGO: "Indigo",
   MARINE: "Marine",
-  SALBEI: "Salbei",
-  PFLAUME: "Pflaume",
-  SAND: "Sand",
   ROSE: "Rosé",
+  LAVENDEL: "Lavendel",
+  FJORD: "Fjord",
+  PFIRSICH: "Pfirsich",
 };
 
-// Der Wert, der als data-palette auf <html> landet: "INDIGO" -> "indigo".
-// In globals.css hängen daran die Selektoren :root[data-palette="indigo"].
-export function paletteAttr(palette: Palette): string {
+// The value that lands as data-palette on <html>: "FJORD" -> "fjord".
+// globals.css hangs its selectors on [data-palette="fjord"].
+export function paletteAttr(palette: ActivePalette): string {
   return palette.toLowerCase();
 }
 
-// Die nächste Welt im Kreis – nach der letzten geht es wieder von vorn los.
-export function nextPalette(palette: Palette): Palette {
-  const i = PALETTE_ORDER.indexOf(palette);
-  // Unbekannter Wert (z. B. alter Cookie): beim Standard neu anfangen.
-  if (i === -1) return DEFAULT_PALETTE;
-  return PALETTE_ORDER[(i + 1) % PALETTE_ORDER.length];
-}
-
-// Type Guard: prüft einen unbekannten String aus dem Formular/der URL.
-export function isPalette(value: unknown): value is Palette {
+// Type guard: checks an unknown string from a form or the URL. Only offered
+// worlds pass, so nobody can store a retired one again.
+export function isPalette(value: unknown): value is ActivePalette {
   return (
     typeof value === "string" &&
     (PALETTE_ORDER as readonly string[]).includes(value)
   );
+}
+
+// The world to show for a stored value: never chosen (null) or a retired
+// world falls back to the default.
+export function resolvePalette(stored: Palette | null | undefined): ActivePalette {
+  return isPalette(stored) ? stored : DEFAULT_PALETTE;
 }
