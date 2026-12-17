@@ -119,7 +119,6 @@ export function QuickAddSheet({
             onChange={(e) => setAmount(e.target.value)}
             className="mt-5"
             required
-            autoFocus
           />
           <TextField
             label="Wofür"

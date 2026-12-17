@@ -26,6 +26,8 @@ type TabBarProps = {
   addLabel?: string;
   /** Overrides route-based highlighting (used by the component preview). */
   activeHref?: string;
+  /** Rewrites a tab's link, e.g. to keep the chosen month. */
+  hrefFor?: (href: string) => string;
 };
 
 const within = (pathname: string, base: string) =>
@@ -43,7 +45,7 @@ export function isNavItemActive(pathname: string, item: TabItem): boolean {
  * reach. Sits above the home indicator thanks to the safe-area inset.
  * Pages that use it need bottom padding (pb-32) so content can scroll free.
  */
-export function TabBar({ items, onAdd, addLabel = "Umsatz hinzufügen", activeHref }: TabBarProps) {
+export function TabBar({ items, onAdd, addLabel = "Umsatz hinzufügen", activeHref, hrefFor }: TabBarProps) {
   const pathname = usePathname();
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 pb-[calc(env(safe-area-inset-bottom)+1rem)] font-ui">
@@ -57,7 +59,7 @@ export function TabBar({ items, onAdd, addLabel = "Umsatz hinzufügen", activeHr
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={hrefFor ? hrefFor(item.href) : item.href}
                 aria-current={active ? "page" : undefined}
                 className={cx(
                   "flex min-h-13 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full text-micro",
