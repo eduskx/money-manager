@@ -145,6 +145,8 @@ const UNPAIRED_PAYPAL_DEBIT = {
   kind: TransactionKind.PAYMENT,
   currency: "EUR",
   matchedToId: null,
+  // A split original counts through its parts; pairing it would count twice.
+  splitParts: { none: {} },
   counterparty: { contains: "paypal", mode: "insensitive" },
 } satisfies Prisma.TransactionWhereInput;
 

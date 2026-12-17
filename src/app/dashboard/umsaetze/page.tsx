@@ -9,13 +9,16 @@ import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { prisma } from "@/lib/prisma";
 import { countRules } from "@/lib/category-rules";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
+import { loadSubscriptions } from "@/lib/transaction-search";
+import { subscriptionTotals } from "@/lib/subscriptions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSync } from "@/components/bank/BankSync";
-import { IconBank, IconChevronRight, IconList } from "@/components/icons";
+import { IconBank, IconChevronRight, IconList, IconSearch } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { ImportButton } from "@/components/transactions/ImportSheet";
 import { InboxStack } from "@/components/transactions/InboxList";
+import { SubscriptionTile } from "@/components/transactions/SubscriptionTile";
 import { formatMonthName, formatSigned } from "@/components/transactions/labels";
 import { TransactionList } from "@/components/transactions/TransactionList";
 import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
@@ -23,9 +26,9 @@ import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
 /** Newest transactions of the month shown on the tab; the rest is one tap away. */
 const PREVIEW_ROWS = 4;
 
-// Umsätze tab (layout A, chosen by Edu): the inbox as one card on a stack,
-// the month's newest transactions with "Alle anzeigen", then bank and rules
-// as rows.
+// Umsätze tab (layout A, chosen by Edu): the search field, the inbox as one
+// card on a stack, the month's newest transactions with "Alle anzeigen",
+// the subscriptions tile, then bank and rules as rows.
 export default async function UmsaetzePage({
   searchParams,
 }: {
@@ -41,7 +44,7 @@ export default async function UmsaetzePage({
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount, subs] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
@@ -51,6 +54,7 @@ export default async function UmsaetzePage({
     // Only members allowed to use bank sync get anything back here.
     canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
     countRules(household.id),
+    loadSubscriptions(household.id),
   ]);
   const columns = budgetMonth
     ? await prisma.expenseColumn.findMany({
@@ -106,6 +110,18 @@ export default async function UmsaetzePage({
         </>
       ) : (
         <>
+          <Link
+            href="/dashboard/umsaetze/suche"
+            className={cx(
+              "mt-4 flex min-h-13 items-center gap-2.5 rounded-field border border-line bg-surface px-3.5 text-body text-muted",
+              "hover:border-ink",
+              focusRing,
+            )}
+          >
+            <IconSearch className="h-5 w-5 shrink-0" />
+            Händler, Zweck oder Betrag suchen
+          </Link>
+
           {inbox.total > 0 && <InboxStack items={inbox.items} total={inbox.total} readOnly={!canEdit} />}
 
           <section aria-labelledby="list-heading" className="mt-6">
@@ -153,6 +169,10 @@ export default async function UmsaetzePage({
               </Card>
             )}
           </section>
+
+          {subs.length > 0 && (
+            <SubscriptionTile subs={subs} monthlyCents={subscriptionTotals(subs).monthly} />
+          )}
 
           <LinkRows className="mt-4">
             {bank.enabled &&

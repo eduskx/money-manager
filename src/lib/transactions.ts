@@ -28,6 +28,7 @@ import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat"
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
+import type { SplitTarget } from "@/lib/split";
 import {
   closestColumnByAmount,
   displayName,
@@ -333,8 +334,9 @@ export async function assignTransaction(args: {
   return prisma.$transaction(async (db) => {
     // A bank row paired with PayPal is not assignable: its PayPal row counts.
     const t = await db.transaction.findFirst({
-      where: { id: args.transactionId, householdId, matchedToId: null },
-      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true },
+      // A split original is edited through its parts (transaction-split.ts).
+      where: { id: args.transactionId, householdId, matchedToId: null, splitParts: { none: {} } },
+      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, splitFromId: true },
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
     const key = merchantKey(t.counterparty, t.purpose);
@@ -379,7 +381,8 @@ export async function assignTransaction(args: {
       });
     }
 
-    if (!args.learn || !key) {
+    // A part is only a share of the merchant's booking: no rule from it.
+    if (!args.learn || !key || t.splitFromId) {
       await linkEntries(db, householdId);
       return { ok: true, alsoAssigned: 0, learned: false } as const;
     }
@@ -405,7 +408,7 @@ export async function assignTransaction(args: {
 /** Puts a transaction back into the inbox. */
 export async function unassignTransaction(householdId: string, transactionId: string) {
   const res = await prisma.transaction.updateMany({
-    where: { id: transactionId, householdId, matchedToId: null },
+    where: { id: transactionId, householdId, matchedToId: null, splitParts: { none: {} } },
     data: { ignored: false, monthId: null, section: null, columnId: null, ruleId: null, autoReason: null, entryId: null },
   });
   return res.count > 0;
@@ -469,6 +472,17 @@ export type TransactionView = {
   assignedTo: string | null;
   /** Assigned automatically (rule, plan, merchant list, before the plan). */
   byRule: boolean;
+  /** Split across categories: its parts, else null. */
+  split: SplitPartView[] | null;
+};
+
+export type SplitPartView = {
+  /** Signed, like the original. */
+  amount: number;
+  /** Null when the part's month or category is gone (it waits in the inbox). */
+  target: SplitTarget | null;
+  /** Category name, "Einnahme" or "Rücklage". */
+  label: string;
 };
 
 export type InboxItem = TransactionView & {
@@ -492,7 +506,7 @@ function titleOf(t: { counterparty: string | null; purpose: string | null; booki
   return displayName(t.counterparty, t.purpose) ?? t.purpose ?? t.bookingText ?? "Unbekannt";
 }
 
-const VIEW_SELECT = {
+export const VIEW_SELECT = {
   id: true,
   counterparty: true,
   purpose: true,
@@ -506,11 +520,42 @@ const VIEW_SELECT = {
   ruleId: true,
   autoReason: true,
   column: { select: { name: true } },
+  splitParts: {
+    select: { amount: true, section: true, columnId: true, column: { select: { name: true } } },
+    orderBy: { externalId: "asc" },
+  },
 } satisfies Prisma.TransactionSelect;
 
 type ViewRow = Prisma.TransactionGetPayload<{ select: typeof VIEW_SELECT }>;
 
-function toView(t: ViewRow): TransactionView {
+function partView(p: ViewRow["splitParts"][number]): SplitPartView | null {
+  if (p.section === "EXPENSE") {
+    return p.columnId && p.column
+      ? { amount: Number(p.amount), target: { kind: "column", columnId: p.columnId }, label: p.column.name }
+      : null;
+  }
+  if (!p.section) return null;
+  return { amount: Number(p.amount), target: { kind: "section", section: p.section }, label: SECTION_LABEL[p.section] };
+}
+
+export function toView(t: ViewRow): TransactionView {
+  if (t.splitParts.length > 0) {
+    const split = t.splitParts.map(
+      (p) => partView(p) ?? { amount: Number(p.amount), target: null, label: "zu prüfen" },
+    );
+    return {
+      id: t.id,
+      title: titleOf(t),
+      amount: Number(t.amount),
+      currency: t.currency,
+      date: dateToIso(t.bookingDate),
+      source: t.source,
+      ignored: false,
+      assignedTo: `Aufgeteilt: ${split.map((p) => p.label).join(", ")}`,
+      byRule: false,
+      split,
+    };
+  }
   const assignedTo = t.ignored
     ? "Ignoriert"
     : t.section === "EXPENSE"
@@ -528,6 +573,7 @@ function toView(t: ViewRow): TransactionView {
     ignored: t.ignored,
     assignedTo,
     byRule: t.ruleId !== null || t.autoReason !== null,
+    split: null,
   };
 }
 
@@ -642,6 +688,8 @@ export async function loadMonthTransactions(
       NOT: INBOX_WHERE,
       // The bank half of a PayPal purchase: its PayPal row is listed instead.
       matchedToId: null,
+      // Parts are listed inside their original.
+      splitFromId: null,
     },
     orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
     take: 300,

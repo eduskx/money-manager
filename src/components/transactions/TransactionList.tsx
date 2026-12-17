@@ -47,7 +47,7 @@ export function TransactionList({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold">{t.title}</span>
                   <span className="block truncate text-caption text-muted">
-                    {formatShortDay(t.date)} · {t.assignedTo}
+                    {formatShortDay(t.date)} · {t.assignedTo ?? "zu prüfen"}
                     {t.byRule && " · automatisch"}
                   </span>
                 </span>
@@ -79,6 +79,7 @@ export function TransactionList({
                         month,
                         columns,
                         assigned: true,
+                        split: t.split,
                       })
                     }
                     className={cx(
