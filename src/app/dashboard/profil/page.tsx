@@ -12,6 +12,9 @@ import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { Card } from "@/components/ui";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSettings } from "@/components/bank/BankSettings";
+import { ConsentHint } from "@/components/bank/ConsentHint";
+import { loadConsentAttention } from "@/lib/bank/attention";
+import { pushConfig } from "@/lib/push/config";
 
 export default async function ProfilPage() {
   const session = await auth();
@@ -20,7 +23,7 @@ export default async function ProfilPage() {
   // Kostet keine eigene Abfrage – siehe getSessionUser.
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const bank = await loadBankStatus();
+  const [bank, attention] = await Promise.all([loadBankStatus(), loadConsentAttention()]);
 
   // Ablaufdatum eines Gast-Kontos. Bewusst hier formatiert und als Text
   // weitergegeben: Der Server kennt die Zeitzone, der Client würde beim
@@ -34,6 +37,8 @@ export default async function ProfilPage() {
   return (
     <div className="mx-auto w-full max-w-2xl">
       <SubPageHeader backHref="/dashboard" backLabel="Start" title="Profil" subtitle="Konto und Einstellungen" />
+
+      <ConsentHint items={attention} />
 
       {/* Theme and color world moved here from the old header: the new
           header stays as calm as the prototype. */}
@@ -53,7 +58,13 @@ export default async function ProfilPage() {
         </div>
       </Card>
 
-      {bank.enabled && <BankSettings connections={bank.connections} hasCredential={bank.hasCredential} />}
+      {bank.enabled && (
+        <BankSettings
+          connections={bank.connections}
+          hasCredential={bank.hasCredential}
+          pushKey={pushConfig()?.publicKey ?? null}
+        />
+      )}
 
       <div className="mt-4">
         <ProfileSettings

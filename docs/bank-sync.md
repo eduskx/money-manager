@@ -15,6 +15,23 @@ Set in Vercel, target **Production** only:
 | `BANK_SYNC_EMAILS` | Comma-separated e-mails of the people allowed to use bank sync |
 | `ENABLE_BANKING_REDIRECT_URL` | Optional. Default `https://monatsblick.vercel.app/api/bank/callback` |
 
+### Reminder before a consent ends (optional)
+
+From 14 days before a consent ends, the profile avatar shows a badge and the
+profile a "Jetzt verlängern" hint. Web Push on top needs, also in Production:
+
+| Variable | Value |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` (one pair per deployment) |
+| `VAPID_SUBJECT` | Optional contact for push services. Default `https://monatsblick.vercel.app` |
+| `CRON_SECRET` | `openssl rand -base64 32`. Vercel sends it to the daily cron `/api/cron/bank-reminders` |
+
+The cron (07:00 UTC, `vercel.json`) reads only `BankConnection.validUntil` from
+the database and never calls Enable Banking. It pushes 14, 3 and 1 day before
+the end and once after it, to the devices of the connection's owner that
+switched it on in Profil. A new VAPID key pair invalidates every device's
+opt-in: everyone switches it on again.
+
 Changing `BANK_ENCRYPTION_KEY` makes all stored credentials unreadable: everyone
 then uploads their key again and renews their connections.
 
@@ -35,6 +52,7 @@ Never paste the key into a chat, an issue or the repository.
 ## Limits
 
 - Consent lasts up to 180 days (bank-dependent). Renewal = a new bank approval.
+- Web Push on iPhone/iPad works only in the app added to the Home Screen (iOS 16.4+).
 - Banks allow about four background fetches per day. Monatsblick only fetches
   when you open the app or press the button, which counts as user-initiated.
 - Many banks return only the last 90 days after the first hour of a consent.

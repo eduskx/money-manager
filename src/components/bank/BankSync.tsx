@@ -59,37 +59,47 @@ export function BankSync({
         <ConnectPrompt hasCredential={hasCredential} />
       ) : (
         connections.map((c) => (
-          <Card key={c.id} className="mt-4 flex items-center gap-3">
-            <BankTile initials={c.initials} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-body font-bold">{c.title}</p>
-              <p
-                className={cx(
-                  "mt-0.5 flex items-center gap-1.5 text-callout",
-                  c.state.kind === "active" ? "text-muted" : "text-warning",
-                )}
-              >
-                {c.state.kind === "active" && (
-                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-positive" />
-                )}
-                <span className="truncate">{pending && c.state.kind === "active" ? "Wird abgerufen …" : c.status}</span>
-              </p>
+          <Card key={c.id} className="mt-4">
+            <div className="flex items-center gap-3">
+              <BankTile initials={c.initials} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-body font-bold">{c.title}</p>
+                <p
+                  className={cx(
+                    "mt-0.5 flex items-center gap-1.5 text-callout",
+                    c.state.kind === "active" ? "text-muted" : "text-warning",
+                  )}
+                >
+                  {c.state.kind === "active" && (
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-positive" />
+                  )}
+                  <span className="truncate">{pending && c.state.kind !== "expired" ? "Wird abgerufen …" : c.status}</span>
+                </p>
+              </div>
+              {c.state.kind !== "expired" ? (
+                <button
+                  type="button"
+                  onClick={() => sync(false)}
+                  disabled={pending}
+                  aria-label="Jetzt abrufen"
+                  className={cx(
+                    "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-ink transition hover:bg-line disabled:opacity-60",
+                    focusRing,
+                  )}
+                >
+                  <IconRefresh className={cx("h-5 w-5", pending && "animate-spin motion-reduce:animate-none")} />
+                </button>
+              ) : (
+                <RenewButton bank={c.bank} />
+              )}
             </div>
-            {c.state.kind === "active" ? (
-              <button
-                type="button"
-                onClick={() => sync(false)}
-                disabled={pending}
-                aria-label="Jetzt abrufen"
-                className={cx(
-                  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-ink transition hover:bg-line disabled:opacity-60",
-                  focusRing,
-                )}
-              >
-                <IconRefresh className={cx("h-5 w-5", pending && "animate-spin motion-reduce:animate-none")} />
-              </button>
-            ) : (
-              <RenewButton bank={c.bank} />
+            {c.state.kind === "expiring" && (
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+                <p className="min-w-0 text-callout text-muted">
+                  Ohne Verlängerung kommen ab dem {c.validUntilLabel} keine neuen Umsätze mehr.
+                </p>
+                <RenewButton bank={c.bank} label="Jetzt verlängern" />
+              </div>
             )}
           </Card>
         ))
@@ -100,7 +110,18 @@ export function BankSync({
 }
 
 /** Starts a new bank approval for the same bank (renewal keeps the accounts). */
-export function RenewButton({ bank, urgent = true }: { bank: string; urgent?: boolean }) {
+export function RenewButton({
+  bank,
+  urgent = true,
+  label = "Verlängern",
+  primary = false,
+}: {
+  bank: string;
+  urgent?: boolean;
+  label?: string;
+  /** The filled accent button, for the one action of a hint. */
+  primary?: boolean;
+}) {
   const [state, formAction, pending] = useActionState<ConnectState, FormData>(startBankConnection, {
     status: "idle",
   });
@@ -111,12 +132,12 @@ export function RenewButton({ bank, urgent = true }: { bank: string; urgent?: bo
       <Button
         type="submit"
         size="sm"
-        variant="secondary"
+        variant={primary ? "primary" : "secondary"}
         disabled={pending}
-        className={urgent ? "text-warning" : undefined}
+        className={urgent && !primary ? "text-warning" : undefined}
         title={state.status === "error" ? state.message : undefined}
       >
-        {pending ? "…" : "Verlängern"}
+        {pending ? "…" : label}
       </Button>
       {state.status === "error" && (
         <p role="alert" className="sr-only">
