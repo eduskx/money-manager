@@ -12,7 +12,11 @@ export const metadata: Metadata = {
 
 // Browser and status bar color follow the default world's canvas
 // (Morgen light, Abend dark), so the app chrome blends into the page.
+// viewport-fit=cover lets Android Chrome (135+) and iOS draw the page behind
+// the gesture bar / home indicator, so that bar stays transparent. Fixed
+// bottom UI (tab bar, sheets) pads itself with env(safe-area-inset-bottom).
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
     { media: "(prefers-color-scheme: dark)", color: "#1c2128" },

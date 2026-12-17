@@ -16,7 +16,13 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     background_color: "#f7f4ee",
-    theme_color: "#3f7f72",
+    // Android colors the system bars of the installed app with theme_color
+    // (the gesture bar was solid petrol). The Morgen canvas blends in; where
+    // Chrome draws edge to edge (viewport-fit=cover in the root layout) the
+    // page itself shows behind the bar. A manifest cannot switch per light or
+    // dark mode, the <meta name="theme-color"> pair in layout.tsx does that
+    // for the status bar.
+    theme_color: "#f7f4ee",
     icons: [
       {
         src: "/icons/money-bunny.svg",

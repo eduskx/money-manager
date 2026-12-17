@@ -51,7 +51,7 @@ export default async function SparkontenPage() {
           <div>
             <h1 className="text-title">Sparen</h1>
             <p className="mt-1 text-callout text-muted tabular-nums">
-              {formatEuro(total)} gespart · {accounts.length} von {MAX_SAVINGS_ACCOUNTS} Konten
+              {formatEuro(total)} gespart · {accounts.length} {accounts.length === 1 ? "Konto" : "Konten"}
             </p>
           </div>
           {canAdd && household.role !== "VIEWER" && (

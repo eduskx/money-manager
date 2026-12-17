@@ -18,14 +18,14 @@ const iconButton = cx(
 
 /**
  * The month chip in the header ("Dez. 2026", prototype C). A tap opens the
- * "Monat wählen" sheet: arrows for the neighbouring months, a year stepper
- * and the month grid. The choice goes into the URL (?y=&m=) of the current
- * page, so Start and Budget keep the month they show.
+ * "Monat wählen" sheet: a year stepper and the month grid. No arrows for the
+ * neighbouring months, the grid already does that job. The choice goes into
+ * the URL (?y=&m=) of the current page, so Start and Budget keep the month.
  *
- * maxYear/maxMonth: the latest selectable month (one after the real current
- * month). generatedKeys: months that already exist, tinted in the grid.
- * Format "2026-7" like monthKey() in lib/month.ts, which cannot be imported
- * here because it loads Prisma.
+ * maxYear/maxMonth: the latest selectable month (see maxSelectableMonth: the
+ * current year, in December also the next one). generatedKeys: months that
+ * already exist, tinted in the grid. Format "2026-7" like monthKey() in
+ * lib/month.ts, which cannot be imported here because it loads Prisma.
  */
 export function MonthChip({
   year,
@@ -46,8 +46,6 @@ export function MonthChip({
   const [pickerYear, setPickerYear] = useState(year);
 
   const isBeyondMax = (y: number, m: number) => y > maxYear || (y === maxYear && m > maxMonth);
-  const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
-  const next = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
 
   function go(y: number, m: number) {
     if (isBeyondMax(y, m)) return;
@@ -79,23 +77,7 @@ export function MonthChip({
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Monat wählen">
-        <div className="flex items-center justify-between gap-2 rounded-tile bg-sunken p-1">
-          <button type="button" onClick={() => go(prev.y, prev.m)} aria-label="Vorheriger Monat" className={iconButton}>
-            <IconChevronLeft className="h-5 w-5" />
-          </button>
-          <span className="text-body font-bold tabular-nums">{current}</span>
-          <button
-            type="button"
-            onClick={() => go(next.y, next.m)}
-            disabled={isBeyondMax(next.y, next.m)}
-            aria-label="Nächster Monat"
-            className={iconButton}
-          >
-            <IconChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => setPickerYear((y) => y - 1)}
