@@ -17,9 +17,11 @@ import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { TemplateInfoButton } from "@/components/budget/TemplateInfoButton";
 
-// Die Vorlage: gleiche Struktur wie ein Monat, dient aber als Grundlage für
-// jeden neuen Monat (übernommen bei „Vorlage importieren"). Kopf = Variante V2:
-// Erklärung hinter dem ⓘ, die zwei Funktionen als Chips.
+// The standard plan (stored as the household's template month): same layout
+// as a month. A new month copies the previous month's plan; the standard plan
+// is only the source for the first month and when chosen on an empty month.
+// Lives under Profil since S3 (simplify plan). Head = V2: explanation behind
+// the ⓘ, the two functions as chips.
 export default async function VorlagePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -37,16 +39,18 @@ export default async function VorlagePage() {
   return (
     <div className="mx-auto w-full max-w-[1600px]">
         <SubPageHeader
-          backHref="/dashboard/budget"
-          backLabel="Budget"
-          title="Vorlage"
-          subtitle="Grundlage für jeden neuen Monat"
+          backHref="/dashboard/profil"
+          backLabel="Profil"
+          title="Standardplan"
+          subtitle="Für den ersten Monat und Neustarts"
           action={
             <TemplateInfoButton>
               <p>
-                Ein neuer Monat übernimmt die Vorlage in dem Moment, in dem du
-                ihn über <strong className="text-ink">„Vorlage importieren“</strong>{" "}
-                anlegst. Bestehende Monate bleiben unberührt: Änderungen hier
+                Ein neuer Monat übernimmt normalerweise den Plan des Vormonats.
+                Den Standardplan nimmst du, wenn es keinen Vormonat gibt oder
+                du bei einem leeren Monat{" "}
+                <strong className="text-ink">„Lieber mit dem Standardplan starten“</strong>{" "}
+                wählst. Bestehende Monate bleiben unberührt: Änderungen hier
                 wirken nicht rückwirkend.
               </p>
               {/* Says what the switch currently does, so the text never
@@ -66,8 +70,8 @@ export default async function VorlagePage() {
                 </p>
               )}
               <p>
-                <strong className="text-ink">Vorlage leeren</strong> löscht alle
-                Einträge und Kategorien der Vorlage. Bestehende Monate
+                <strong className="text-ink">Standardplan leeren</strong> löscht alle
+                Einträge und Kategorien des Standardplans. Bestehende Monate
                 bleiben auch dabei unberührt.
               </p>
             </TemplateInfoButton>
@@ -79,10 +83,10 @@ export default async function VorlagePage() {
           <CarryOverSwitch enabled={household.carryOver} />
           <form action={clearTemplate}>
             <ConfirmSubmit
-              message="Vorlage wirklich leeren? Alle Einträge UND alle Kategorien der Vorlage werden gelöscht. Bestehende Monate bleiben unberührt."
+              message="Standardplan wirklich leeren? Alle Einträge UND alle Kategorien des Standardplans werden gelöscht. Bestehende Monate bleiben unberührt."
               className="inline-flex min-h-11 items-center rounded-full border border-red-300 px-3.5 text-callout font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
             >
-              Vorlage leeren
+              Standardplan leeren
             </ConfirmSubmit>
           </form>
         </div>

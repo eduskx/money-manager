@@ -56,7 +56,7 @@ export function HouseholdDangerZone({
             type="submit"
             className={dangerButton}
             onClick={(e) => {
-              if (!window.confirm(`„${householdName}“ wirklich löschen? Alle Monate, die Vorlage und alle Sparkonten gehen verloren, für alle Mitglieder.`)) e.preventDefault();
+              if (!window.confirm(`„${householdName}“ wirklich löschen? Alle Monate, der Standardplan und alle Sparkonten gehen verloren, für alle Mitglieder.`)) e.preventDefault();
             }}
           >
             Haushalt löschen

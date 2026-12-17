@@ -267,8 +267,8 @@ export function isMonthAfter(
   return year > limit.year || (year === limit.year && month > limit.month);
 }
 
-// Vorlage laden: Spalten + Einträge, beides in Anzeigereihenfolge.
-async function loadTemplateContent(templateId: string) {
+// Plan content of a month or the standard plan: columns + entries, in display order.
+async function loadPlanContent(templateId: string) {
   return Promise.all([
     prisma.expenseColumn.findMany({
       where: { monthId: templateId },
@@ -300,9 +300,10 @@ type TemplateEntry = {
 };
 
 /**
- * Baut die Kopier-Daten für einen Ziel-Monat: neue Spalten (mit eigenen IDs)
- * und die Einträge, deren columnId auf die neue Spalte zeigt. Die Zuordnung
- * läuft über `position` – die ist je Monat eindeutig.
+ * Baut die Kopier-Daten für einen Ziel-Monat (aus Vormonat oder Standardplan):
+ * neue Spalten (mit eigenen IDs) und die Einträge, deren columnId auf die
+ * neue Spalte zeigt. Die Zuordnung läuft über `position` – die ist je Monat
+ * eindeutig.
  */
 function buildCopy(
   targetMonthId: string,
@@ -344,7 +345,7 @@ function buildCopy(
 /**
  * Liefert den Monat (year/month) eines Haushalts – oder null, wenn er noch
  * nicht erzeugt wurde. Bewusst OHNE automatisches Anlegen: Ein Monat entsteht
- * erst, wenn der Nutzer im Dashboard auf „Vorlage importieren" klickt. Bloßes
+ * erst, wenn der Nutzer ihn bewusst anlegt (createMonth). Bloßes
  * Durchblättern legt nichts mehr an.
  */
 export async function getMonth(householdId: string, year: number, month: number) {
@@ -354,18 +355,40 @@ export async function getMonth(householdId: string, year: number, month: number)
 }
 
 /**
- * „Vorlage importieren": Erzeugt den Monat (year/month) aus der Vorlage –
- * inklusive der Ausgaben-Spalten. Existiert er schon (z. B. Doppelklick auf
- * den Import-Knopf), wird er unverändert zurückgegeben.
- *
- * Der „Vormonat"-Übertrag wird NICHT gespeichert, sondern dynamisch berechnet
- * (siehe computeChain) – so bleibt er immer aktuell.
- * Idempotent: bei parallelem Anlegen (P2002) wird der Monat erneut gelesen.
+ * The month a new month copies its plan from: the latest existing month
+ * BEFORE it (gaps are skipped, like the carry-over chain). null when there
+ * is none, then the standard plan (the template) is the source.
  */
-export async function importMonthFromTemplate(
+export async function findPlanSource(householdId: string, year: number, month: number) {
+  return prisma.month.findFirst({
+    where: {
+      householdId,
+      isTemplate: false,
+      OR: [{ year: { lt: year } }, { year, month: { lt: month } }],
+    },
+    orderBy: [{ year: "desc" }, { month: "desc" }],
+    select: { id: true, year: true, month: true },
+  });
+}
+
+/** Where a new month takes its plan from. */
+export type PlanSource = "previous" | "standard";
+
+/**
+ * Creates the month (year/month) as a copy of a plan: by default the latest
+ * month before it ("Plan von November übernehmen"), the standard plan when
+ * there is none or when asked for. Columns, limits, entries, due days and
+ * learned merchant keys are copied; the copy is independent afterwards.
+ *
+ * This is the ONLY way a month comes into existence: browsing never creates
+ * one. The carry-over is never stored (see computeChain). Idempotent: an
+ * existing month is returned unchanged, a parallel create (P2002) re-reads.
+ */
+export async function createMonth(
   scope: HouseholdScope,
   year: number,
   month: number,
+  source: PlanSource = "previous",
 ) {
   const { householdId, userId } = scope;
   const key = { householdId_year_month: { householdId, year, month } };
@@ -373,18 +396,17 @@ export async function importMonthFromTemplate(
   const existing = await prisma.month.findUnique({ where: key });
   if (existing) return existing;
 
-  const template = await getOrCreateTemplate(scope);
-  const [templateColumns, templateEntries] = await loadTemplateContent(
-    template.id,
-  );
+  const previous = source === "previous" ? await findPlanSource(householdId, year, month) : null;
+  const sourceId = previous?.id ?? (await getOrCreateTemplate(scope)).id;
+  const [sourceColumns, sourceEntries] = await loadPlanContent(sourceId);
 
   try {
-    // Alles in einer Transaktion: entweder ganzer Monat oder gar keiner.
+    // One transaction: the whole month or none.
     return await prisma.$transaction(async (tx) => {
       const created = await tx.month.create({
         data: { householdId, userId, year, month },
       });
-      const copy = buildCopy(created.id, templateColumns, templateEntries);
+      const copy = buildCopy(created.id, sourceColumns, sourceEntries);
 
       if (copy.columns.length > 0) {
         await tx.expenseColumn.createMany({ data: copy.columns });
@@ -404,6 +426,11 @@ export async function importMonthFromTemplate(
     }
     throw err;
   }
+}
+
+/** Creates the month from the standard plan (the template), ignoring earlier months. */
+export function importMonthFromTemplate(scope: HouseholdScope, year: number, month: number) {
+  return createMonth(scope, year, month, "standard");
 }
 
 // ---------------------------------------------------------------------------
@@ -589,3 +616,83 @@ async function loadClosedActuals(
 }
 
 export { monthKey };
+
+/**
+ * Onboarding: writes the guided first plan into the standard plan (template)
+ * and creates the given month from it. Only for a household that has never
+ * been set up (no month, empty template); otherwise nothing happens and
+ * false is returned, so a second submit can't overwrite a real plan.
+ */
+export async function createFirstPlan(
+  scope: HouseholdScope,
+  plan: {
+    income: { label: string; amount: number };
+    categories: { name: string; budgetLimit: number | null }[];
+  },
+  first: { year: number; month: number },
+): Promise<boolean> {
+  const template = await getOrCreateTemplate(scope);
+  const done = await prisma.$transaction(async (tx) => {
+    // Serializes two parallel submits on the same template row.
+    await tx.$queryRaw`SELECT id FROM "Month" WHERE id = ${template.id} FOR UPDATE`;
+    const [months, entries] = await Promise.all([
+      tx.month.count({ where: { householdId: scope.householdId, isTemplate: false } }),
+      tx.entry.count({ where: { monthId: template.id } }),
+    ]);
+    if (months > 0 || entries > 0) return false;
+
+    await tx.expenseColumn.deleteMany({ where: { monthId: template.id } });
+    await tx.expenseColumn.createMany({
+      data: plan.categories.slice(0, MAX_EXPENSE_COLUMNS).map((c, position) => ({
+        monthId: template.id,
+        name: c.name,
+        position,
+        budgetLimit: c.budgetLimit,
+      })),
+    });
+    await tx.entry.create({
+      data: {
+        monthId: template.id,
+        section: "INCOME",
+        label: plan.income.label,
+        amount: plan.income.amount,
+        position: 0,
+      },
+    });
+    return true;
+  });
+  if (!done) return false;
+
+  await createMonth(scope, first.year, first.month, "standard");
+  return true;
+}
+
+export type PlanPreview = { income: number; ausgaben: number; columns: number };
+export type EmptyMonthOptions = {
+  /** The month whose plan a new month copies by default, with its totals. */
+  previous: ({ year: number; month: number } & PlanPreview) | null;
+  /** The standard plan's totals; null when it is still empty. */
+  standard: PlanPreview | null;
+};
+
+async function previewOf(monthId: string): Promise<PlanPreview> {
+  const view = await loadMonthView(monthId);
+  const totals = totalsOfView(view);
+  return { income: totals.income, ausgaben: totals.ausgaben, columns: view.columns.length };
+}
+
+/** What the empty-month tile offers: the previous month's plan and/or the standard plan. */
+export async function loadEmptyMonthOptions(householdId: string, year: number, month: number): Promise<EmptyMonthOptions> {
+  const [source, template] = await Promise.all([
+    findPlanSource(householdId, year, month),
+    prisma.month.findFirst({ where: { householdId, isTemplate: true }, select: { id: true } }),
+  ]);
+  const [previous, standard] = await Promise.all([
+    source ? previewOf(source.id) : null,
+    template ? previewOf(template.id) : null,
+  ]);
+  return {
+    previous: source && previous ? { year: source.year!, month: source.month!, ...previous } : null,
+    standard: standard && (standard.income > 0 || standard.ausgaben > 0) ? standard : null,
+  };
+}

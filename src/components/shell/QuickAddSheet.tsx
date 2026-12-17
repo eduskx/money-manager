@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 
-import { addQuickEntry, importTemplate, loadQuickAddOptions, type QuickAddOptions } from "@/lib/actions";
+import { addQuickEntry, createMonthPlan, loadQuickAddOptions, type QuickAddOptions } from "@/lib/actions";
 import { parseMonthParams } from "@/lib/month-params";
 import type { QuickAddState, QuickEntryKind } from "@/lib/quick-add";
 import { AmountField, Button, Chip, SegmentedControl, Sheet, TextField } from "@/components/ui";
@@ -74,7 +74,7 @@ export function QuickAddSheet({
       const data = new FormData();
       data.set("year", String(year));
       data.set("month", String(month));
-      await importTemplate(data);
+      await createMonthPlan(data);
       setOptions(await loadQuickAddOptions(year, month));
     });
   }
@@ -97,10 +97,10 @@ export function QuickAddSheet({
       ) : options.status === "missing" ? (
         <div className="py-2">
           <p className="text-body text-muted">
-            {monthLabel} ist noch leer. Hol zuerst die Vorlage in den Monat, dann kannst du eintragen.
+            {monthLabel} hat noch keinen Plan. Leg den Monat an, dann kannst du eintragen.
           </p>
           <Button block className="mt-4" onClick={importMonth} disabled={loading}>
-            {loading ? "Wird angelegt …" : "Vorlage importieren"}
+            {loading ? "Wird angelegt …" : "Monat anlegen"}
           </Button>
         </div>
       ) : (

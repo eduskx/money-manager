@@ -83,7 +83,7 @@ export function EntryStatusPill({ entry, tracking }: { entry: PillEntry; trackin
           })}
         </div>
         <p className="mx-1 mt-3 text-caption text-muted">
-          Gilt auch für die Vorlage und spätere Monate. Kommt die Buchung bis zu 5 Tage früher,
+          Gilt auch für den Standardplan und spätere Monate. Kommt die Buchung bis zu 5 Tage früher,
           zählt sie trotzdem für den Monat, in dem sie fällig ist.
         </p>
         {entry.matchKey && (
