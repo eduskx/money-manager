@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { importTemplate } from "@/lib/actions";
+import { createMonthPlan } from "@/lib/actions";
 import type { InboxItem } from "@/lib/transactions";
 import { IconChevronRight } from "@/components/icons";
 import { Button, Card, cx, focusRing } from "@/components/ui";
@@ -230,7 +230,7 @@ function MissingMonth({ item, busy, onIgnore }: { item: InboxItem; busy: boolean
               const data = new FormData();
               data.set("year", String(item.year));
               data.set("month", String(item.month));
-              await importTemplate(data);
+              await createMonthPlan(data);
               router.refresh();
             })
           }
