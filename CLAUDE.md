@@ -212,7 +212,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Jahr**, im **Dezember zusätzlich das ganze Folgejahr**; `isMonthAfter` als
   serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthChip`-Sheet ab dem
   Grenzjahr gesperrt). Das Sheet hat keine Vor/Zurück-Pfeile mehr, nur
-  Jahres-Stepper + Monatsraster.
+  Jahres-Stepper + Monatsraster, dazu der Chip „Aktueller Monat" neben der
+  Legende (nur sichtbar, wenn ein anderer Monat gewählt ist; `today` kommt
+  vom Server).
 - **Selected month follows across tabs** (Edu, 2026-12-17): tab bar, sidebar
   and `SubPageHeader` back links add `?y=&m=` to links to month pages
   (`isMonthPage`/`withMonth` in `month-params.ts`, hook `useMonthHref`). The
@@ -553,7 +555,9 @@ kein `bg-gray-50`, kein `emerald`.
   `ProgressRing`, `Sheet` (natives `<dialog>` mit `showModal`; Griff/Titel
   nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
   Hintergrund-Scroll; das Sheet fokussiert sich selbst, nie das erste Feld,
-  damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`), `TabBar`
+  damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`;
+  mindestens 40 % hoch). `outline`-Knöpfe und die gestrichelten „Neu"-Kacheln
+  haben einen `ink`-Rand, nicht `line` (auf Mustern unsichtbar, Edu 2026-12-17), `TabBar`
   (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
   `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|

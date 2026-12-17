@@ -12,7 +12,9 @@ export const focusRing =
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent font-bold hover:opacity-90",
   secondary: "bg-sunken text-ink font-semibold hover:bg-line",
-  outline: "border border-line text-ink font-semibold hover:border-accent",
+  // Ink, not line: a line-colored border vanished on light backgrounds with
+  // a pattern (Edu, 2026-12-17). Ink reads in every world, light and dark.
+  outline: "border border-ink text-ink font-semibold hover:border-accent hover:text-accent",
   ghost: "text-accent font-semibold hover:bg-sunken",
 };
 
