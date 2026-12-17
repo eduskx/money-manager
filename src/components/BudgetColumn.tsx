@@ -1,7 +1,9 @@
 import type { Section } from "@prisma/client";
+import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import { EntryRow } from "@/components/EntryRow";
 import { AddEntry } from "@/components/AddEntry";
+import { EntryStatusPill } from "@/components/budget/EntryStatusPill";
 
 // Die Zeilen eines Abschnitts (Einnahmen oder Rücklagen) mit „Neuer Eintrag".
 // Steht im Sheet der jeweiligen Kachel (`budget/SectionTile`); Ausgaben-Spalten
@@ -10,10 +12,12 @@ export function BudgetColumn({
   section,
   entries,
   monthId,
+  tracking = null,
 }: {
   section: Section;
   entries: EntryView[];
   monthId: string;
+  tracking?: EntryTracking;
 }) {
   return (
     <div className="flex min-w-0 flex-col">
@@ -25,6 +29,7 @@ export function BudgetColumn({
             label={e.label}
             amount={e.amount}
             formula={e.formula}
+            status={<EntryStatusPill entry={e} tracking={tracking} />}
           />
         ))}
       </div>

@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type KeyboardEvent,
+  type ReactNode,
   useRef,
   useState,
   useTransition,
@@ -24,11 +25,14 @@ export function EntryRow({
   label,
   amount,
   formula,
+  status,
 }: {
   id: string;
   label: string;
   amount: number;
   formula: string | null;
+  /** Optional line under the amount, e.g. the paid / open pill. */
+  status?: ReactNode;
 }) {
   const [, startTransition] = useTransition();
   // Every block that holds entry rows sits on bg-surface (blocks, sheet).
@@ -187,6 +191,9 @@ export function EntryRow({
           </form>
         )}
       </div>
+
+      {/* Status unter dem Betrag, rechtsbündig mit ihm (Platz für den Knopf). */}
+      {status && !editing && <div className="-mt-2 flex justify-end pr-10">{status}</div>}
 
       {/* Die aufklappende Formelzeile: breites Feld + Live-Ergebnis. */}
       {editing && (

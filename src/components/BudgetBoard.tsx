@@ -1,5 +1,6 @@
 import { columnPlan, MAX_EXPENSE_COLUMNS, type MonthView, type Totals } from "@/lib/month";
 import type { MonthActuals } from "@/lib/transactions";
+import type { EntryTracking } from "@/lib/entry-pill";
 import { formatEuro } from "@/lib/format";
 import { AddExpenseColumn } from "@/components/AddExpenseColumn";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
@@ -30,6 +31,7 @@ export function BudgetBoard({
   carry = null,
   carryLabel = "Vormonat",
   actuals,
+  tracking = null,
 }: {
   monthId: string;
   view: MonthView;
@@ -37,6 +39,8 @@ export function BudgetBoard({
   carry?: number | null;
   carryLabel?: string;
   actuals?: MonthActuals;
+  /** Real months: which month and whether paid / open can be judged. */
+  tracking?: EntryTracking;
 }) {
   const summary = budgetSummary(totals, carry, actuals ?? null);
   const share = totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
@@ -54,6 +58,7 @@ export function BudgetBoard({
           actual={summary.ist?.income}
           carry={carry}
           carryLabel={carryLabel}
+          tracking={tracking}
         />
         <SectionTile
           section="RUECKLAGE"
@@ -62,6 +67,7 @@ export function BudgetBoard({
           plan={totals.ruecklagen}
           actual={summary.ist?.ruecklagen}
           share={share}
+          tracking={tracking}
         />
       </div>
 
@@ -91,6 +97,7 @@ export function BudgetBoard({
               plan={columnPlan(c)}
               actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
               income={totals.income}
+              tracking={tracking}
             />
           ))}
           {view.columns.length < MAX_EXPENSE_COLUMNS && <AddExpenseColumn monthId={monthId} />}

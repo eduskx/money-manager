@@ -90,6 +90,12 @@ export type EntryView = {
   label: string;
   amount: number;
   formula: string | null;
+  /** Day of the month it is due, if set. */
+  dueDay: number | null;
+  /** Learned merchant key of the booking that pays it. */
+  matchKey: string | null;
+  /** Money already linked to it this month (positive). 0 in the Vorlage. */
+  paid: number;
 };
 
 export type ColumnView = {
@@ -117,7 +123,7 @@ export const MAX_EXPENSE_COLUMNS = 5;
  * Ansicht. Beträge werden dabei von Prisma-Decimal in `number` gewandelt.
  */
 export async function loadMonthView(monthId: string): Promise<MonthView> {
-  const [rows, columns] = await Promise.all([
+  const [rows, columns, linked] = await Promise.all([
     prisma.entry.findMany({
       where: { monthId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -126,7 +132,20 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       where: { monthId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
+    // What the linked transactions paid per entry (see entry-links.ts).
+    prisma.transaction.groupBy({
+      by: ["entryId", "section"],
+      where: { monthId, entryId: { not: null }, ignored: false, currency: "EUR" },
+      _sum: { amount: true },
+    }),
   ]);
+  const paid = new Map<string, number>();
+  for (const l of linked) {
+    if (!l.entryId || !l.section) continue;
+    const signed = Number(l._sum.amount ?? 0);
+    // Income counts as booked, spending as −amount (a refund lowers it).
+    paid.set(l.entryId, (paid.get(l.entryId) ?? 0) + (l.section === Section.INCOME ? signed : -signed));
+  }
 
   const view: MonthView = {
     income: [],
@@ -150,6 +169,9 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       label: r.label,
       amount: Number(r.amount),
       formula: r.formula,
+      dueDay: r.dueDay,
+      matchKey: r.matchKey,
+      paid: Math.round((paid.get(r.id) ?? 0) * 100) / 100,
     };
     if (r.section === Section.INCOME) view.income.push(entry);
     else if (r.section === Section.RUECKLAGE) view.ruecklagen.push(entry);
