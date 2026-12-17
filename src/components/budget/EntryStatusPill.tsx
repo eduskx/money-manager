@@ -60,7 +60,7 @@ export function EntryStatusPill({ entry, tracking }: { entry: PillEntry; trackin
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={entry.label}>
-        <p className="mx-1 text-callout text-muted">An welchem Tag wird der Posten jeden Monat fällig?</p>
+        <p className="mx-1 text-callout text-muted">An welchem Tag wird der Eintrag jeden Monat fällig?</p>
         <div role="group" aria-label="Tag im Monat" className="mt-3 grid grid-cols-7 gap-1.5">
           {DAYS.map((day) => {
             const on = entry.dueDay === day;

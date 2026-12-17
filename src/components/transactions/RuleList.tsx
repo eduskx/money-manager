@@ -73,7 +73,7 @@ export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnName
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Händler oder Spalte suchen"
+            placeholder="Händler oder Kategorie suchen"
             className={cx(
               "block min-h-12 w-full rounded-field border border-line bg-surface pr-3.5 pl-11 text-base text-ink",
               "placeholder:text-faint outline-none focus:border-accent focus:ring-2 focus:ring-accent/25",
@@ -113,7 +113,7 @@ function RuleRow({ rule }: { rule: RuleView }) {
   return (
     <Link
       href={`/dashboard/umsaetze/regeln/${rule.id}`}
-      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Spalte fehlt)" : ""}, ${countLabel(rule.count)}`}
+      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Kategorie fehlt)" : ""}, ${countLabel(rule.count)}`}
       className={cx(
         "flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left hover:bg-sunken",
         "transition-colors duration-(--motion-fast) ease-standard",
@@ -128,7 +128,7 @@ function RuleRow({ rule }: { rule: RuleView }) {
         <span className="block truncate text-caption text-muted">
           {countLabel(rule.count)}
           {rule.suggested && " · Vorschlag von Claude"}
-          {rule.columnMissing && <span className="font-semibold text-warning"> · Spalte fehlt</span>}
+          {rule.columnMissing && <span className="font-semibold text-warning"> · Kategorie fehlt</span>}
         </span>
       </span>
       <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
@@ -168,7 +168,7 @@ export function RuleSheet({
           </p>
 
           <fieldset className="mt-5" disabled={busy}>
-            <legend className="mx-1 text-caption font-semibold text-muted">Ausgaben-Spalte</legend>
+            <legend className="mx-1 text-caption font-semibold text-muted">Kategorie</legend>
             {names.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 {names.map((name) => {
@@ -188,7 +188,7 @@ export function RuleSheet({
                 })}
               </div>
             ) : (
-              <p className="mx-1 mt-2 text-callout text-muted">Noch keine Ausgaben-Spalten.</p>
+              <p className="mx-1 mt-2 text-callout text-muted">Noch keine Kategorien.</p>
             )}
             {rule.columnMissing && (
               <p className="mx-1 mt-2 text-caption text-warning">

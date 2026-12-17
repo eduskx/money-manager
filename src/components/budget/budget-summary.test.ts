@@ -5,7 +5,7 @@ import { budgetSummary } from "./budget-summary";
 const totals = { income: 2812.05, ausgaben: 1497.86, ruecklagen: 400, restbetrag: 914.19 };
 
 describe("budgetSummary", () => {
-  it("splits the income into Ausgaben, Rücklagen and frei", () => {
+  it("splits the income into Ausgaben, Rücklagen and übrig", () => {
     const s = budgetSummary(totals, null, null);
     expect(s.over).toBe(false);
     expect(s.split.map((x) => Math.round(x.percent))).toEqual([53, 14, 33]);
@@ -15,12 +15,6 @@ describe("budgetSummary", () => {
   it("adds the carry-over to the actual income, like the plan does", () => {
     const s = budgetSummary(totals, 120, { income: 2450, expenses: 1080.33, ruecklagen: 100 });
     expect(s.ist?.income).toBe(2570);
-    expect(s.ist?.saldo).toBeCloseTo(1389.67, 2);
-  });
-
-  it("shows a negative actual Saldo before the salary arrives", () => {
-    const s = budgetSummary(totals, null, { income: 0, expenses: 300, ruecklagen: 0 });
-    expect(s.ist?.saldo).toBe(-300);
   });
 
   it("compares the planned parts with each other when the plan exceeds the income", () => {

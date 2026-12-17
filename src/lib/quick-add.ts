@@ -53,7 +53,7 @@ export function parseQuickEntry(
     return { ok: false, message: "Dieser Betrag ist zu groß." };
   }
   if (kind === "EXPENSE" && !columnId) {
-    return { ok: false, message: "Bitte wähle eine Spalte." };
+    return { ok: false, message: "Bitte wähle eine Kategorie." };
   }
 
   return {

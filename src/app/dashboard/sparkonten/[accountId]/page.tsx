@@ -130,7 +130,7 @@ export default async function SparkontoPage({
                 <dd className="font-semibold">{formatEuro(totals.zurueckgelegt)}</dd>
               </div>
               <div>
-                <dt className="text-muted">frei verfügbar</dt>
+                <dt className="text-muted">ohne Rücklagen</dt>
                 <dd className="font-semibold">{formatEuro(totals.saldoExklZurueck)}</dd>
               </div>
             </dl>

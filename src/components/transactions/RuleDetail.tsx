@@ -64,7 +64,7 @@ export function RuleTargetCard({
         <span className="block text-caption text-muted">Landet in</span>
         <span className="block truncate text-body font-semibold">{targetLabel(rule.target)}</span>
         {rule.columnMissing && (
-          <span className="mt-0.5 block text-caption text-warning">Spalte fehlt im aktuellen Monat</span>
+          <span className="mt-0.5 block text-caption text-warning">Kategorie fehlt im aktuellen Monat</span>
         )}
       </span>
       {!readOnly && (

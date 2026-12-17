@@ -24,7 +24,7 @@ describe("parseQuickEntry", () => {
   });
 
   it("needs a column for an expense", () => {
-    expect(parseQuickEntry({ ...base, columnId: undefined })).toEqual({ ok: false, message: "Bitte wähle eine Spalte." });
+    expect(parseQuickEntry({ ...base, columnId: undefined })).toEqual({ ok: false, message: "Bitte wähle eine Kategorie." });
   });
 
   it("needs a label", () => {

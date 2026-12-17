@@ -40,7 +40,7 @@ export function formatMonth(year: number, month: number): string {
 export function choiceLabel(choice: ManualChoice, columns: readonly ColumnOption[] | null): string {
   if (choice.kind === "ignore") return "Ignorieren";
   if (choice.kind === "section") return choice.section === "INCOME" ? "Einnahme" : "Rücklage";
-  return columns?.find((c) => c.id === choice.columnId)?.name ?? "Spalte";
+  return columns?.find((c) => c.id === choice.columnId)?.name ?? "Kategorie";
 }
 
 /** Signed money for lists: "+2.450,00 €" for income, "−3,20 €" for spending. */

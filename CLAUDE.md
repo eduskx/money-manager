@@ -465,6 +465,19 @@ so CSV import and bank sync both get it.
 - Anzeigename/E-Mail werden **aus der DB** gelesen (nicht aus dem JWT), damit
   Profil-Änderungen sofort sichtbar sind.
 
+## Wording (simplify S1, Edu 2026-12-17)
+
+One name per number, no spreadsheet words in the UI:
+- Start ring = **„noch frei"** (forecast). Budget head = **„Laut Plan übrig"**
+  (plan rest, legend „übrig"), one number only; „Ist bisher" and the
+  „bleibt frei" pill are gone. Savings account: „ohne Rücklagen" (never
+  „frei verfügbar").
+- Expense columns are **„Kategorien"** in the UI (code keeps `ExpenseColumn`),
+  entries are **„Einträge"** (never „Posten").
+- Category tiles (Edu's pick A) lead with **„x € frei" / „x € drüber"**,
+  „spent von plan" small underneath. Einnahmen/Rücklagen tiles lead with the
+  actual amount, „von Plan" small. The Vorlage shows plan + share of income.
+
 ## Farben — KEINE Farbe gehört in eine Komponente
 
 Die Oberfläche kennt nur **Rollen**, nie Farbwerte: `bg-canvas`, `bg-surface`,

@@ -20,7 +20,9 @@ import { columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
 /**
- * One expense column as a tile (ring + name + plan vs actual). A tap opens a
+ * One expense column as a tile (ring + name + plan vs actual). Real months
+ * lead with what is still free ("140,88 € frei", Edu's pick A in simplify S1),
+ * spent vs plan small underneath. A tap opens a
  * bottom sheet with the column's entries, where they are edited inline as
  * before (values directly, the name via the pencil).
  *
@@ -28,7 +30,7 @@ import { TileTrigger } from "./TileTrigger";
  * ring shows the column's share of the income instead.
  */
 const MODE_OPTIONS = [
-  { value: "sum", label: "Summe der Posten" },
+  { value: "sum", label: "Summe der Einträge" },
   { value: "limit", label: "Eigenes Limit" },
 ] as const;
 
@@ -74,7 +76,7 @@ export function ExpenseColumnTile({
     <>
       <TileTrigger
         anchor={`spalte-${column.id}`}
-        label={`${column.name}: ${status.spoken}. Posten anzeigen`}
+        label={`${column.name}: ${status.spoken}. Einträge anzeigen`}
         onOpen={() => setOpen(true)}
         className="min-h-40"
       >
@@ -96,18 +98,21 @@ export function ExpenseColumnTile({
         <span className="mt-3.5 line-clamp-2 text-[15px] font-bold leading-snug break-words">
           {column.name}
         </span>
-        <span className="mt-1 text-[15px] font-bold tabular-nums">
-          {formatEuro(actual ?? plan)}
-        </span>
-        {actual !== undefined && (
-          <span className="text-[13px] text-muted tabular-nums">
-            von {formatEuro(plan)}
-            {column.budgetLimit !== null && " Limit"}
-          </span>
+        {actual === undefined ? (
+          <>
+            <span className="mt-1 text-[15px] font-bold tabular-nums">{formatEuro(plan)}</span>
+            <span className="text-[13px] text-muted tabular-nums">{status.text}</span>
+          </>
+        ) : (
+          <>
+            <span className={`mt-1 text-[15px] font-bold tabular-nums ${status.headlineTone}`}>{status.text}</span>
+            {(plan > 0 || actual > 0) && (
+              <span className="text-[13px] text-muted tabular-nums">
+                {formatEuro(actual)} von {formatEuro(plan)}
+              </span>
+            )}
+          </>
         )}
-        <span className={`mt-0.5 text-[13px] tabular-nums ${status.toneClass}`}>
-          {status.text}
-        </span>
       </TileTrigger>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={column.name} hideTitle>
@@ -116,7 +121,7 @@ export function ExpenseColumnTile({
             id={column.id}
             name={column.name}
             action={renameExpenseColumn}
-            ariaLabel="Name der Spalte"
+            ariaLabel="Name der Kategorie"
             className="text-xl font-extrabold text-ink"
             iconClassName="text-faint"
           />
@@ -163,7 +168,7 @@ export function ExpenseColumnTile({
           </div>
         </div>
 
-        {/* The entries only under "Summe der Posten": with an own limit they
+        {/* The entries only under "Summe der Einträge": with an own limit they
             don't set the plan, and the sheet stays short (Edu's wish). */}
         {mode === "sum" && (
           <>
@@ -186,11 +191,11 @@ export function ExpenseColumnTile({
         <form action={deleteExpenseColumn} className="mt-6 border-t border-line pt-3">
           <input type="hidden" name="id" value={column.id} />
           <ConfirmSubmit
-            message={`Spalte „${column.name}“ mit allen Einträgen wirklich löschen?`}
+            message={`Kategorie „${column.name}“ mit allen Einträgen wirklich löschen?`}
             className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
           >
             <IconTrash className="h-4 w-4" />
-            Spalte löschen
+            Kategorie löschen
           </ConfirmSubmit>
         </form>
       </Sheet>

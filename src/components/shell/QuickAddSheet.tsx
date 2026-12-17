@@ -133,9 +133,9 @@ export function QuickAddSheet({
 
           {kind === "EXPENSE" && (
             <fieldset className="mt-4">
-              <legend className="text-caption font-semibold text-muted">Spalte</legend>
+              <legend className="text-caption font-semibold text-muted">Kategorie</legend>
               {noColumns ? (
-                <p className="mt-2 text-callout text-muted">Dieser Monat hat noch keine Ausgaben-Spalte. Lege sie im Budget an.</p>
+                <p className="mt-2 text-callout text-muted">Dieser Monat hat noch keine Kategorie. Lege sie im Budget an.</p>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {columns.map((c) => (

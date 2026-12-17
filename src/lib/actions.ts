@@ -1169,7 +1169,7 @@ export async function addQuickEntry(
   });
   if (!target) return { status: "error", message: "Diesen Monat gibt es noch nicht." };
   if (e.kind === "EXPENSE" && target.columns.length === 0) {
-    return { status: "error", message: "Diese Spalte gibt es nicht mehr." };
+    return { status: "error", message: "Diese Kategorie gibt es nicht mehr." };
   }
 
   // Since session 7 the "+" records what really happened: a manual

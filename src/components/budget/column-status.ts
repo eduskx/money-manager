@@ -5,6 +5,8 @@ export type ColumnStatus = {
   text: string;
   /** Text color role: muted, faint, or the soft warning amber (never red). */
   toneClass: string;
+  /** Same tone when the status is the tile's main number: ink unless warning/faint. */
+  headlineTone: string;
   /** Accessible name of the ring/bar. */
   ringLabel: string;
   /** Full sentence for screen readers, e.g. "976,98 € von 1.117,86 € ausgegeben". */
@@ -32,6 +34,7 @@ export function columnStatus({
     return {
       text: `${share} % der Einnahmen`,
       toneClass: "text-muted",
+      headlineTone: "text-ink",
       ringLabel: "Anteil an den Einnahmen",
       spoken: `Plan ${formatEuro(plan)}, ${share} % der Einnahmen`,
     };
@@ -42,6 +45,7 @@ export function columnStatus({
     return {
       text: actual > 0 ? `${formatEuro(actual)} ohne Plan` : "Noch kein Plan",
       toneClass: actual > 0 ? "text-warning" : "text-faint",
+      headlineTone: actual > 0 ? "text-warning" : "text-faint",
       ringLabel: "Ausgegeben vom Plan",
       spoken,
     };
@@ -50,6 +54,7 @@ export function columnStatus({
     return {
       text: `${formatEuro(actual - plan)} drüber`,
       toneClass: "text-warning",
+      headlineTone: "text-warning",
       ringLabel: "Ausgegeben vom Plan",
       spoken,
     };
@@ -57,6 +62,7 @@ export function columnStatus({
   return {
     text: `${formatEuro(plan - actual)} frei`,
     toneClass: "text-muted",
+    headlineTone: "text-ink",
     ringLabel: "Ausgegeben vom Plan",
     spoken,
   };

@@ -17,7 +17,7 @@ const SECTIONS = {
 } as const;
 
 function postenText(count: number) {
-  return count === 1 ? "1 Posten" : `${count} Posten`;
+  return count === 1 ? "1 Eintrag" : `${count} Einträge`;
 }
 
 /**
@@ -54,23 +54,27 @@ export function SectionTile({
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor } = SECTIONS[section];
   const count = entries.length + (carry !== null ? 1 : 0);
-  const meta = [share !== undefined ? `${Math.round(share)} %` : null, postenText(count)]
-    .filter(Boolean)
-    .join(" · ");
   const istText = actual !== undefined ? `Ist ${formatEuro(actual)}` : null;
+  // One main number (simplify S1): what really happened in a real month, the
+  // plan in the template. The other number only small underneath.
+  const sub =
+    actual !== undefined
+      ? `von ${formatEuro(plan)}`
+      : share !== undefined
+        ? `${Math.round(share)} % der Einnahmen`
+        : postenText(count);
 
   return (
     <>
       <TileTrigger
         anchor={anchor}
-        label={`${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}, ${postenText(count)}. Posten anzeigen`}
+        label={`${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}, ${postenText(count)}. Einträge anzeigen`}
         onOpen={() => setOpen(true)}
       >
         <Icon className="h-6 w-6 text-accent" />
         <span className="mt-3 text-[13px] text-muted">{title}</span>
-        <span className="text-[17px] font-bold tabular-nums">{formatEuro(plan)}</span>
-        {istText && <span className="text-[13px] text-muted tabular-nums">{istText}</span>}
-        <span className="text-[13px] text-faint tabular-nums">{meta}</span>
+        <span className="text-[17px] font-bold tabular-nums">{formatEuro(actual ?? plan)}</span>
+        <span className="text-[13px] text-muted tabular-nums">{sub}</span>
       </TileTrigger>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>
