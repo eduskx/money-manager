@@ -508,6 +508,18 @@ body {
   color: var(--ink);
 }
 
+/* While a modal sheet (<dialog>) is open, the page behind it must not scroll.
+   showModal() makes the page inert, but not unscrollable: touch scrolling on
+   the backdrop still moved it. One rule covers every Sheet, no JS needed.
+   The stable gutter keeps desktop layouts from jumping sideways when the
+   scrollbar disappears (phones use overlay scrollbars, no change there). */
+html {
+  scrollbar-gutter: stable;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 /* Bewegungsdauern als Variablen für `duration-(--motion-…)`. */
 :root {
   --motion-fast: 150ms;

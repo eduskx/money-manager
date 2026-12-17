@@ -171,8 +171,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - **`ExpenseColumn`** `{ name, position, monthId, budgetLimit? }` — frei benennbar,
   max. **`MAX_EXPENSE_COLUMNS = 5`** (in `month.ts`). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
-- **`SavingsAccount`** `{ name, position, userId }` — max.
-  **`MAX_SAVINGS_ACCOUNTS = 5`** (in `tagesgeld.ts`). Das **letzte Konto lässt
+- **`SavingsAccount`** `{ name, position, userId }` — für Nutzer unbegrenzt;
+  **`MAX_SAVINGS_ACCOUNTS = 100`** (in `tagesgeld.ts`) ist nur ein
+  Missbrauchs-Deckel und wird nicht angezeigt. Das **letzte Konto lässt
   sich nicht löschen** (sonst wäre die Übersicht leer).
 - **`TagesgeldBlock`** `{ kind ∈ EINNAHMEN|AUSGABEN|ZURUECKGELEGT|CUSTOM }` —
   hängt am **Konto** (`accountId`), NICHT mehr am User.
@@ -203,10 +204,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   wie `monthKey()`). Der Gast-Seed legt den aktuellen Monat deshalb selbst an.
 - `loadMonthView` (+ `flattenEntries`) liefert die Ansicht;
   `Totals = { income, ausgaben, ruecklagen, restbetrag }`.
-- Monatsgrenze: **höchstens der Folgemonat** (`maxSelectableMonth`: aktueller
-  Monat + 1, im Dezember der Januar des Folgejahres; `isMonthAfter`) —
+- Monatsgrenze (`maxSelectableMonth`, seit 2026-12-17): **das ganze laufende
+  Jahr**, im **Dezember zusätzlich das ganze Folgejahr**; `isMonthAfter` als
   serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthChip`-Sheet ab dem
-  Grenzjahr gesperrt).
+  Grenzjahr gesperrt). Das Sheet hat keine Vor/Zurück-Pfeile mehr, nur
+  Jahres-Stepper + Monatsraster.
 
 **`src/lib/tagesgeld.ts`**
 - `Saldo = Σ Einnahmen − Σ Ausgaben` (**kumulativ über alle Jahre**);
@@ -501,7 +503,9 @@ kein `bg-gray-50`, kein `emerald`.
 - **Basis-Bausteine in `src/components/ui/`** (Barrel `index.ts`): `Button`
   (+ `buttonClasses` für Links), `Card`, `StatTile`, `Chip`,
   `SegmentedControl`, `TextField`, `AmountField`, `ProgressBar`,
-  `ProgressRing`, `Sheet` (natives `<dialog>` mit `showModal`), `TabBar`
+  `ProgressRing`, `Sheet` (natives `<dialog>` mit `showModal`; Griff/Titel
+  nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
+  Hintergrund-Scroll), `TabBar`
   (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
   `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|
@@ -519,6 +523,8 @@ kein `bg-gray-50`, kein `emerald`.
   `src/app/apple-icon.png`, PNGs 192/512 + maskable (Motiv auf 78 %
   verkleinert, Android schneidet rund zu). `src/app/manifest.ts` macht die App
   installierbar (Chrome braucht seit v108 keinen Service Worker mehr).
+  `theme_color` = Morgen-Canvas (nicht Petrol, sonst färbt Android die
+  Gestenleiste grün), dazu `viewport-fit=cover` im Root-Layout.
   Prüfen: CDP `Page.getInstallabilityErrors` gegen `next start` muss leer sein.
 - **Vorschau: `/design`** (öffentlich, `noindex`, nur Beispieldaten, braucht
   keine DB) zeigt alle Bausteine in Morgen/Abend.

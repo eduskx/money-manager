@@ -17,8 +17,12 @@ import { TagesgeldKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { HouseholdScope } from "@/lib/month";
 
-/** Höchstzahl an Sparkonten je Haushalt. */
-export const MAX_SAVINGS_ACCOUNTS = 5;
+/**
+ * Safety cap for savings accounts per household. For people the number is
+ * unlimited (Edu's wish, 2026-12-17); the cap only stops a script or a guest
+ * from creating rows without end. The UI does not show it.
+ */
+export const MAX_SAVINGS_ACCOUNTS = 100;
 
 // Die drei Standardblöcke (einer je Konto) in Anzeigereihenfolge.
 export const STANDARD_BLOCKS: {

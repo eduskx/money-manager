@@ -720,7 +720,7 @@ export async function deleteCustomBlock(formData: FormData) {
 }
 
 // ---------------------------------------------------------------------------
-// Sparkonten (max. MAX_SAVINGS_ACCOUNTS)
+// Sparkonten (no limit for users; MAX_SAVINGS_ACCOUNTS only guards abuse)
 // ---------------------------------------------------------------------------
 
 // Legt sofort ein weiteres Konto namens „Neues Konto" an – umbenennen kann der

@@ -220,16 +220,13 @@ export function previousMonth(year: number, month: number) {
     : { year, month: month - 1 };
 }
 
-// Am weitesten in der Zukunft auswählbarer Monat: genau EIN Monat nach dem
-// echten aktuellen Monat (real, nicht der in der App angezeigte).
-// Am weitesten wählbarer Monat = der FOLGEMONAT (aktueller Monat + 1). Im Juli
-// also bis August; im Dezember der Januar des nächsten Jahres (dort springt
-// die Grenze bewusst über den Jahreswechsel).
-export function maxSelectableMonth(): { year: number; month: number } {
-  const now = new Date();
+// Latest selectable month (based on the real date, not the month on screen):
+// the whole current year is open, i.e. up to December. In December the whole
+// next year opens too, so the coming year can be planned ahead.
+export function maxSelectableMonth(now: Date = new Date()): { year: number; month: number } {
   const y = now.getFullYear();
-  const m = now.getMonth() + 1; // 1..12
-  return m === 12 ? { year: y + 1, month: 1 } : { year: y, month: m + 1 };
+  const isDecember = now.getMonth() === 11;
+  return { year: isDecember ? y + 1 : y, month: 12 };
 }
 
 // true, wenn (year, month) NACH dem Grenz-Monat liegt (also nicht erlaubt).
