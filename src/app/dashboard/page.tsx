@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { auth } from "@/auth";
 import { formatEuro } from "@/lib/format";
+import { freeAmountPer } from "@/lib/free-amount";
+import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
 import {
   getMonth,
@@ -45,7 +47,7 @@ export default async function StartPage({
   const max = maxSelectableMonth();
   if (isMonthAfter(year, month, max)) redirect(`/dashboard${monthQuery(max)}`);
 
-  const household = await getActiveHousehold(session.user.id);
+  const [household, user] = await Promise.all([getActiveHousehold(session.user.id), getSessionUser()]);
   const [budgetMonth, chain, hasTemplate] = await Promise.all([
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
@@ -102,7 +104,7 @@ export default async function StartPage({
               income={comp.income}
               planned={comp.ausgaben + comp.ruecklagen}
               free={comp.restbetrag}
-              daysLeft={daysLeftInMonth(selected, now)}
+              perPeriod={freeAmountPer(comp.restbetrag, daysLeftInMonth(selected, now), user?.freeAmountPeriod ?? "DAY")}
             />
             <div className="mt-5 grid grid-cols-3 gap-2">
               <StatTile label="Einnahmen" value={formatEuro(comp.income)} className="lg:bg-sunken" />
@@ -130,7 +132,7 @@ export default async function StartPage({
                 />
               ))}
               {comp.ruecklagen > 0 && (
-                <PlanRow name="Rücklagen" plan={comp.ruecklagen} actual={actuals?.ruecklagen ?? 0} />
+                <ReserveRow plan={comp.ruecklagen} actual={actuals?.ruecklagen ?? 0} />
               )}
               <Link
                 href={`/dashboard/budget${monthQuery(selected)}`}
@@ -155,12 +157,12 @@ function Hero({
   income,
   planned,
   free,
-  daysLeft,
+  perPeriod,
 }: {
   income: number;
   planned: number;
   free: number;
-  daysLeft: number | null;
+  perPeriod: ReturnType<typeof freeAmountPer>;
 }) {
   const over = free < 0;
   return (
@@ -169,8 +171,10 @@ function Hero({
       <span className={cx("mt-0.5 text-display tabular-nums", over && "text-warning")}>
         {formatEuro(over ? -free : free)}
       </span>
-      {!over && daysLeft !== null && (
-        <span className="mt-1 text-caption text-muted tabular-nums">≈ {formatEuro(free / daysLeft)} / Tag</span>
+      {!over && perPeriod && (
+        <span className="mt-1 text-caption text-muted tabular-nums">
+          ≈ {formatEuro(perPeriod.amount)} / {perPeriod.unit}
+        </span>
       )}
     </ProgressRing>
   );
@@ -199,6 +203,26 @@ function PlanRow({ name, plan, actual }: { name: string; plan: number; actual: n
       />
       <div className="mt-1 text-caption text-faint tabular-nums">
         {formatEuro(actual)} von {formatEuro(plan)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Rücklagen are no spending budget: a bar "x € übrig" made it look like money
+ * left to spend. So they get a plain line that says where the number comes
+ * from (the Rücklagen in the budget plan) with the actual amount next to it.
+ */
+function ReserveRow({ plan, actual }: { plan: number; actual: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3.5 text-callout">
+      <div className="min-w-0">
+        <div className="font-semibold">Rücklagen</div>
+        <div className="text-caption text-faint">laut Budget-Plan</div>
+      </div>
+      <div className="shrink-0 text-right tabular-nums">
+        <div className="font-semibold">{formatEuro(plan)}</div>
+        <div className="text-caption text-muted">Ist {formatEuro(actual)}</div>
       </div>
     </div>
   );

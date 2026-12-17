@@ -32,6 +32,7 @@ export const getSessionUser = cache(async () => {
       name: true,
       email: true,
       palette: true,
+      freeAmountPeriod: true,
       isGuest: true,
       createdAt: true,
     },

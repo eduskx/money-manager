@@ -23,7 +23,6 @@ import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { buttonClasses } from "@/components/ui";
-import { formatEuro } from "@/lib/format";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 
 const monthYear = new Intl.DateTimeFormat("de-DE", {
@@ -133,10 +132,8 @@ export default async function BudgetPage({
 
         <div className="mt-6 px-1">
           <h1 className="text-title">Budget</h1>
-          <p className="mt-1 text-callout text-muted tabular-nums">
-            {comp
-              ? `Ausgaben ${formatEuro(comp.ausgaben)} · Rücklagen ${formatEuro(comp.ruecklagen)}`
-              : monthYear.format(new Date(year, month - 1))}
+          <p className="mt-1 text-callout text-muted">
+            {monthYear.format(new Date(year, month - 1))}
           </p>
         </div>
 
@@ -151,8 +148,7 @@ export default async function BudgetPage({
               totals={comp}
               carry={comp.hasPrev ? comp.carry : null}
               carryLabel={carryLabel}
-              scope="dashboard"
-              actuals={actuals?.byColumn}
+              actuals={actuals ?? undefined}
             />
           ) : (
             <ImportTemplateTile year={year} month={month} />

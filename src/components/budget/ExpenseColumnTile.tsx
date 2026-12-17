@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type MouseEvent, useState } from "react";
+import { useState } from "react";
 
 import type { EntryView } from "@/lib/month";
 import { deleteExpenseColumn, renameExpenseColumn } from "@/lib/actions";
@@ -14,6 +14,7 @@ import { IconTrash } from "@/components/icons";
 import { ProgressBar, ProgressRing, Sheet } from "@/components/ui";
 
 import { columnStatus } from "./column-status";
+import { TileTrigger } from "./TileTrigger";
 
 /**
  * One expense column as a tile (ring + name + plan vs actual). A tap opens a
@@ -42,27 +43,13 @@ export function ExpenseColumnTile({
   const ringMax = actual === undefined ? income : plan;
   const ring = progress(ringValue, ringMax);
 
-  // The trigger is an <a>, not a <button>: viewers see the budget inside a
-  // disabled <fieldset> (ReadOnlyScope), which disables every button in it.
-  // A link is not a form control, so viewers can still open the sheet and read
-  // the entries, while the fields in the sheet stay disabled for them.
-  function openSheet(e: MouseEvent | KeyboardEvent) {
-    e.preventDefault();
-    setOpen(true);
-  }
-
   return (
     <>
-      <a
-        href={`#spalte-${column.id}`}
-        role="button"
-        aria-haspopup="dialog"
-        aria-label={`${column.name}: ${status.spoken}. Posten anzeigen`}
-        onClick={openSheet}
-        onKeyDown={(e) => {
-          if (e.key === " ") openSheet(e);
-        }}
-        className="flex min-h-40 min-w-0 flex-col rounded-tile border border-line bg-surface p-4 text-ink shadow-sm transition duration-(--motion-fast) ease-standard hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-[0.98] motion-reduce:active:scale-100"
+      <TileTrigger
+        anchor={`spalte-${column.id}`}
+        label={`${column.name}: ${status.spoken}. Posten anzeigen`}
+        onOpen={() => setOpen(true)}
+        className="min-h-40"
       >
         {/* Fixed-width wrapper: keeps the ring left-aligned (it centers itself). */}
         <span className="w-[60px]">
@@ -91,7 +78,7 @@ export function ExpenseColumnTile({
         <span className={`mt-0.5 text-[13px] tabular-nums ${status.toneClass}`}>
           {status.text}
         </span>
-      </a>
+      </TileTrigger>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={column.name} hideTitle>
         <div className="mx-1 flex min-w-0 items-center gap-1">

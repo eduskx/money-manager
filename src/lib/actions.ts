@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { randomUUID } from "node:crypto";
 
-import { Prisma, Section, TransactionSource, type Palette } from "@prisma/client";
+import { Prisma, Section, TransactionSource, type FreeAmountPeriod, type Palette } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
@@ -31,6 +31,7 @@ import {
 } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
+import { isFreeAmountPeriod } from "@/lib/free-amount";
 import { safeNextPath } from "@/lib/invites";
 import {
   createGuestUser,
@@ -222,6 +223,16 @@ export async function setPalette(palette: Palette) {
   // Das data-palette-Attribut hängt am Root-Layout, deshalb die ganze
   // Layout-Ebene neu rendern lassen.
   revalidatePath("/", "layout");
+}
+
+// Start page: free amount per day or per week (Profil > Darstellung).
+export async function setFreeAmountPeriod(period: FreeAmountPeriod) {
+  const userId = await requireUserId();
+  // Comes from the client: never write it unchecked.
+  if (!isFreeAmountPeriod(period)) return;
+
+  await prisma.user.update({ where: { id: userId }, data: { freeAmountPeriod: period } });
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---------------------------------------------------------------------------

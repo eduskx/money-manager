@@ -182,3 +182,32 @@ export function IconSearch({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+// Euro coin: the Einnahmen tile.
+export function IconCoin({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15 9.2a3.5 3.5 0 1 0 0 5.6M8 11h5M8 13h5" />
+    </svg>
+  );
+}
+
+// Shield: the Rücklagen tile (money set aside).
+export function IconShield({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6z" />
+    </svg>
+  );
+}
+
+// Info: opens an explanation (Vorlage).
+export function IconInfo({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </svg>
+  );
+}

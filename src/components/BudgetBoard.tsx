@@ -1,38 +1,38 @@
 import { MAX_EXPENSE_COLUMNS, type MonthView, type Totals } from "@/lib/month";
+import type { MonthActuals } from "@/lib/transactions";
 import { formatEuro } from "@/lib/format";
-import { BudgetColumn } from "@/components/BudgetColumn";
-import { CollapsibleBlock } from "@/components/CollapsibleBlock";
 import { AddExpenseColumn } from "@/components/AddExpenseColumn";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
-import { bigNumber, tile, tileAccent, tileHeading } from "@/components/styles";
+import { SaldoSummary } from "@/components/budget/SaldoSummary";
+import { SectionTile } from "@/components/budget/SectionTile";
+import { budgetSummary } from "@/components/budget/budget-summary";
+import { tileHeading } from "@/components/styles";
 
 function sumOf(entries: { amount: number }[]): number {
   return entries.reduce((total, e) => total + e.amount, 0);
 }
 
-// Die drei Blöcke des Budgets. Wird sowohl für einen echten Monat als auch für
-// die Vorlage benutzt – der Aufbau ist gleich, nur der Rahmen drumherum
-// (Kopfzeile, Monatswechsel) unterscheidet sich.
-//
-// Anordnung (Bento):
-//   PC     Einnahmen oben links | Saldo oben rechts | Ausgaben volle Breite
-//   Handy  Saldo zuerst, dann Einnahmen, dann Ausgaben
-// Umgesetzt über `order`: Das Raster ist mobil einspaltig, ab lg zweispaltig.
-//
-// `carry`: der berechnete Übertrag. `null` bei der Vorlage (dort gibt es
-// keinen Vormonat) – dann wird die Zeile nicht angezeigt. Die in `totals`
-// übergebenen income/restbetrag enthalten den Übertrag bereits.
-//
-// `carryLabel`: Beschriftung der Übertrags-Zeile. Standard „Vormonat";
-// die Seite gibt etwas anderes mit, wenn der Übertrag über eine Lücke aus
-// einem weiter zurückliegenden Monat kommt (z. B. „Übertrag aus April 2026").
+/**
+ * The Budget of a month or of the template (variant B, chosen by Edu):
+ * a slim Saldo with a split bar, Einnahmen and Rücklagen as two tiles, then
+ * the expense columns as ring tiles. Every tile opens a sheet with its entries.
+ *
+ * Real months pass `actuals` (from the transactions): then every figure shows
+ * plan and actual. The template has none, so it shows the plan only.
+ *
+ * Layout: phone = one column. From lg the Saldo sits left of the two tiles,
+ * the expense columns span the full width below.
+ *
+ * `carry`: the computed carry-over, `null` in the template. `totals.income`
+ * and `totals.restbetrag` already include it. `carryLabel` names its row,
+ * "Vormonat" by default, "Übertrag aus ‹Monat›" across a gap.
+ */
 export function BudgetBoard({
   monthId,
   view,
   totals,
   carry = null,
   carryLabel = "Vormonat",
-  scope,
   actuals,
 }: {
   monthId: string;
@@ -40,141 +40,50 @@ export function BudgetBoard({
   totals: Totals;
   carry?: number | null;
   carryLabel?: string;
-  /** Actual spending per column id (real months only, not the template). */
-  actuals?: Record<string, number>;
-  // Der Klapp-Bereich: "dashboard" oder "vorlage". Er steckt in jedem Schlüssel,
-  // damit der Klappzustand seitenweit gilt – im Dashboard über alle Monate
-  // hinweg (die Monate hängen also zusammen), aber getrennt von der Vorlage.
-  scope: "dashboard" | "vorlage";
+  actuals?: MonthActuals;
 }) {
-  // Klapp-Schlüssel. Der gespeicherte Zustand liegt auf dem Gerät (localStorage);
-  // BudgetBoard vergibt nur die Namen und überlässt Lesen/Schreiben dem
-  // useCollapse-Hook in den Blöcken.
-  //
-  // Die Schlüssel tragen NUR den Bereich (scope), keinen monthId: So teilen sich
-  // alle Monate desselben Dashboards einen Zustand. (Ausgaben-Spalten klappen
-  // nicht mehr: Sie sind Kacheln, ihre Posten stehen im Sheet.)
-  const incomeKey = `${scope}:income`;
-  const saldoKey = `${scope}:saldo`;
-  // Anteil an den Einnahmen – die eine Rechnung hinter allen Balken, egal ob
-  // Ausgaben-Spalte oder Abzüge. Ohne Einnahmen gibt es keinen sinnvollen
-  // Anteil; dann bleibt der Balken bei 0 %.
-  const share = (amount: number) =>
-    totals.income > 0 ? (amount / totals.income) * 100 : 0;
+  const summary = budgetSummary(totals, carry, actuals ?? null);
+  const share = totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      {/* --- Einnahmen: PC oben links, Handy unter dem Saldo --- */}
-      <section className={`${tile} order-2 lg:order-1`}>
-        <CollapsibleBlock
-          blockKey={incomeKey}
-          heading={<h2 className={tileHeading}>Einnahmen</h2>}
-          summary={<p className={`mt-1 ${bigNumber}`}>{formatEuro(totals.income)}</p>}
-        >
-          {/* Trennstrich unter dem Gesamtstand – dasselbe Signal wie im
-              Saldo-Block: „ab hier steht, woraus sich die Zahl ergibt". */}
-          <div className="mt-4 border-t border-line pt-1">
-            {/* Berechneter Übertrag – nicht editierbar. Das Abstands-Element
-                rechts hält die Beträge in einer Flucht mit den Zeilen darunter,
-                die dort ihren Löschen-Knopf haben. */}
-            {carry !== null && (
-              <div className="flex min-w-0 items-center gap-1">
-                <span
-                  title={carryLabel}
-                  className="min-w-0 flex-1 truncate px-2 py-2 text-sm text-faint"
-                >
-                  {carryLabel}
-                </span>
-                <span className="w-20 shrink-0 px-2 py-2 text-right text-sm text-faint tabular-nums">
-                  {formatEuro(carry)}
-                </span>
-                <span className="h-9 w-9 shrink-0" aria-hidden />
-              </div>
-            )}
+    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-center">
+      <SaldoSummary summary={summary} />
 
-            <BudgetColumn
-              section="INCOME"
-              entries={view.income}
-              monthId={monthId}
-            />
-          </div>
-        </CollapsibleBlock>
-      </section>
+      <div className="grid grid-cols-2 gap-3">
+        <SectionTile
+          section="INCOME"
+          monthId={monthId}
+          entries={view.income}
+          plan={totals.income}
+          actual={summary.ist?.income}
+          carry={carry}
+          carryLabel={carryLabel}
+        />
+        <SectionTile
+          section="RUECKLAGE"
+          monthId={monthId}
+          entries={view.ruecklagen}
+          plan={totals.ruecklagen}
+          actual={summary.ist?.ruecklagen}
+          share={share}
+        />
+      </div>
 
-      {/* --- Saldo: die eine gefüllte Kachel ---
-          Der Pfeil sitzt (wie bei den Einnahmen) links neben „Saldo" und
-          klappt ALLES weg außer der großen Zahl und dem Infotext darunter –
-          die beiden bilden die `summary`. Nur EIN Pfeil: die Abzüge klappen
-          mit ein, sie haben keinen eigenen mehr. */}
-      <section className={`${tileAccent} order-1 lg:order-2`}>
-        <CollapsibleBlock
-          blockKey={saldoKey}
-          heading={<h2 className={tileHeading}>Saldo</h2>}
-          summary={
-            <>
-              <p className={`mt-1 ${bigNumber}`}>
-                {formatEuro(totals.restbetrag)}
-              </p>
-              <p className="mt-1.5 text-sm text-muted">
-                bleibt dir diesen Monat zum Ausgeben
-              </p>
-            </>
-          }
-        >
-          {/* Kleine Herleitung, damit die Zahl nachvollziehbar bleibt. */}
-          <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3.5 text-[13px]">
-            <div className="flex items-baseline gap-2">
-              <dt className="text-muted">Einnahmen</dt>
-              <dd className="font-semibold tabular-nums">
-                {formatEuro(totals.income)}
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-muted">Ausgaben</dt>
-              <dd className="font-semibold tabular-nums">
-                {formatEuro(totals.ausgaben)}
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-muted">Abzüge</dt>
-              <dd className="font-semibold tabular-nums">
-                {formatEuro(totals.ruecklagen)}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-4">
-            <p className="px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
-              Abzüge
-            </p>
-            {/* Balken wie bei den Ausgaben-Spalten – dieselbe Komponente,
-                dieselbe Rechnung (Anteil an den Einnahmen). */}
-            <BudgetColumn
-              section="RUECKLAGE"
-              entries={view.ruecklagen}
-              monthId={monthId}
-              share={share(totals.ruecklagen)}
-            />
-          </div>
-        </CollapsibleBlock>
-      </section>
-
-      {/* --- Ausgaben: über die volle Breite ---
-          Ein Raster aus Kacheln (Ring + Plan/Ist), Richtung C. Ein Tipp öffnet
-          das Sheet mit den Posten der Spalte. Die Kacheln stehen direkt auf
-          dem Canvas statt in einer weiteren Kachel – keine Karten in Karten.
-          `@container`: Die Spaltenzahl folgt der Breite dieses Bereichs, nicht
-          der des Bildschirms (Handy 2, breiter 3, Desktop 4). */}
-      <section
-        aria-labelledby="ausgaben-heading"
-        className="@container order-3 mt-3 min-w-0 lg:col-span-2"
-      >
+      {/* Expense columns: a grid of ring tiles directly on the canvas (no
+          cards in cards). `@container`: the number of columns follows the
+          width of this area, not the screen (phone 2, wider 3, desktop 4). */}
+      <section aria-labelledby="ausgaben-heading" className="@container mt-2 min-w-0 lg:col-span-2">
         <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
           <h2 id="ausgaben-heading" className={tileHeading}>
             Ausgaben
           </h2>
           <span className="text-[13px] text-muted tabular-nums">
             Plan <span className="font-semibold text-ink">{formatEuro(totals.ausgaben)}</span>
+            {summary.ist && (
+              <>
+                {" · "}Ist <span className="font-semibold text-ink">{formatEuro(summary.ist.expenses)}</span>
+              </>
+            )}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 @min-[560px]:grid-cols-3 @min-[880px]:grid-cols-4">
@@ -184,13 +93,11 @@ export function BudgetBoard({
               monthId={monthId}
               column={c}
               plan={sumOf(c.entries)}
-              actual={actuals ? (actuals[c.id] ?? 0) : undefined}
+              actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
               income={totals.income}
             />
           ))}
-          {view.columns.length < MAX_EXPENSE_COLUMNS && (
-            <AddExpenseColumn monthId={monthId} />
-          )}
+          {view.columns.length < MAX_EXPENSE_COLUMNS && <AddExpenseColumn monthId={monthId} />}
         </div>
       </section>
     </div>
