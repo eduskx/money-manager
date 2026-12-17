@@ -47,6 +47,8 @@ import {
   renameSavingsAccount,
   setCarryOver,
   setColumnLimit,
+  setSavingsAccountType,
+  setSavingsTarget,
   updateEntry,
   updateTagesgeldEntry,
 } from "@/lib/actions";
@@ -205,10 +207,14 @@ describe("a non-member cannot change another household", () => {
     await renameSavingsAccount(form({ id: savings.account.id, name: "Hack" }));
     await addTagesgeldEntry(form({ blockId: savings.block.id, label: "Hack", amount: "1", year: 2026 }));
     await updateTagesgeldEntry(form({ id: savings.entry.id, label: "Hack", amount: "999" }));
+    await setSavingsAccountType(form({ id: savings.account.id, type: "DEPOT" }));
+    await setSavingsTarget(form({ id: savings.account.id, target: "1" }));
     await expect(deleteSavingsAccount(form({ id: savings.account.id }))).resolves.toBeUndefined();
 
     const account = await prisma.savingsAccount.findUnique({ where: { id: savings.account.id } });
     expect(account?.name).toBe("Tagesgeld");
+    expect(account?.type).toBe("TAGESGELD");
+    expect(account?.targetAmount).toBeNull();
     const entries = await prisma.tagesgeldEntry.findMany({ where: { blockId: savings.block.id } });
     expect(entries).toHaveLength(1);
     expect(Number(entries[0].amount)).toBe(10);
@@ -294,6 +300,54 @@ describe("an editor can change the shared household", () => {
   });
 });
 
+describe("savings account types", () => {
+  beforeEach(() => actAs(ben.id));
+
+  it("creates an account of the chosen type and opens it", async () => {
+    const url = await addSavingsAccount(form({ type: "GOAL" })).catch((e: Error) => e.message);
+    const created = await prisma.savingsAccount.findFirstOrThrow({
+      where: { householdId: shared.id, type: "GOAL" },
+    });
+    expect(url).toBe(`redirect:/dashboard/sparkonten/${created.id}`);
+    expect(created.name).toBe("Notgroschen");
+  });
+
+  it("falls back to Tagesgeld for an unknown type", async () => {
+    await addSavingsAccount(form({ type: "LOTTO" })).catch(() => {});
+    const types = await prisma.savingsAccount.findMany({
+      where: { householdId: shared.id },
+      select: { type: true },
+    });
+    expect(types.every((t) => t.type === "TAGESGELD")).toBe(true);
+  });
+
+  it("sets, rejects and clears a goal target and switches the type", async () => {
+    const id = savings.account.id;
+    await setSavingsTarget(form({ id, target: "=250*12" }));
+    let account = await prisma.savingsAccount.findUniqueOrThrow({ where: { id } });
+    expect(Number(account.targetAmount)).toBe(3000);
+
+    await setSavingsTarget(form({ id, target: "0" })); // ignored
+    await setSavingsTarget(form({ id, target: "abc" })); // ignored
+    account = await prisma.savingsAccount.findUniqueOrThrow({ where: { id } });
+    expect(Number(account.targetAmount)).toBe(3000);
+
+    await setSavingsTarget(form({ id, target: "" }));
+    await setSavingsAccountType(form({ id, type: "DEPOT" }));
+    account = await prisma.savingsAccount.findUniqueOrThrow({ where: { id } });
+    expect(account.targetAmount).toBeNull();
+    expect(account.type).toBe("DEPOT");
+  });
+
+  it("puts a subtitle per type on the overview", async () => {
+    await setSavingsAccountType(form({ id: savings.account.id, type: "GOAL" }));
+    await setSavingsTarget(form({ id: savings.account.id, target: "3000" }));
+    const [summary] = await loadAccountSummaries({ householdId: shared.id, userId: ben.id });
+    expect(summary.saldo).toBe(10);
+    expect(summary.subtitle.replace(/\u00a0/g, " ")).toBe("Ziel 3.000 €");
+  });
+});
+
 async function templateIdOf(householdId: string) {
   const template = await prisma.month.findFirst({ where: { householdId, isTemplate: true } });
   if (template) return template.id;
@@ -375,7 +429,7 @@ describe("guest seed", () => {
 
     expect(active.role).toBe("OWNER");
     expect(await prisma.month.count({ where: { householdId: active.id } })).toBeGreaterThan(1);
-    expect(await prisma.savingsAccount.count({ where: { householdId: active.id } })).toBe(1);
+    expect(await prisma.savingsAccount.count({ where: { householdId: active.id } })).toBe(3); // one per type
     // Demo transactions through the real import path, most assigned by rules.
     const transactions = await prisma.transaction.findMany({ where: { householdId: active.id } });
     expect(transactions.length).toBeGreaterThan(0);

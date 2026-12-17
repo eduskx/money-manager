@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
-import { Prisma, Section, TagesgeldKind } from "@prisma/client";
+import { Prisma, Section, TagesgeldKind, type SavingsAccountType } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
@@ -306,80 +306,150 @@ async function createMonth(
   }
 }
 
-async function createSavingsAccount(
-  tx: Prisma.TransactionClient,
-  { householdId, userId }: HouseholdScope,
-): Promise<void> {
-  const year = new Date().getFullYear();
+// `month`: when the entry was typed in (1..12 of `year`), so the overview's
+// "+250 € im Dez." shows a realistic month instead of the whole seed.
+type SavingsSeedEntry = SeedEntry & { month?: number };
 
-  const account = await tx.savingsAccount.create({
-    data: { householdId, userId, name: "Tagesgeld", position: 0 },
-  });
+type SeedBlock = {
+  kind: TagesgeldKind;
+  name: string;
+  year: number | null;
+  entries: SavingsSeedEntry[];
+};
 
-  // Einnahmen und Ausgaben laufen pro Jahr (year gesetzt), Rücklagen und
-  // eigene Blöcke gelten konto-gesamt (year bleibt null).
-  const blocks: {
-    kind: TagesgeldKind;
-    name: string;
-    year: number | null;
-    entries: SeedEntry[];
-  }[] = [
+type SeedAccount = {
+  name: string;
+  type: SavingsAccountType;
+  targetAmount?: number;
+  blocks: SeedBlock[];
+};
+
+// One account per type, so a guest sees what each type shows on its tile.
+function demoSavingsAccounts(year: number): SeedAccount[] {
+  return [
     {
-      kind: TagesgeldKind.EINNAHMEN,
-      name: "Einnahmen",
-      year,
-      entries: [
-        { label: "Übertrag Vorjahr", amount: 4200 },
-        { label: "Zinsen Q1", amount: 31.4 },
-        { label: "Zinsen Q2", amount: 33.1 },
-        { label: "Einzahlung", amount: 250 },
+      name: "Tagesgeld",
+      type: "TAGESGELD",
+      // Einnahmen und Ausgaben laufen pro Jahr (year gesetzt), Rücklagen und
+      // eigene Blöcke gelten konto-gesamt (year bleibt null).
+      blocks: [
+        {
+          kind: TagesgeldKind.EINNAHMEN,
+          name: "Einnahmen",
+          year,
+          entries: [
+            { label: "Übertrag Vorjahr", amount: 4200, month: 1 },
+            { label: "Zinsen Q1", amount: 31.4, month: 4 },
+            { label: "Zinsen Q2", amount: 33.1, month: 7 },
+            { label: "Einzahlung", amount: 250 },
+          ],
+        },
+        {
+          kind: TagesgeldKind.AUSGABEN,
+          name: "Ausgaben",
+          year,
+          entries: [
+            { label: "Neuer Laptop", amount: 1249, month: 3 },
+            { label: "Zahnarzt", amount: 380, month: 9 },
+          ],
+        },
+        {
+          kind: TagesgeldKind.ZURUECKGELEGT,
+          name: "Rücklagen",
+          year: null,
+          entries: [
+            { label: "Urlaub Portugal", amount: 900 },
+            { label: "Geschenke", amount: 250 },
+          ],
+        },
       ],
     },
     {
-      kind: TagesgeldKind.AUSGABEN,
-      name: "Ausgaben",
-      year,
-      entries: [
-        { label: "Neuer Laptop", amount: 1249 },
-        { label: "Zahnarzt", amount: 380 },
-      ],
-    },
-    {
-      kind: TagesgeldKind.ZURUECKGELEGT,
-      name: "Rücklagen",
-      year: null,
-      entries: [
-        { label: "Urlaub Portugal", amount: 900 },
-        { label: "Geschenke", amount: 250 },
-        { label: "Notgroschen", amount: 1500 },
-      ],
-    },
-    {
-      // CUSTOM zählt bewusst NICHT in den Saldo – zeigt genau diese Regel.
-      kind: TagesgeldKind.CUSTOM,
       name: "ETF-Depot",
-      year: null,
-      entries: [
-        { label: "MSCI World", amount: 3200 },
-        { label: "Sparplan-Rate", amount: 150 },
+      type: "DEPOT",
+      blocks: [
+        {
+          kind: TagesgeldKind.EINNAHMEN,
+          name: "Einnahmen",
+          year: year - 1,
+          entries: [{ label: "Sparplan", amount: 1800, formula: "=150*12" }],
+        },
+        {
+          kind: TagesgeldKind.EINNAHMEN,
+          name: "Einnahmen",
+          year,
+          entries: [
+            { label: "Sparplan", amount: 1650, formula: "=150*11", month: 11 },
+            { label: "Einmalzahlung", amount: 500 },
+          ],
+        },
+      ],
+    },
+    {
+      name: "Notgroschen",
+      type: "GOAL",
+      targetAmount: 3000,
+      blocks: [
+        {
+          kind: TagesgeldKind.EINNAHMEN,
+          name: "Einnahmen",
+          year,
+          entries: [
+            { label: "Start", amount: 1000, month: 2 },
+            { label: "Rate", amount: 500 },
+          ],
+        },
       ],
     },
   ];
+}
 
-  for (const [i, block] of blocks.entries()) {
-    const created = await tx.tagesgeldBlock.create({
-      data: { accountId: account.id, kind: block.kind, name: block.name, position: i },
+async function createSavingsAccounts(
+  tx: Prisma.TransactionClient,
+  { householdId, userId }: HouseholdScope,
+): Promise<void> {
+  const now = new Date();
+  const year = now.getFullYear();
+  // Never in the future: early in the year the months are clamped to today.
+  const typedIn = (month?: number) =>
+    month === undefined ? now : new Date(Math.min(now.getTime(), Date.UTC(year, month - 1, 15)));
+
+  for (const [position, seed] of demoSavingsAccounts(year).entries()) {
+    const account = await tx.savingsAccount.create({
+      data: {
+        householdId,
+        userId,
+        name: seed.name,
+        type: seed.type,
+        targetAmount: seed.targetAmount ? new Prisma.Decimal(seed.targetAmount) : null,
+        position,
+      },
     });
-    await tx.tagesgeldEntry.createMany({
-      data: block.entries.map((e, j) => ({
-        blockId: created.id,
-        label: e.label,
-        amount: new Prisma.Decimal(e.amount),
-        formula: e.formula ?? null,
-        year: block.year,
-        position: j,
-      })),
-    });
+
+    // Blocks of the same kind are one block: the depot has entries in two
+    // years, which live in the same Einnahmen block.
+    const blockIds = new Map<TagesgeldKind, string>();
+    for (const block of seed.blocks) {
+      let blockId = blockIds.get(block.kind);
+      if (!blockId) {
+        const created = await tx.tagesgeldBlock.create({
+          data: { accountId: account.id, kind: block.kind, name: block.name, position: blockIds.size },
+        });
+        blockId = created.id;
+        blockIds.set(block.kind, blockId);
+      }
+      await tx.tagesgeldEntry.createMany({
+        data: block.entries.map((e, j) => ({
+          blockId: blockId as string,
+          label: e.label,
+          amount: new Prisma.Decimal(e.amount),
+          formula: e.formula ?? null,
+          year: block.year,
+          position: j,
+          createdAt: block.year === year ? typedIn(e.month) : new Date(Date.UTC(block.year ?? year, 0, 15)),
+        })),
+      });
+    }
   }
 }
 
@@ -451,7 +521,7 @@ export async function createGuestUser(): Promise<GuestCredentials> {
       for (const seed of demoMonths()) {
         await createMonth(tx, scope, seed);
       }
-      await createSavingsAccount(tx, scope);
+      await createSavingsAccounts(tx, scope);
       await seedTransactions(tx, scope);
     },
     // Großzügig: Das sind rund ein Dutzend Runden zur DB, und Neon liegt

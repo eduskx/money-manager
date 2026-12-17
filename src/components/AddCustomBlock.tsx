@@ -1,40 +1,29 @@
 import { addCustomBlock } from "@/lib/actions";
-import { tileBase, tileHeading } from "@/components/styles";
+import { IconPlus } from "@/components/icons";
+import { cx, focusRing } from "@/components/ui";
 
-// Legt einen eigenen (saldoneutralen) Block an, z. B. ETF, Aktien, Krypto.
-// Sieht aus wie ein normaler Block, nur mit gestricheltem Rahmen und ohne
-// eigene Fläche – so ist auf einen Blick klar, dass hier noch nichts ist.
-//
-// Ein Klick auf „Hinzufügen" legt den Block direkt als „Neuer Block" an –
-// benannt wird er danach über den Stift im Blockkopf. Gleiches Prinzip wie bei
-// den Ausgaben-Spalten und den Sparkonten: erst anlegen, dann benennen.
-// Braucht deshalb keinen Client-State – ein Formular mit Server-Action reicht.
+// Dashed tile at the end of an account's block grid. A tap creates an own
+// block ("Neuer Block", e.g. ETF, Krypto) at once; it is named afterwards via
+// the pencil in its sheet, like columns and accounts. Own blocks are counted
+// separately and do not change the balance. No client state needed: a form
+// with a server action is enough.
 export function AddCustomBlock({ accountId }: { accountId: string }) {
   return (
-    <form
-      action={addCustomBlock}
-      className={`${tileBase} border-dashed border-line shadow-none`}
-    >
+    <form action={addCustomBlock} className="flex min-w-0">
       <input type="hidden" name="accountId" value={accountId} />
       <input type="hidden" name="name" value="Neuer Block" />
-
-      {/* min-h-9 hält den Kopf auf derselben Höhe wie bei den echten Blöcken,
-          wo dort Stift und Papierkorb sitzen. */}
-      <h2 className={`flex min-h-9 items-center ${tileHeading}`}>Neuer Block</h2>
-
-      <p className="mt-3 text-sm text-muted">
-        Eigene Blöcke (z. B. ETF, Aktien, Krypto) werden getrennt gezählt und
-        beeinflussen den Saldo nicht.
-      </p>
-
-      <div className="mt-auto flex justify-end pt-4">
-        <button
-          type="submit"
-          className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        >
-          Hinzufügen
-        </button>
-      </div>
+      <button
+        type="submit"
+        className={cx(
+          "flex min-h-28 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-tile border-[1.5px] border-dashed border-line p-4 text-muted",
+          "transition duration-(--motion-fast) ease-standard hover:border-accent/60 hover:text-accent",
+          focusRing,
+        )}
+      >
+        <IconPlus className="h-5 w-5" />
+        <span className="text-[15px] font-bold">Neuer Block</span>
+        <span className="text-[12px] text-faint">zählt nicht in den Kontostand</span>
+      </button>
     </form>
   );
 }

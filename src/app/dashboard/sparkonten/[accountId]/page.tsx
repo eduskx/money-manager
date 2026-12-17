@@ -4,25 +4,30 @@ import { TagesgeldKind } from "@prisma/client";
 import { auth } from "@/auth";
 import {
   computeTagesgeldTotals,
+  countSavingsAccounts,
   getOrCreateTagesgeldBlocks,
   getSavingsAccount,
-  sumEntries,
 } from "@/lib/tagesgeld";
+import { SAVINGS_TYPE_INFO, formatEuroShort } from "@/lib/savings-types";
 import { getActiveHousehold } from "@/lib/household";
-import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
+import { deleteSavingsAccount, renameSavingsAccount } from "@/lib/actions";
 import { formatEuro } from "@/lib/format";
-import { TagesgeldBlockCard } from "@/components/TagesgeldBlockCard";
+import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { AddCustomBlock } from "@/components/AddCustomBlock";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { EditableName } from "@/components/EditableName";
 import { YearSwitcher } from "@/components/YearSwitcher";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
-import {
-  bigNumber,
-  tile,
-  tileAccent,
-  tileHeading,
-} from "@/components/styles";
+import { SavingsBlockTile } from "@/components/savings/SavingsBlockTile";
+import { SavingsTargetField } from "@/components/savings/SavingsTargetField";
+import { SavingsTypeSwitch } from "@/components/savings/SavingsTypeSwitch";
+import { IconTrash } from "@/components/icons";
+import { ProgressBar } from "@/components/ui";
+import { bigNumber } from "@/components/styles";
 
-// Ein einzelnes Sparkonto mit seinen Blöcken.
+// One savings account: balance on top, then its blocks as tiles that open a
+// sheet with the entries (like the expense columns in Budget), then the
+// account's settings (name, type, delete).
 export default async function SparkontoPage({
   params,
   searchParams,
@@ -49,142 +54,162 @@ export default async function SparkontoPage({
     redirect(`/dashboard/sparkonten/${accountId}?year=${maxYear}`);
   }
 
-  const blocks = await getOrCreateTagesgeldBlocks(account.id);
+  const [blocks, accountCount] = await Promise.all([
+    getOrCreateTagesgeldBlocks(account.id),
+    countSavingsAccounts(household.id),
+  ]);
   const totals = computeTagesgeldTotals(blocks);
-
-  // Klapp-Schlüssel der Blöcke. Der gespeicherte Zustand liegt auf dem Gerät
-  // (localStorage) – die Seite vergibt nur die Namen, Lesen/Schreiben übernimmt
-  // der useCollapse-Hook in TagesgeldBlockCard.
-  //
-  // Die Schlüssel liegen seitenweit unter "sparkonten:" – der Klappzustand gilt
-  // also fürs gesamte Sparkonten (über alle Konten hinweg), aber nur dort.
-  // Standardblöcke hängen an ihrer Art (kind), eigene Blöcke an ihrem Namen.
-  const kindKey = (kind: TagesgeldKind) => `sparkonten:${kind}`;
-  const customKey = (name: string) => `sparkonten:custom:${name}`;
+  const info = SAVINGS_TYPE_INFO[account.type];
+  const readOnly = household.role === "VIEWER";
 
   const einnahmen = blocks.find((b) => b.kind === TagesgeldKind.EINNAHMEN);
   const ausgaben = blocks.find((b) => b.kind === TagesgeldKind.AUSGABEN);
   const zurueck = blocks.find((b) => b.kind === TagesgeldKind.ZURUECKGELEGT);
   const customBlocks = blocks.filter((b) => b.kind === TagesgeldKind.CUSTOM);
 
-  // Einnahmen und Ausgaben werden pro Jahr angezeigt – der Saldo zählt aber
-  // weiterhin alle Jahre zusammen.
-  const einnahmenYear = (einnahmen?.entries ?? []).filter((e) => e.year === year);
-  const ausgabenYear = (ausgaben?.entries ?? []).filter((e) => e.year === year);
+  // Einnahmen und Ausgaben werden pro Jahr geführt – der Kontostand zählt aber
+  // alle Jahre zusammen.
+  const ofYear = <T extends { year: number | null }>(entries: T[]) => entries.filter((e) => e.year === year);
+
+  const target = account.type === "GOAL" ? account.targetAmount : null;
+  const missing = target !== null ? Math.max(0, target - totals.saldo) : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px]">
-        <SubPageHeader
-          backHref="/dashboard/sparkonten"
-          backLabel="Sparen"
-          title={account.name}
-          subtitle="Konto-Saldo über alle Jahre"
-        />
+    <div className="mx-auto w-full max-w-3xl">
+      <SubPageHeader
+        backHref="/dashboard/sparkonten"
+        backLabel="Sparen"
+        title={account.name}
+        // The type under the title, unless the name already says it.
+        subtitle={account.name === info.label ? undefined : info.label}
+      />
 
-        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
+      <ReadOnlyScope readOnly={readOnly}>
+        {/* Balance */}
+        <section aria-labelledby="balance-heading" className="mt-5 rounded-card bg-surface p-5 shadow-sm">
+          <h2 id="balance-heading" className="text-[13px] text-muted">
+            {account.type === "DEPOT" ? "Eingezahlt" : "Kontostand"}
+          </h2>
+          <p className={`mt-0.5 ${bigNumber} ${totals.saldo < 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+            {formatEuro(totals.saldo)}
+          </p>
+          {account.type === "DEPOT" && (
+            <p className="mt-1 text-[13px] text-faint">Was du eingezahlt hast, ohne Kursgewinne oder -verluste.</p>
+          )}
 
-        {/* Saldo-Übersicht. Der Kontostand ist die gefüllte Kachel – dasselbe
-            Signal wie der Saldo im Dashboard. */}
-        <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className={tileAccent}>
-            <h2 className={tileHeading}>Saldo</h2>
-            <p className={`mt-3 ${bigNumber}`}>{formatEuro(totals.saldo)}</p>
-            <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3.5 text-[13px]">
-              <div className="flex items-baseline gap-2">
-                <dt className="text-muted">Einnahmen</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatEuro(totals.einnahmen)}
-                </dd>
+          {account.type === "GOAL" && (
+            <div className="mt-4">
+              {target !== null ? (
+                <>
+                  <ProgressBar
+                    value={Math.min(totals.saldo, target)}
+                    max={target}
+                    label="Fortschritt zum Ziel"
+                    valueText={`${formatEuro(totals.saldo)} von ${formatEuro(target)}`}
+                  />
+                  <p className="mt-2 flex justify-between gap-3 text-[13px] tabular-nums">
+                    <span className="text-muted">Ziel {formatEuroShort(target)}</span>
+                    <span className={missing === 0 ? "font-semibold text-positive" : "text-muted"}>
+                      {missing === 0 ? "Ziel erreicht" : `noch ${formatEuroShort(missing)}`}
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <p className="text-[13px] text-muted">Leg ein Ziel fest, dann siehst du, wie viel noch fehlt.</p>
+              )}
+              <div className="mt-3">
+                <SavingsTargetField key={target ?? "none"} accountId={account.id} target={target} />
               </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-muted">Ausgaben</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatEuro(totals.ausgaben)}
-                </dd>
+            </div>
+          )}
+
+          {totals.zurueckgelegt !== 0 && (
+            <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-[13px] tabular-nums">
+              <div>
+                <dt className="text-muted">davon zurückgelegt</dt>
+                <dd className="font-semibold">{formatEuro(totals.zurueckgelegt)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">frei verfügbar</dt>
+                <dd className="font-semibold">{formatEuro(totals.saldoExklZurueck)}</dd>
               </div>
             </dl>
+          )}
+        </section>
+
+        {/* Blocks */}
+        <section aria-labelledby="blocks-heading" className="mt-6">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <h2 id="blocks-heading" className="text-section font-bold">
+              Einträge
+            </h2>
+            <YearSwitcher accountId={account.id} year={year} maxYear={maxYear} />
           </div>
 
-          <div className={tile}>
-            <h2 className={tileHeading}>Saldo exkl. Rücklagen</h2>
-            <p className={`mt-3 ${bigNumber}`}>
-              {formatEuro(totals.saldoExklZurueck)}
-            </p>
-            <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3.5 text-[13px]">
-              <div className="flex items-baseline gap-2">
-                <dt className="text-muted">Rücklagen</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatEuro(totals.zurueckgelegt)}
-                </dd>
-              </div>
-            </dl>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {einnahmen && (
+              <SavingsBlockTile
+                blockId={einnahmen.id}
+                title={info.inLabel}
+                entries={ofYear(einnahmen.entries)}
+                year={year}
+              />
+            )}
+            {ausgaben && (
+              <SavingsBlockTile
+                blockId={ausgaben.id}
+                title={info.outLabel}
+                entries={ofYear(ausgaben.entries)}
+                year={year}
+              />
+            )}
+            {zurueck && <SavingsBlockTile blockId={zurueck.id} title="Rücklagen" entries={zurueck.entries} />}
+            {customBlocks.map((b) => (
+              <SavingsBlockTile key={b.id} blockId={b.id} title={b.name} entries={b.entries} custom />
+            ))}
+            {!readOnly && <AddCustomBlock accountId={account.id} />}
           </div>
         </section>
 
-        {/* Blöcke */}
-        <section className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {einnahmen && (
-            <TagesgeldBlockCard
-              title="Einnahmen"
-              blockId={einnahmen.id}
-              entries={einnahmenYear}
-              sum={sumEntries(einnahmenYear)}
-              addYear={year}
-              collapseKey={kindKey(TagesgeldKind.EINNAHMEN)}
-              headerRight={
-                <YearSwitcher
-                  accountId={account.id}
-                  year={year}
-                  maxYear={maxYear}
-                />
-              }
-            />
-          )}
+        {/* Settings */}
+        {!readOnly && (
+          <section aria-labelledby="settings-heading" className="mt-8">
+            <h2 id="settings-heading" className="px-1 text-section font-bold">
+              Konto
+            </h2>
+            <div className="mt-3 space-y-5 rounded-card bg-surface p-4 shadow-sm">
+              <div>
+                <p className="mx-1 text-caption font-semibold text-muted">Name</p>
+                <div className="-mx-1 mt-0.5 flex min-w-0">
+                  <EditableName
+                    id={account.id}
+                    name={account.name}
+                    action={renameSavingsAccount}
+                    ariaLabel="Name des Kontos"
+                    className="text-body font-bold text-ink"
+                    iconClassName="text-faint"
+                  />
+                </div>
+              </div>
 
-          {ausgaben && (
-            <TagesgeldBlockCard
-              title="Ausgaben"
-              blockId={ausgaben.id}
-              entries={ausgabenYear}
-              sum={sumEntries(ausgabenYear)}
-              addYear={year}
-              collapseKey={kindKey(TagesgeldKind.AUSGABEN)}
-              headerRight={
-                <YearSwitcher
-                  accountId={account.id}
-                  year={year}
-                  maxYear={maxYear}
-                />
-              }
-            />
-          )}
+              <SavingsTypeSwitch accountId={account.id} type={account.type} />
 
-          {zurueck && (
-            <TagesgeldBlockCard
-              title="Rücklagen"
-              blockId={zurueck.id}
-              entries={zurueck.entries}
-              sum={sumEntries(zurueck.entries)}
-              collapseKey={kindKey(TagesgeldKind.ZURUECKGELEGT)}
-            />
-          )}
-
-          {customBlocks.map((b) => (
-            <TagesgeldBlockCard
-              key={b.id}
-              title={b.name}
-              blockId={b.id}
-              entries={b.entries}
-              sum={sumEntries(b.entries)}
-              deletable
-              editableName
-              collapseKey={customKey(b.name)}
-            />
-          ))}
-
-          <AddCustomBlock accountId={account.id} />
-        </section>
-        </ReadOnlyScope>
+              {accountCount > 1 && (
+                <form action={deleteSavingsAccount} className="border-t border-line pt-3">
+                  <input type="hidden" name="id" value={account.id} />
+                  <ConfirmSubmit
+                    message={`Konto „${account.name}“ wirklich löschen? Alle Einträge dieses Kontos gehen unwiderruflich verloren.`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                  >
+                    <IconTrash className="h-4 w-4" />
+                    Konto löschen
+                  </ConfirmSubmit>
+                </form>
+              )}
+            </div>
+          </section>
+        )}
+      </ReadOnlyScope>
     </div>
   );
 }
