@@ -389,7 +389,12 @@ export type MonthComputation = Totals & {
   // NICHT der direkte Kalender-Vormonat (Lücke!), soll die Zeile das sagen –
   // sonst steht da „Vormonat" mit einer Zahl aus einem ganz anderen Monat.
   carryFrom: { year: number; month: number } | null;
+  /** The carry comes from what really happened in carryFrom (bank data), not its plan. */
+  carryIsActual: boolean;
 };
+
+/** Actual money of a month ("Ist"), positive per section. */
+export type ChainActuals = { income: number; expenses: number; ruecklagen: number };
 
 function monthKey(year: number, month: number): string {
   return `${year}-${month}`;
@@ -401,6 +406,11 @@ function monthKey(year: number, month: number): string {
  * übersprungen: Ist der Februar gelöscht, fließt der Januar-Rest in den März.
  * Nichts geht verloren, nur weil ein Monat dazwischen fehlt – seit Monate nur
  * noch per „Vorlage importieren" entstehen, sind Lücken der Normalfall.
+ *
+ * Abgeschlossene Monate mit Bankdaten (`actuals` gesetzt) geben weiter, was
+ * wirklich übrig blieb: ihr Übertrag + Ist-Einnahmen − Ist-Ausgaben −
+ * Ist-Rücklagen (Edu, 2026-12-17). Laufende und künftige Monate geben ihren
+ * Plan-Rest weiter. Der eigene `restbetrag` eines Monats bleibt der Plan.
  *
  * `carryOver = false`: Der Nutzer hat den Übertrag abgeschaltet – dann steht
  * jeder Monat für sich. Der Schalter greift bewusst HIER und nicht erst in der
@@ -414,6 +424,8 @@ export function computeChain(
     entries: { section: Section; amount: number; columnId?: string | null }[];
     /** Expense columns with a limit (columnId -> limit). */
     limits?: ReadonlyMap<string, number>;
+    /** Only for closed months with bank data: what really happened. */
+    actuals?: ChainActuals | null;
   }[],
   carryOver = true,
 ): Map<string, MonthComputation> {
@@ -422,13 +434,13 @@ export function computeChain(
   );
 
   const result = new Map<string, MonthComputation>();
-  let prev: { year: number; month: number; restbetrag: number } | null = null;
+  let prev: { year: number; month: number; carryOut: number; fromActual: boolean } | null = null;
 
   for (const m of sorted) {
     const base = computeTotals(m.entries, m.limits);
     const previous = prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
     const hasPrev: boolean = carryOver && previous !== null;
-    const carry: number = hasPrev && previous !== null ? previous.restbetrag : 0;
+    const carry: number = hasPrev && previous !== null ? previous.carryOut : 0;
 
     const income = base.income + carry;
     const restbetrag = income - base.ausgaben - base.ruecklagen;
@@ -443,9 +455,13 @@ export function computeChain(
         hasPrev && previous !== null
           ? { year: previous.year, month: previous.month }
           : null,
+      carryIsActual: hasPrev && previous !== null && previous.fromActual,
     });
 
-    prev = { year: m.year, month: m.month, restbetrag };
+    const a = m.actuals;
+    prev = a
+      ? { year: m.year, month: m.month, carryOut: carry + a.income - a.expenses - a.ruecklagen, fromActual: true }
+      : { year: m.year, month: m.month, carryOut: restbetrag, fromActual: false };
   }
 
   return result;
@@ -458,6 +474,7 @@ export function computeChain(
 export async function loadMonthChain(
   householdId: string,
   carryOver = true,
+  now: Date = new Date(),
 ): Promise<Map<string, MonthComputation>> {
   const months = await prisma.month.findMany({
     where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
@@ -466,6 +483,10 @@ export async function loadMonthChain(
       columns: { where: { budgetLimit: { not: null } }, select: { id: true, budgetLimit: true } },
     },
   });
+  const actuals = await loadClosedActuals(
+    householdId,
+    months.filter((m) => isClosedMonth(m.year as number, m.month as number, now)).map((m) => m.id),
+  );
 
   return computeChain(
     months.map((m) => ({
@@ -479,9 +500,61 @@ export async function loadMonthChain(
       limits: limitsOf(
         m.columns.map((c) => ({ id: c.id, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) })),
       ),
+      actuals: actuals.get(m.id) ?? null,
     })),
     carryOver,
   );
+}
+
+/** Year and month of a date in Berlin. */
+function berlinYearMonth(date: Date): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "numeric" })
+    .formatToParts(date);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: get("year"), month: get("month") };
+}
+
+/** Is the month over (before the current month in Berlin)? */
+export function isClosedMonth(year: number, month: number, now: Date = new Date()): boolean {
+  const today = berlinYearMonth(now);
+  return year * 12 + month < today.year * 12 + today.month;
+}
+
+/**
+ * Actuals of the given months, but only for months with bank data (at
+ * least one assigned CSV or bank-sync booking): a month someone only
+ * planned, or filled with a few "+" entries, keeps its plan rest.
+ * Same rules as loadMonthActuals (EUR only, expenses need a column).
+ */
+async function loadClosedActuals(
+  householdId: string,
+  monthIds: string[],
+): Promise<Map<string, ChainActuals>> {
+  if (monthIds.length === 0) return new Map();
+  const assigned = {
+    householdId,
+    monthId: { in: monthIds },
+    ignored: false,
+    currency: "EUR",
+    OR: [{ section: { in: [Section.INCOME, Section.RUECKLAGE] } }, { section: Section.EXPENSE, columnId: { not: null } }],
+  } satisfies Prisma.TransactionWhereInput;
+  const [sums, imported] = await Promise.all([
+    prisma.transaction.groupBy({ by: ["monthId", "section"], where: assigned, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["monthId"], where: { ...assigned, source: { not: "MANUAL" } } }),
+  ]);
+  const withBank = new Set(imported.map((r) => r.monthId));
+  const result = new Map<string, ChainActuals>();
+  for (const row of sums) {
+    if (!row.monthId || !row.section || !withBank.has(row.monthId)) continue;
+    const a = result.get(row.monthId) ?? { income: 0, expenses: 0, ruecklagen: 0 };
+    const signed = Number(row._sum.amount ?? 0);
+    // Income counts as booked, spending as −amount (a refund lowers it).
+    if (row.section === Section.INCOME) a.income += signed;
+    else if (row.section === Section.RUECKLAGE) a.ruecklagen -= signed;
+    else a.expenses -= signed;
+    result.set(row.monthId, a);
+  }
+  return result;
 }
 
 export { monthKey };
