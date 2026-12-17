@@ -444,7 +444,8 @@ kein `bg-gray-50`, kein `emerald`.
   `addQuickEntry`. Felder sind controlled, weil React ein `<form action>` nach
   jedem Submit leert. Für VIEWER ausgeblendet.
 - **Umsätze tab layout A (Edu's pick, 2026-12-17):** `InboxStack` (one inbox
-  card on a visual stack, counter "2 / 4" since the page opened), the 4 newest
+  card on a visual stack, counter "2 / 4" since the page opened; tapping the card's head, not its
+  buttons, opens `/dashboard/umsaetze/pruefen` with every inbox card), the 4 newest
   transactions of the month + "Alle X Umsätze" (`/dashboard/umsaetze/alle`),
   then bank + rules as `LinkRow`s (`ui/LinkRow.tsx`). Tapping a rule opens
   `/dashboard/umsaetze/regeln/[ruleId]`: target card ("Ändern" = `RuleSheet`)
@@ -546,6 +547,7 @@ kein `bg-gray-50`, kein `emerald`.
 |---|---|
 | `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, CSV-Import, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
+| `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |

@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { importTemplate } from "@/lib/actions";
 import type { InboxItem } from "@/lib/transactions";
+import { IconChevronRight } from "@/components/icons";
 import { Button, Card, cx, focusRing } from "@/components/ui";
 
 import { choiceLabel, formatDay, formatMonth, formatSigned, SOURCE_LABEL } from "./labels";
@@ -107,7 +109,7 @@ export function InboxStack({
           readOnly={readOnly}
           large={false}
           busy={busy}
-          counter={{ label, position: `${peak - remaining + 1} / ${peak}` }}
+          counter={{ label, position: `${peak - remaining + 1} / ${peak}`, href: "/dashboard/umsaetze/pruefen" }}
           onAssign={(choice) => assign(item.id, choice, item.columns)}
           onMore={() => openSheet(sheetTarget(item))}
         />
@@ -131,7 +133,7 @@ function InboxCard({
   large: boolean;
   busy: boolean;
   /** Stack mode: "4 zu prüfen" and the position, above the title. */
-  counter?: { label: string; position: string };
+  counter?: { label: string; position: string; href?: string };
   onAssign: (choice: NonNullable<InboxItem["suggestion"]>) => void;
   onMore: () => void;
 }) {
@@ -139,25 +141,44 @@ function InboxCard({
   const { suggestion, alternative } = item;
   return (
     <Card>
-      {counter && (
-        <div className="mb-1 flex items-baseline justify-between gap-3 text-caption font-semibold">
-          <h2 className="text-accent">{counter.label}</h2>
-          <span className="text-muted tabular-nums">
-            <span className="sr-only">Umsatz </span>
-            {counter.position}
-          </span>
-        </div>
-      )}
-      <div className="flex items-baseline justify-between gap-3">
-        <span className={cx("min-w-0 truncate font-bold", large ? "text-[17px]" : "text-body")}>{item.title}</span>
-        <span className={cx("shrink-0 font-bold tabular-nums", large ? "text-[17px]" : "text-body", item.amount > 0 && "text-positive")}>
-          {formatSigned(item.amount, item.currency)}
-        </span>
-      </div>
-      <p className="mt-0.5 text-caption text-muted">
-        {!counter && "Zu prüfen · "}
-        {SOURCE_LABEL[item.source]} · {formatDay(item.date)}
-      </p>
+      {(() => {
+        const head = (
+          <>
+            {counter && (
+              <div className="mb-1 flex items-baseline justify-between gap-3 text-caption font-semibold">
+                <h2 className="text-accent">{counter.label}</h2>
+                <span className="flex items-center gap-0.5 text-muted tabular-nums">
+                  <span className="sr-only">Umsatz </span>
+                  {counter.position}
+                  {counter.href && <IconChevronRight className="h-4 w-4" />}
+                </span>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className={cx("min-w-0 truncate font-bold", large ? "text-[17px]" : "text-body")}>{item.title}</span>
+              <span className={cx("shrink-0 font-bold tabular-nums", large ? "text-[17px]" : "text-body", item.amount > 0 && "text-positive")}>
+                {formatSigned(item.amount, item.currency)}
+              </span>
+            </div>
+            <p className="mt-0.5 text-caption text-muted">
+              {!counter && "Zu prüfen · "}
+              {SOURCE_LABEL[item.source]} · {formatDay(item.date)}
+            </p>
+          </>
+        );
+        // The head (not the buttons) leads to the full inbox list.
+        return counter?.href ? (
+          <Link
+            href={counter.href}
+            aria-label={`${counter.label}, alle anzeigen`}
+            className={cx("-m-2 block rounded-tile p-2 hover:bg-sunken", focusRing)}
+          >
+            {head}
+          </Link>
+        ) : (
+          head
+        );
+      })()}
 
       {!readOnly &&
         (monthMissing ? (
