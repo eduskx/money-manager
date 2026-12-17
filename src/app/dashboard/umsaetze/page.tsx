@@ -128,17 +128,19 @@ export default async function UmsaetzePage({
                 readOnly={!canEdit}
                 footer={
                   list.length > PREVIEW_ROWS && (
-                    <Link
-                      href={`/dashboard/umsaetze/alle${monthQuery({ year, month })}`}
-                      className={cx(
-                        "mt-1 flex min-h-12 items-center justify-center gap-1 rounded-tile border-t border-line",
-                        "text-body font-semibold text-accent hover:bg-sunken",
-                        focusRing,
-                      )}
-                    >
-                      Alle {list.length} Umsätze
-                      <IconChevronRight className="h-5 w-5" />
-                    </Link>
+                    <div className="mx-2 mt-1 border-t border-line pt-1">
+                      <Link
+                        href={`/dashboard/umsaetze/alle${monthQuery({ year, month })}`}
+                        className={cx(
+                          "-mx-2 flex min-h-12 items-center justify-center gap-1 rounded-tile",
+                          "text-body font-semibold text-accent hover:bg-sunken",
+                          focusRing,
+                        )}
+                      >
+                        Alle {list.length} Umsätze
+                        <IconChevronRight className="h-5 w-5" />
+                      </Link>
+                    </div>
                   )
                 }
               />

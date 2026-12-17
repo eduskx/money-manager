@@ -9,7 +9,7 @@ import { loadRuleTransactions } from "@/lib/transactions";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { formatMonth } from "@/components/transactions/labels";
 import { RuleTargetCard } from "@/components/transactions/RuleDetail";
-import { countLabel } from "@/components/transactions/RuleList";
+import { countLabel } from "@/components/transactions/rule-labels";
 import { TransactionList } from "@/components/transactions/TransactionList";
 import { Card } from "@/components/ui";
 

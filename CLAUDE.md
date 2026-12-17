@@ -343,10 +343,11 @@ so CSV import and bank sync both get it.
   bank ids differ). The other direction (CSV of an already synced account)
   is caught at insert time, see "Reconciliation".
 - Callback `/api/bank/callback`: state cookie (CSRF, path `/api/bank`, 15 min)
-  → `completeConnection` → `/dashboard/umsaetze?bank=<outcome>`.
+  → `completeConnection` → `/dashboard/umsaetze/bank?bank=<outcome>`.
 - Never log bank data; errors log status + Enable Banking code only.
-- UI (`src/components/bank/`, approved by Edu): `BankSync` on Umsätze (card
-  per connection with status + refresh, renew when expiring, connect prompt,
+- UI (`src/components/bank/`, approved by Edu): `BankSync` on the bank page
+  `/dashboard/umsaetze/bank` (the tab shows one `LinkRow` per connection,
+  `ConnectionView.summary`; card per connection with status + refresh, renew when expiring, connect prompt,
   callback toast), `ConnectSheet` (step 1 app id + .pem, step 2 bank list),
   `BankSettings` in Profil. Labels via `src/lib/bank/view.ts`.
 - Local end-to-end test: `ENABLE_BANKING_API_URL` points the client at a mock
@@ -442,6 +443,16 @@ kein `bg-gray-50`, kein `emerald`.
   lädt das Sheet beim Öffnen (`loadQuickAddOptions`), speichern über
   `addQuickEntry`. Felder sind controlled, weil React ein `<form action>` nach
   jedem Submit leert. Für VIEWER ausgeblendet.
+- **Umsätze tab layout A (Edu's pick, 2026-12-17):** `InboxStack` (one inbox
+  card on a visual stack, counter "2 / 4" since the page opened), the 4 newest
+  transactions of the month + "Alle X Umsätze" (`/dashboard/umsaetze/alle`),
+  then bank + rules as `LinkRow`s (`ui/LinkRow.tsx`). Tapping a rule opens
+  `/dashboard/umsaetze/regeln/[ruleId]`: target card ("Ändern" = `RuleSheet`)
+  and every transaction the rule assigned (`ruleId`), by month
+  (`loadRuleTransactions`). Delete there returns to the list, which shows the
+  undo toast (`rule-undo.ts` hands the deleted rule over in module state).
+  Rule label helpers live in `rule-labels.ts` (server pages call them; a
+  `"use client"` module can't export plain functions to the server).
 - **Umsätze-UI (`src/components/transactions/`)**: `InboxList` (Karten mit
   zwei Vorschlags-Knöpfen + „…" für alle Optionen), `AssignSheet` (Spalte,
   Einnahme, Rücklage, Ignorieren; bei Geldeingang „Zählt für" Folgemonat),
@@ -534,7 +545,10 @@ kein `bg-gray-50`, kein `emerald`.
 | Route | Inhalt |
 |---|---|
 | `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
-| `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate), CSV-Import, Umsätze des Monats, `?y=&m=` |
+| `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, CSV-Import, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
+| `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
+| `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
+| `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
 | `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
 | `/dashboard/sparkonten` | Übersicht: Name + Saldo je Konto |

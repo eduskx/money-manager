@@ -10,7 +10,8 @@ import { IconChevronRight } from "@/components/icons";
 import { Card, cx, focusRing, Toast, useToast } from "@/components/ui";
 
 import { rememberDeletedRule } from "./rule-undo";
-import { countLabel, RuleSheet, targetLabel } from "./RuleList";
+import { countLabel, targetLabel } from "./rule-labels";
+import { RuleSheet } from "./RuleList";
 
 /**
  * Top of a rule's page: where the merchant's transactions land. Editors tap
