@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { ColumnOption, TransactionView } from "@/lib/transactions";
 import { Card, cx, focusRing } from "@/components/ui";
 
@@ -17,12 +19,15 @@ export function TransactionList({
   month,
   columns,
   readOnly = false,
+  footer,
 }: {
   items: TransactionView[];
   year: number;
   month: number;
   columns: ColumnOption[] | null;
   readOnly?: boolean;
+  /** Last line inside the card, e.g. "Alle 23 Umsätze". */
+  footer?: ReactNode;
 }) {
   const { openSheet, ui } = useAssign();
 
@@ -88,6 +93,7 @@ export function TransactionList({
             );
           })}
         </ul>
+        {footer}
       </Card>
       {ui}
     </>

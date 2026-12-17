@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { changeRuleTarget, removeRule, undoRemoveRule, type RuleTargetInput } from "@/lib/category-rule-actions";
+import { undoRemoveRule, type RuleTargetInput } from "@/lib/category-rule-actions";
 import type { RuleView } from "@/lib/category-rules";
 import type { RuleTarget } from "@/lib/transaction-rules";
 import { IconChevronRight, IconSearch } from "@/components/icons";
@@ -11,6 +12,8 @@ import { Button, Card, Chip, cx, focusRing, Sheet, Toast, useToast } from "@/com
 /** Show the search field from this many rules on. */
 const SEARCH_FROM = 8;
 
+import { takeDeletedRule } from "./rule-undo";
+
 export function targetLabel(target: RuleTarget | null): string {
   if (!target) return "Unvollständig";
   if (target.ignore) return "Ignorieren";
@@ -18,14 +21,14 @@ export function targetLabel(target: RuleTarget | null): string {
   return target.section === "INCOME" ? "Einnahme" : "Rücklage";
 }
 
-function sameTarget(a: RuleTarget | null, b: RuleTarget): boolean {
+export function sameTarget(a: RuleTarget | null, b: RuleTarget): boolean {
   if (!a || a.ignore !== b.ignore) return false;
   if (a.ignore || b.ignore) return true;
   if (a.section !== b.section) return false;
   return a.section !== "EXPENSE" || b.section !== "EXPENSE" || a.columnName === b.columnName;
 }
 
-function countLabel(n: number): string {
+export function countLabel(n: number): string {
   return n === 1 ? "1 Umsatz" : `${n} Umsätze`;
 }
 
@@ -40,25 +43,26 @@ function matches(rule: RuleView, query: string): boolean {
 
 /**
  * The household's learned merchant rules, one section per target (columns
- * in plan order, then Einnahme, Rücklage, Ignorieren): a tap opens a
- * sheet to point the rule elsewhere or delete it. Viewers only read.
+ * in plan order, then Einnahme, Rücklage, Ignorieren). A tap opens the
+ * rule: its transactions, where it points, delete. A rule deleted there
+ * comes back here with "Rückgängig" in the toast.
  */
-export function RuleList({
-  rules,
-  columnNames,
-  readOnly = false,
-}: {
-  rules: RuleView[];
-  columnNames: string[];
-  readOnly?: boolean;
-}) {
+export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnNames: string[] }) {
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const toast = useToast();
+  const { show } = toast;
+
+  useEffect(() => {
+    const deleted = takeDeletedRule();
+    if (!deleted) return;
+    show({
+      text: "Regel gelöscht",
+      action: { label: "Rückgängig", onAction: () => startTransition(() => undoRemoveRule(deleted)) },
+    });
+  }, [show]);
 
   const visible = useMemo(() => rules.filter((r) => matches(r, query)), [rules, query]);
-  const open = rules.find((r) => r.id === openId) ?? null;
 
   const groups = useMemo(() => {
     const map = new Map<string, RuleView[]>();
@@ -75,36 +79,6 @@ export function RuleList({
       (a, b) => order(a.title) - order(b.title),
     );
   }, [visible, columnNames]);
-
-  function choose(rule: RuleView, target: RuleTargetInput) {
-    startTransition(async () => {
-      const res = await changeRuleTarget(rule.id, target);
-      setOpenId(null);
-      if (!res.ok) {
-        toast.show({ text: "Das hat nicht geklappt." });
-        return;
-      }
-      const where = targetLabel(target as RuleTarget);
-      toast.show({
-        text: res.moved > 0 ? `${rule.label} → ${where}, ${countLabel(res.moved)} verschoben` : `${rule.label} → ${where}`,
-      });
-    });
-  }
-
-  function remove(rule: RuleView) {
-    startTransition(async () => {
-      const deleted = await removeRule(rule.id);
-      setOpenId(null);
-      if (!deleted) {
-        toast.show({ text: "Das hat nicht geklappt." });
-        return;
-      }
-      toast.show({
-        text: "Regel gelöscht",
-        action: { label: "Rückgängig", onAction: () => startTransition(() => undoRemoveRule(deleted)) },
-      });
-    });
-  }
 
   return (
     <>
@@ -138,7 +112,7 @@ export function RuleList({
               <ul>
                 {g.items.map((r) => (
                   <li key={r.id}>
-                    <RuleRow rule={r} readOnly={readOnly} onOpen={() => setOpenId(r.id)} />
+                    <RuleRow rule={r} />
                   </li>
                 ))}
               </ul>
@@ -147,30 +121,22 @@ export function RuleList({
         ))
       )}
 
-      <RuleSheet
-        rule={open}
-        columnNames={columnNames}
-        busy={pending}
-        onClose={() => setOpenId(null)}
-        onChoose={choose}
-        onDelete={remove}
-      />
       <Toast message={toast.message} onDismiss={toast.hide} />
     </>
   );
 }
 
-function RuleRow({
-  rule,
-  readOnly,
-  onOpen,
-}: {
-  rule: RuleView;
-  readOnly: boolean;
-  onOpen: () => void;
-}) {
-  const content = (
-    <>
+function RuleRow({ rule }: { rule: RuleView }) {
+  return (
+    <Link
+      href={`/dashboard/umsaetze/regeln/${rule.id}`}
+      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Spalte fehlt)" : ""}, ${countLabel(rule.count)}`}
+      className={cx(
+        "flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left hover:bg-sunken",
+        "transition-colors duration-(--motion-fast) ease-standard",
+        focusRing,
+      )}
+    >
       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-body font-bold">
         {rule.label.slice(0, 1).toUpperCase()}
       </span>
@@ -182,27 +148,12 @@ function RuleRow({
           {rule.columnMissing && <span className="font-semibold text-warning"> · Spalte fehlt</span>}
         </span>
       </span>
-      {!readOnly && <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />}
-    </>
-  );
-  if (readOnly) return <div className="flex min-h-14 items-center gap-3 px-2 py-2">{content}</div>;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Spalte fehlt)" : ""}, ${countLabel(rule.count)}. Ändern`}
-      className={cx(
-        "flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left hover:bg-sunken",
-        "transition-colors duration-(--motion-fast) ease-standard",
-        focusRing,
-      )}
-    >
-      {content}
-    </button>
+      <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
+    </Link>
   );
 }
 
-function RuleSheet({
+export function RuleSheet({
   rule,
   columnNames,
   busy,

@@ -11,17 +11,21 @@ import { countRules } from "@/lib/category-rules";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSync } from "@/components/bank/BankSync";
-import { IconChevronRight, IconList } from "@/components/icons";
+import { IconBank, IconChevronRight, IconList } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { ImportButton } from "@/components/transactions/ImportSheet";
-import { InboxList } from "@/components/transactions/InboxList";
-import { formatMonth } from "@/components/transactions/labels";
+import { InboxStack } from "@/components/transactions/InboxList";
+import { formatMonthName, formatSigned } from "@/components/transactions/labels";
 import { TransactionList } from "@/components/transactions/TransactionList";
-import { Card, cx, focusRing } from "@/components/ui";
+import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
 
-// Umsätze tab (prototype C): first the inbox ("zu prüfen") across all
-// months, then the done transactions of the month in the month chip.
+/** Newest transactions of the month shown on the tab; the rest is one tap away. */
+const PREVIEW_ROWS = 4;
+
+// Umsätze tab (layout A, chosen by Edu): the inbox as one card on a stack,
+// the month's newest transactions with "Alle anzeigen", then bank and rules
+// as rows.
 export default async function UmsaetzePage({
   searchParams,
 }: {
@@ -56,6 +60,12 @@ export default async function UmsaetzePage({
       })
     : null;
   const isGuest = Boolean(user?.isGuest);
+  // Net of what counts (EUR, like the plan): ignored rows stay out.
+  const netCents = list.reduce(
+    (sum, t) => (t.ignored || t.currency !== "EUR" ? sum : sum + Math.round(t.amount * 100)),
+    0,
+  );
+  const net = netCents / 100;
 
   return (
     <div className="mx-auto max-w-[640px]">
@@ -75,40 +85,63 @@ export default async function UmsaetzePage({
         {any && canEdit && <ImportButton showSample={isGuest} />}
       </div>
 
-      {bank.enabled && <BankSync connections={bank.connections} hasCredential={bank.hasCredential} />}
-
       {!any ? (
-        <Card padding="lg" className="mt-4 text-center">
-          <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
-            <IconList className="h-7 w-7" />
-          </span>
-          <h2 className="mt-4 text-section">Noch keine Umsätze</h2>
-          <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
-            Hol sie aus deiner Bank, dann musst du nichts mehr abtippen.
-          </p>
-          {canEdit && (
-            <div className="mt-5">
-              <ImportButton variant={bank.enabled ? "outline" : "primary"} block showSample={isGuest} />
-            </div>
-          )}
-        </Card>
+        <>
+          {bank.enabled && <BankSync connections={bank.connections} hasCredential={bank.hasCredential} />}
+          <Card padding="lg" className="mt-4 text-center">
+            <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
+              <IconList className="h-7 w-7" />
+            </span>
+            <h2 className="mt-4 text-section">Noch keine Umsätze</h2>
+            <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
+              Hol sie aus deiner Bank, dann musst du nichts mehr abtippen.
+            </p>
+            {canEdit && (
+              <div className="mt-5">
+                <ImportButton variant={bank.enabled ? "outline" : "primary"} block showSample={isGuest} />
+              </div>
+            )}
+          </Card>
+        </>
       ) : (
         <>
-          {inbox.total > 0 && (
-            <section aria-labelledby="inbox-heading" className="mt-4">
-              <h2 id="inbox-heading" className="mx-1 mb-2.5 text-callout font-semibold text-muted">
-                {inbox.total === 1 ? "1 Umsatz zu prüfen" : `${inbox.total} Umsätze zu prüfen`}
-              </h2>
-              <InboxList items={inbox.items} readOnly={!canEdit} />
-            </section>
-          )}
+          {inbox.total > 0 && <InboxStack items={inbox.items} total={inbox.total} readOnly={!canEdit} />}
 
           <section aria-labelledby="list-heading" className="mt-6">
-            <h2 id="list-heading" className="mx-1 mb-2.5 text-section">
-              {formatMonth(year, month)}
-            </h2>
+            <div className="mx-1 mb-2.5 flex items-baseline justify-between gap-3">
+              <h2 id="list-heading" className="text-section">
+                {formatMonthName(month)}
+              </h2>
+              {list.length > 0 && (
+                <span className="text-callout text-muted tabular-nums">
+                  <span className="sr-only">Summe </span>
+                  {formatSigned(net, "EUR")}
+                </span>
+              )}
+            </div>
             {list.length > 0 ? (
-              <TransactionList items={list} year={year} month={month} columns={columns} readOnly={!canEdit} />
+              <TransactionList
+                items={list.slice(0, PREVIEW_ROWS)}
+                year={year}
+                month={month}
+                columns={columns}
+                readOnly={!canEdit}
+                footer={
+                  list.length > PREVIEW_ROWS && (
+                    <Link
+                      href={`/dashboard/umsaetze/alle${monthQuery({ year, month })}`}
+                      className={cx(
+                        "mt-1 flex min-h-12 items-center justify-center gap-1 rounded-tile border-t border-line",
+                        "text-body font-semibold text-accent hover:bg-sunken",
+                        focusRing,
+                      )}
+                    >
+                      Alle {list.length} Umsätze
+                      <IconChevronRight className="h-5 w-5" />
+                    </Link>
+                  )
+                }
+              />
             ) : (
               <Card className="text-callout text-muted">
                 {inbox.total > 0
@@ -118,24 +151,28 @@ export default async function UmsaetzePage({
             )}
           </section>
 
-          {ruleCount > 0 && (
-            <Link
-              href="/dashboard/umsaetze/regeln"
-              className={cx(
-                "mt-6 flex min-h-14 items-center gap-3 rounded-card bg-surface px-4 py-3",
-                "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken",
-                focusRing,
-              )}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-semibold">Regeln</span>
-                <span className="block text-caption text-muted">
-                  {ruleCount === 1 ? "1 Händler" : `${ruleCount} Händler`} ordnet Monatsblick automatisch zu
-                </span>
-              </span>
-              <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
-            </Link>
-          )}
+          <LinkRows className="mt-4">
+            {bank.enabled &&
+              (bank.connections.length === 0 ? (
+                <LinkRow href="/dashboard/umsaetze/bank" icon={<IconBank />}>
+                  Bank verbinden
+                </LinkRow>
+              ) : (
+                bank.connections.map((c) => (
+                  <LinkRow
+                    key={c.id}
+                    href="/dashboard/umsaetze/bank"
+                    icon={<IconBank />}
+                    tone={c.state.kind === "active" ? "default" : "warning"}
+                  >
+                    {c.summary}
+                  </LinkRow>
+                ))
+              ))}
+            <LinkRow href="/dashboard/umsaetze/regeln" icon={<IconList className="h-5 w-5" />}>
+              Regeln · {ruleCount}
+            </LinkRow>
+          </LinkRows>
         </>
       )}
     </div>

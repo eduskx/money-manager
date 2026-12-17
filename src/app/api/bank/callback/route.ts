@@ -29,7 +29,7 @@ function sameState(a: string, b: string): boolean {
 }
 
 function back(request: NextRequest, outcome: Outcome): NextResponse {
-  const url = new URL("/dashboard/umsaetze", request.nextUrl.origin);
+  const url = new URL("/dashboard/umsaetze/bank", request.nextUrl.origin);
   url.searchParams.set("bank", outcome);
   const response = NextResponse.redirect(url);
   response.cookies.set(STATE_COOKIE, "", { path: STATE_COOKIE_PATH, maxAge: 0 });

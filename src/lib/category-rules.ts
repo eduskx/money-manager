@@ -45,47 +45,66 @@ async function currentColumnNames(householdId: string): Promise<string[]> {
   return month?.columns.map((c) => c.name) ?? [];
 }
 
+const RULE_SELECT = {
+  id: true,
+  key: true,
+  label: true,
+  ignore: true,
+  section: true,
+  columnName: true,
+  _count: { select: { transactions: true } },
+} satisfies Prisma.CategoryRuleSelect;
+
+type RuleRow = Prisma.CategoryRuleGetPayload<{ select: typeof RULE_SELECT }>;
+
+function toRuleView(r: RuleRow, columnNames: string[], guessByKey: Map<string, string | null>): RuleView {
+  const target = ruleTarget(r);
+  return {
+    id: r.id,
+    label: r.label,
+    target,
+    count: r._count.transactions,
+    columnMissing:
+      target !== null && !target.ignore && target.section === "EXPENSE"
+        ? findColumnByName(columnNames.map((name) => ({ name })), target.columnName) === null
+        : false,
+    // A rule is Claude's suggestion while it still says what Claude said.
+    suggested: !r.ignore && r.section === "EXPENSE" && r.columnName !== null && guessByKey.get(r.key) === r.columnName,
+  };
+}
+
+async function guessesByKey(householdId: string, key?: string): Promise<Map<string, string | null>> {
+  const guesses = await prisma.merchantGuess.findMany({
+    where: { householdId, columnName: { not: null }, ...(key ? { key } : {}) },
+    select: { key: true, columnName: true },
+  });
+  return new Map(guesses.map((g) => [g.key, g.columnName]));
+}
+
 export async function loadRules(householdId: string): Promise<RulesPage> {
-  const [rows, columnNames, guesses] = await Promise.all([
-    prisma.categoryRule.findMany({
-      where: { householdId },
-      select: {
-        id: true,
-        key: true,
-        label: true,
-        ignore: true,
-        section: true,
-        columnName: true,
-        _count: { select: { transactions: true } },
-      },
-    }),
+  const [rows, columnNames, guessByKey] = await Promise.all([
+    prisma.categoryRule.findMany({ where: { householdId }, select: RULE_SELECT }),
     currentColumnNames(householdId),
-    prisma.merchantGuess.findMany({
-      where: { householdId, columnName: { not: null } },
-      select: { key: true, columnName: true },
-    }),
+    guessesByKey(householdId),
   ]);
-  // A rule is Claude's suggestion while it still says what Claude said.
-  const guessByKey = new Map(guesses.map((g) => [g.key, g.columnName]));
-  const columns = columnNames.map((name) => ({ name }));
   const rules = rows
-    .map((r): RuleView => {
-      const target = ruleTarget(r);
-      return {
-        id: r.id,
-        label: r.label,
-        target,
-        count: r._count.transactions,
-        columnMissing:
-          target !== null && !target.ignore && target.section === "EXPENSE"
-            ? findColumnByName(columns, target.columnName) === null
-            : false,
-        suggested:
-          !r.ignore && r.section === "EXPENSE" && r.columnName !== null && guessByKey.get(r.key) === r.columnName,
-      };
-    })
+    .map((r) => toRuleView(r, columnNames, guessByKey))
     .sort((a, b) => a.label.localeCompare(b.label, "de-DE", { sensitivity: "base" }));
   return { rules, columnNames };
+}
+
+/** One rule of the household for its detail page, or null. */
+export async function loadRule(
+  householdId: string,
+  ruleId: string,
+): Promise<{ rule: RuleView; columnNames: string[] } | null> {
+  const row = await prisma.categoryRule.findFirst({ where: { id: ruleId, householdId }, select: RULE_SELECT });
+  if (!row) return null;
+  const [columnNames, guessByKey] = await Promise.all([
+    currentColumnNames(householdId),
+    guessesByKey(householdId, row.key),
+  ]);
+  return { rule: toRuleView(row, columnNames, guessByKey), columnNames };
 }
 
 export async function countRules(householdId: string): Promise<number> {

@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { loadRules } from "@/lib/category-rules";
 import { getActiveHousehold } from "@/lib/household";
-import { hasRole } from "@/lib/household-roles";
 import { IconList } from "@/components/icons";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { RuleList } from "@/components/transactions/RuleList";
@@ -19,7 +18,6 @@ export default async function RegelnPage() {
   if (!session?.user?.id) redirect("/login");
 
   const household = await getActiveHousehold(session.user.id);
-  const canEdit = hasRole(household.role, "EDITOR");
   const { rules, columnNames } = await loadRules(household.id);
 
   return (
@@ -46,7 +44,7 @@ export default async function RegelnPage() {
           </p>
         </Card>
       ) : (
-        <RuleList rules={rules} columnNames={columnNames} readOnly={!canEdit} />
+        <RuleList rules={rules} columnNames={columnNames} />
       )}
     </div>
   );

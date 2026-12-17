@@ -47,6 +47,8 @@ export type ConnectionView = {
   state: ConnectionState;
   /** The status line under the title. */
   status: string;
+  /** One line for the Umsätze tab: "DKB · vor 5 Min." or "DKB · Endet morgen". */
+  summary: string;
   validUntilLabel: string;
 };
 
@@ -81,6 +83,7 @@ export function connectionView(
     accounts,
     state,
     status,
+    summary: `${c.bank} · ${state.kind === "active" ? (synced ?? "noch nicht abgerufen") : status}`,
     validUntilLabel: dayFormat.format(c.validUntil),
   };
 }

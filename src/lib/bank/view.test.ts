@@ -44,6 +44,7 @@ describe("connectionView", () => {
     expect(connectionView(base, now)).toMatchObject({
       title: "DKB · Girokonto",
       status: "Abgerufen vor 5 Min.",
+      summary: "DKB · vor 5 Min.",
       initials: "DKB",
       accounts: [{ label: "Girokonto", iban: "DE00 •••• 4321" }],
     });
@@ -53,6 +54,7 @@ describe("connectionView", () => {
     expect(connectionView({ ...base, validUntil: inDays(9) }, now).status).toBe("Endet in 9 Tagen");
     expect(connectionView({ ...base, validUntil: inDays(1) }, now).status).toBe("Endet morgen");
     expect(connectionView({ ...base, invalidSince: now }, now).status).toBe("Freigabe abgelaufen");
+    expect(connectionView({ ...base, validUntil: inDays(1) }, now).summary).toBe("DKB · Endet morgen");
   });
 
   it("counts extra accounts in the title", () => {

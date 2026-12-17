@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { importTemplate } from "@/lib/actions";
@@ -43,19 +43,7 @@ export function InboxList({
               large={large}
               busy={busy}
               onAssign={(choice) => assign(item.id, choice, item.columns)}
-              onMore={() =>
-                openSheet({
-                  id: item.id,
-                  title: item.title,
-                  amount: item.amount,
-                  currency: item.currency,
-                  date: item.date,
-                  year: item.year,
-                  month: item.month,
-                  columns: item.columns,
-                  assigned: false,
-                })
-              }
+              onMore={() => openSheet(sheetTarget(item))}
             />
           </li>
         ))}
@@ -65,11 +53,76 @@ export function InboxList({
   );
 }
 
+function sheetTarget(item: InboxItem) {
+  return {
+    id: item.id,
+    title: item.title,
+    amount: item.amount,
+    currency: item.currency,
+    date: item.date,
+    year: item.year,
+    month: item.month,
+    columns: item.columns,
+    assigned: false,
+  };
+}
+
+/**
+ * The inbox of the Umsätze tab (layout A): one card at a time on a visible
+ * stack. Assigning one brings the next; the counter shows the progress
+ * ("2 / 4") since the page was opened.
+ */
+export function InboxStack({
+  items,
+  total,
+  readOnly = false,
+}: {
+  items: InboxItem[];
+  /** All inbox rows, also those beyond the loaded `items`. */
+  total: number;
+  readOnly?: boolean;
+}) {
+  const { assign, hidden, openSheet, busy, ui } = useAssign();
+  const visible = items.filter((i) => !hidden.has(i.id));
+  const remaining = Math.max(total - (items.length - visible.length), visible.length);
+  // The highest count seen so far is the "of" in "2 / 4". New rows from a
+  // bank sync raise it; assigning lowers only `remaining`.
+  const [peak, setPeak] = useState(remaining);
+  if (remaining > peak) setPeak(remaining);
+
+  const item = visible[0];
+  if (!item) return ui;
+  const label = remaining === 1 ? "1 zu prüfen" : `${remaining} zu prüfen`;
+  return (
+    <section aria-label="Zu prüfen" className="relative mt-4 pb-3">
+      {remaining > 2 && (
+        <div aria-hidden className="absolute inset-x-6 top-6 bottom-0 rounded-card bg-surface opacity-40" />
+      )}
+      {remaining > 1 && (
+        <div aria-hidden className="absolute inset-x-3 top-3 bottom-1.5 rounded-card bg-surface opacity-70" />
+      )}
+      <div key={item.id} className="relative animate-fade-in">
+        <InboxCard
+          item={item}
+          readOnly={readOnly}
+          large={false}
+          busy={busy}
+          counter={{ label, position: `${peak - remaining + 1} / ${peak}` }}
+          onAssign={(choice) => assign(item.id, choice, item.columns)}
+          onMore={() => openSheet(sheetTarget(item))}
+        />
+      </div>
+      {ui}
+    </section>
+  );
+}
+
 function InboxCard({
   item,
   readOnly,
   large,
   busy,
+  counter,
   onAssign,
   onMore,
 }: {
@@ -77,6 +130,8 @@ function InboxCard({
   readOnly: boolean;
   large: boolean;
   busy: boolean;
+  /** Stack mode: "4 zu prüfen" and the position, above the title. */
+  counter?: { label: string; position: string };
   onAssign: (choice: NonNullable<InboxItem["suggestion"]>) => void;
   onMore: () => void;
 }) {
@@ -84,6 +139,15 @@ function InboxCard({
   const { suggestion, alternative } = item;
   return (
     <Card>
+      {counter && (
+        <div className="mb-1 flex items-baseline justify-between gap-3 text-caption font-semibold">
+          <h2 className="text-accent">{counter.label}</h2>
+          <span className="text-muted tabular-nums">
+            <span className="sr-only">Umsatz </span>
+            {counter.position}
+          </span>
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-3">
         <span className={cx("min-w-0 truncate font-bold", large ? "text-[17px]" : "text-body")}>{item.title}</span>
         <span className={cx("shrink-0 font-bold tabular-nums", large ? "text-[17px]" : "text-body", item.amount > 0 && "text-positive")}>
@@ -91,7 +155,8 @@ function InboxCard({
         </span>
       </div>
       <p className="mt-0.5 text-caption text-muted">
-        Zu prüfen · {SOURCE_LABEL[item.source]} · {formatDay(item.date)}
+        {!counter && "Zu prüfen · "}
+        {SOURCE_LABEL[item.source]} · {formatDay(item.date)}
       </p>
 
       {!readOnly &&
