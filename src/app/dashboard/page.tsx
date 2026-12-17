@@ -18,17 +18,16 @@ import {
   templateHasEntries,
 } from "@/lib/month";
 import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
-import { hasRole } from "@/lib/household-roles";
 import { hasTransactions, loadInbox, loadMonthActuals } from "@/lib/transactions";
 import { dueItems, monthForecast, type DueItem } from "@/lib/forecast";
 import { berlinToday } from "@/lib/entry-pill";
-import { InboxList } from "@/components/transactions/InboxList";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { IconChevronRight, IconHome } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { columnStatus } from "@/components/budget/column-status";
 import { MonthChip } from "@/components/shell/MonthChip";
-import { Card, cx, focusRing, ProgressBar, ProgressRing, StatTile } from "@/components/ui";
+import { Card, cx, focusRing, LinkRow, LinkRows, ProgressBar, ProgressRing, StatTile } from "@/components/ui";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 
@@ -110,7 +109,6 @@ export default async function StartPage({
           actuals={actuals}
           active={active}
           inbox={inbox}
-          readOnly={!hasRole(household.role, "EDITOR")}
           freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
           now={now}
         />
@@ -135,7 +133,6 @@ function StartBody({
   actuals,
   active,
   inbox,
-  readOnly,
   freeAmountPeriod,
   now,
 }: {
@@ -145,7 +142,6 @@ function StartBody({
   actuals: Awaited<ReturnType<typeof loadMonthActuals>> | null;
   active: boolean;
   inbox: Awaited<ReturnType<typeof loadInbox>>;
-  readOnly: boolean;
   freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
   now: Date;
 }) {
@@ -197,7 +193,7 @@ function StartBody({
                 />
               )}
             </div>
-            <InboxTeaser items={inbox.items} total={inbox.total} readOnly={readOnly} />
+            <InboxTeaser items={inbox.items} total={inbox.total} />
             <DueSoon items={due} href={`/dashboard/budget${monthQuery(selected)}`} />
           </section>
 
@@ -319,13 +315,15 @@ function Hero({
  * plan is amber, never red.
  */
 function PlanRow({ name, plan, actual }: { name: string; plan: number; actual: number }) {
+  // Same words as the Budget tiles ("x € frei", "x € drüber", "Noch kein Plan").
+  const status = columnStatus({ plan, actual, income: 0 });
   const over = actual > plan;
-  const rest = over ? `${formatEuro(actual - plan)} drüber` : `${formatEuro(plan - actual)} übrig`;
+  const rest = status.text;
   return (
     <div>
       <div className="flex justify-between gap-3 text-callout">
         <span className="min-w-0 truncate font-semibold">{name}</span>
-        <span className={cx("shrink-0 tabular-nums", over ? "font-semibold text-warning" : "text-muted")}>{rest}</span>
+        <span className={cx("shrink-0 tabular-nums", status.toneClass, over && "font-semibold")}>{rest}</span>
       </div>
       <ProgressBar
         value={actual}
@@ -334,9 +332,6 @@ function PlanRow({ name, plan, actual }: { name: string; plan: number; actual: n
         valueText={`${formatEuro(actual)} von ${formatEuro(plan)} ausgegeben, ${rest}`}
         className="mt-2"
       />
-      <div className="mt-1 text-caption text-faint tabular-nums">
-        {formatEuro(actual)} von {formatEuro(plan)}
-      </div>
     </div>
   );
 }
@@ -351,44 +346,50 @@ function ReserveRow({ plan, actual }: { plan: number; actual: number }) {
     <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3.5 text-callout">
       <div className="min-w-0">
         <div className="font-semibold">Rücklagen</div>
-        <div className="text-caption text-faint">laut Budget-Plan</div>
+        <div className="text-caption text-faint">zurückgelegt</div>
       </div>
       <div className="shrink-0 text-right tabular-nums">
-        <div className="font-semibold">{formatEuro(plan)}</div>
-        <div className="text-caption text-muted">Ist {formatEuro(actual)}</div>
+        <div className="font-semibold">{formatEuro(actual)}</div>
+        <div className="text-caption text-muted">von {formatEuro(plan)}</div>
       </div>
     </div>
   );
 }
 
 /**
- * The first transaction to review, right on the start page (prototype C),
- * or a calm "all done" once the inbox is empty. Hidden while the household
- * has never had a transaction.
+ * One row that says how many transactions wait for review (simplify S2): the
+ * cards to sort them live in Umsätze only, so Start does not repeat them.
+ * Hidden when nothing waits.
  */
 function InboxTeaser({
   items,
   total,
-  readOnly,
 }: {
   items: Awaited<ReturnType<typeof loadInbox>>["items"];
   total: number;
-  readOnly: boolean;
 }) {
   if (total === 0) return null;
+  const first = items[0];
+  const others = total - 1;
   return (
-    <div className="mt-5">
-      <div className="mx-1 mb-2 flex items-center justify-between">
-        <h2 className="text-body font-bold">{total === 1 ? "1 Umsatz zu prüfen" : `${total} Umsätze zu prüfen`}</h2>
-        <Link
-          href="/dashboard/umsaetze"
-          className={cx("flex min-h-11 items-center rounded-field px-2 text-callout font-semibold text-accent hover:bg-sunken", focusRing)}
-        >
-          Alle
-        </Link>
-      </div>
-      <InboxList items={items} limit={1} readOnly={readOnly} large />
-    </div>
+    <LinkRows className="mt-5">
+      <LinkRow
+        href="/dashboard/umsaetze/pruefen"
+        icon={
+          <span className="grid h-8 min-w-8 place-items-center rounded-full bg-accent px-2 text-caption font-bold text-on-accent tabular-nums">
+            {total}
+          </span>
+        }
+      >
+        <span className="block font-semibold">{total === 1 ? "1 Umsatz prüfen" : `${total} Umsätze prüfen`}</span>
+        {first && (
+          <span className="block truncate text-caption text-muted">
+            {first.title}
+            {others > 0 && ` und ${others} ${others === 1 ? "weiterer" : "weitere"}`}
+          </span>
+        )}
+      </LinkRow>
+    </LinkRows>
   );
 }
 
