@@ -24,6 +24,9 @@ export type SavingsTypeInfo = {
   /** Labels of the two per-year blocks. */
   inLabel: string;
   outLabel: string;
+  /** The two buttons on the account page (simplify S4). */
+  inAction: string;
+  outAction: string;
 };
 
 export const SAVINGS_TYPE_INFO: Record<SavingsAccountType, SavingsTypeInfo> = {
@@ -33,6 +36,8 @@ export const SAVINGS_TYPE_INFO: Record<SavingsAccountType, SavingsTypeInfo> = {
     defaultName: "Tagesgeld",
     inLabel: "Einnahmen",
     outLabel: "Ausgaben",
+    inAction: "Einzahlen",
+    outAction: "Abheben",
   },
   DEPOT: {
     label: "Depot",
@@ -40,6 +45,8 @@ export const SAVINGS_TYPE_INFO: Record<SavingsAccountType, SavingsTypeInfo> = {
     defaultName: "ETF-Depot",
     inLabel: "Einzahlungen",
     outLabel: "Auszahlungen",
+    inAction: "Einzahlen",
+    outAction: "Auszahlen",
   },
   GOAL: {
     label: "Sparziel",
@@ -47,6 +54,8 @@ export const SAVINGS_TYPE_INFO: Record<SavingsAccountType, SavingsTypeInfo> = {
     defaultName: "Notgroschen",
     inLabel: "Einzahlungen",
     outLabel: "Auszahlungen",
+    inAction: "Einzahlen",
+    outAction: "Auszahlen",
   },
 };
 
@@ -143,12 +152,15 @@ export type DeltaEntry = {
   /** Year the entry is booked for (Einnahmen/Ausgaben always have one). */
   year: number | null;
   createdAt: Date;
+  /** Day of the movement ("YYYY-MM-DD"); null for entries from before S4. */
+  date?: string | null;
 };
 
 /**
  * This month's and this year's net change of an account. The entries have a
  * year but no month, so "this month" means: booked for this year AND typed in
- * this month. Backfilling an old year never counts as this month.
+ * this month. Backfilling an old year never counts as this month. Movements
+ * with a day (since S4) count by that day.
  */
 export function accountDeltas(
   entries: DeltaEntry[],
@@ -157,8 +169,16 @@ export function accountDeltas(
   let monthDelta = 0;
   let yearDelta = 0;
   for (const e of entries) {
-    if (e.year !== now.year) continue;
     const value = e.sign * e.amount;
+    if (e.date) {
+      // A dated movement says itself when it happened.
+      const [y, m] = e.date.split("-").map(Number);
+      if (y !== now.year) continue;
+      yearDelta += value;
+      if (m === now.month) monthDelta += value;
+      continue;
+    }
+    if (e.year !== now.year) continue;
     yearDelta += value;
     const created = yearMonthInBerlin(e.createdAt);
     if (created.year === now.year && created.month === now.month) monthDelta += value;

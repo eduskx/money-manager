@@ -734,39 +734,6 @@ export async function deleteTagesgeldEntry(formData: FormData) {
   revalidateTagesgeld();
 }
 
-// Einen eigenen Block in einem Konto anlegen (z. B. ETF, Aktien, Krypto).
-// Saldoneutral.
-export async function addCustomBlock(formData: FormData) {
-  const userId = await requireUserId();
-
-  const accountId = String(formData.get("accountId") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  if (!accountId || !name) return;
-
-  // Besitz prüfen: Gehört das Konto diesem User?
-  const account = await prisma.savingsAccount.findFirst({
-    where: { id: accountId, household: memberOf(userId, "EDITOR") },
-    select: { id: true },
-  });
-  if (!account) return;
-
-  const last = await prisma.tagesgeldBlock.aggregate({
-    where: { accountId },
-    _max: { position: true },
-  });
-
-  await prisma.tagesgeldBlock.create({
-    data: {
-      accountId,
-      kind: "CUSTOM",
-      name,
-      position: (last._max.position ?? -1) + 1,
-    },
-  });
-
-  revalidateTagesgeld();
-}
-
 // Nur eigene CUSTOM-Blöcke umbenennen (Standardblöcke behalten ihren Namen).
 export async function renameTagesgeldBlock(formData: FormData) {
   const userId = await requireUserId();

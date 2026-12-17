@@ -97,3 +97,15 @@ describe("isSavingsAccountType", () => {
     expect(isSavingsAccountType(null)).toBe(false);
   });
 });
+
+describe("accountDeltas with dated movements (S4)", () => {
+  const typedLate = new Date("2026-12-10T10:00:00Z");
+  it("counts a dated movement by its day, not by when it was typed in", () => {
+    const entries: DeltaEntry[] = [
+      { sign: 1, amount: 200, year: 2026, createdAt: typedLate, date: "2026-11-28" },
+      { sign: -1, amount: 50, year: 2026, createdAt: typedLate, date: "2026-12-03" },
+      { sign: 1, amount: 999, year: 2025, createdAt: typedLate, date: "2025-12-31" },
+    ];
+    expect(accountDeltas(entries, now)).toEqual({ monthDelta: -50, yearDelta: 150 });
+  });
+});

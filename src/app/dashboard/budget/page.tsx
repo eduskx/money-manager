@@ -22,6 +22,7 @@ import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
+import { loadAccountOptions } from "@/lib/tagesgeld";
 
 const monthYear = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -76,10 +77,11 @@ export default async function BudgetPage({
   //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
   //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
   //           Monats-Chip, welche Monate schon erzeugt sind.
-  const [view, actuals, active] = await Promise.all([
+  const [view, actuals, active, savingsAccounts] = await Promise.all([
     budgetMonth ? loadMonthView(budgetMonth.id) : null,
     budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
     hasTransactions(household.id),
+    loadAccountOptions(household.id),
   ]);
 
   const comp =
@@ -150,6 +152,7 @@ export default async function BudgetPage({
               carryLabel={comp.carryIsActual ? `${carryLabel ?? "Vormonat"} (Ist)` : carryLabel}
               actuals={actuals ?? undefined}
               tracking={{ month: { year, month }, today: berlinToday(now), active }}
+              savingsAccounts={savingsAccounts}
             />
           ) : (
             <EmptyMonthTile householdId={household.id} year={year} month={month} />

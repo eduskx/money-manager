@@ -9,6 +9,9 @@ import { personalHouseholdId } from "@/lib/household";
 import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
 import { merchantKey } from "@/lib/transaction-rules";
 import { storeStatement } from "@/lib/transactions";
+import { dayToDate } from "@/lib/savings-deposits";
+import { dayInBerlin } from "@/lib/savings-movements";
+import { yearMonthInBerlin } from "@/lib/savings-types";
 
 // Der Gast-Modus: ein Klick, keine Registrierung, sofort eine gefüllte App.
 //
@@ -137,7 +140,7 @@ export async function deleteExpiredGuests(): Promise<number> {
 //
 // Sie sind bewusst so gewählt, dass jedes Feature sichtbar wird: mehrere
 // Ausgaben-Spalten, ein echter Vormonats-Übertrag, eine gespeicherte Formel,
-// ein Sparkonto mit Jahres-Blöcken und ein saldoneutraler CUSTOM-Block.
+// Sparkonten mit Bewegungen und Rücklagen aus dem Plan, die auf sie zeigen.
 
 type SeedEntry = { label: string; amount: number; formula?: string; dueDay?: number };
 type SeedColumn = { name: string; entries: SeedEntry[] };
@@ -311,7 +314,7 @@ async function createMonth(
 
 // `month`: when the entry was typed in (1..12 of `year`), so the overview's
 // "+250 € im Dez." shows a realistic month instead of the whole seed.
-type SavingsSeedEntry = SeedEntry & { month?: number };
+type SavingsSeedEntry = SeedEntry & { month?: number; fromReserve?: boolean };
 
 type SeedBlock = {
   kind: TagesgeldKind;
@@ -333,8 +336,6 @@ function demoSavingsAccounts(year: number): SeedAccount[] {
     {
       name: "Tagesgeld",
       type: "TAGESGELD",
-      // Einnahmen und Ausgaben laufen pro Jahr (year gesetzt), Rücklagen und
-      // eigene Blöcke gelten konto-gesamt (year bleibt null).
       blocks: [
         {
           kind: TagesgeldKind.EINNAHMEN,
@@ -344,7 +345,8 @@ function demoSavingsAccounts(year: number): SeedAccount[] {
             { label: "Übertrag Vorjahr", amount: 4200, month: 1 },
             { label: "Zinsen Q1", amount: 31.4, month: 4 },
             { label: "Zinsen Q2", amount: 33.1, month: 7 },
-            { label: "Einzahlung", amount: 250 },
+            // This month's plan reserve "Tagesgeld", paid in (see linkReserves).
+            { label: "Tagesgeld", amount: 250, fromReserve: true },
           ],
         },
         {
@@ -354,15 +356,6 @@ function demoSavingsAccounts(year: number): SeedAccount[] {
           entries: [
             { label: "Neuer Laptop", amount: 1249, month: 3 },
             { label: "Zahnarzt", amount: 380, month: 9 },
-          ],
-        },
-        {
-          kind: TagesgeldKind.ZURUECKGELEGT,
-          name: "Rücklagen",
-          year: null,
-          entries: [
-            { label: "Urlaub Portugal", amount: 900 },
-            { label: "Geschenke", amount: 250 },
           ],
         },
       ],
@@ -416,6 +409,15 @@ async function createSavingsAccounts(
   // Never in the future: early in the year the months are clamped to today.
   const typedIn = (month?: number) =>
     month === undefined ? now : new Date(Math.min(now.getTime(), Date.UTC(year, month - 1, 15)));
+  const dayOf = (blockYear: number, month?: number) =>
+    blockYear === year ? dayToDate(dayInBerlin(typedIn(month))) : new Date(Date.UTC(blockYear, 11, 15));
+  // The plan reserves of the current month, by label (linked below).
+  const ym = yearMonthInBerlin(now);
+  const reserves = await tx.entry.findMany({
+    where: { section: Section.RUECKLAGE, month: { householdId, year: ym.year, month: ym.month } },
+    select: { id: true, label: true },
+  });
+  const reserveId = (label: string) => reserves.find((r) => r.label === label)?.id ?? null;
 
   for (const [position, seed] of demoSavingsAccounts(year).entries()) {
     const account = await tx.savingsAccount.create({
@@ -448,13 +450,28 @@ async function createSavingsAccounts(
           amount: new Prisma.Decimal(e.amount),
           formula: e.formula ?? null,
           year: block.year,
+          date: block.year === null ? null : dayOf(block.year, e.month),
+          sourceEntryId: e.fromReserve ? reserveId(e.label) : null,
           position: j,
           createdAt: block.year === year ? typedIn(e.month) : new Date(Date.UTC(block.year ?? year, 0, 15)),
         })),
       });
     }
+
+    // Plan reserves of the same name point to this account (S4): "Tagesgeld"
+    // to the Tagesgeld, "ETF-Sparplan" to the depot (it waits for a tap).
+    const reserveLabel = RESERVE_FOR_ACCOUNT[seed.name];
+    if (reserveLabel) {
+      await tx.entry.updateMany({
+        where: { section: Section.RUECKLAGE, label: reserveLabel, month: { householdId } },
+        data: { savingsAccountId: account.id },
+      });
+    }
   }
 }
+
+/** Which plan reserve goes to which demo account. */
+const RESERVE_FOR_ACCOUNT: Record<string, string> = { Tagesgeld: "Tagesgeld", "ETF-Depot": "ETF-Sparplan" };
 
 /**
  * Beispiel-Umsätze des aktuellen Monats, eingelesen über den echten
