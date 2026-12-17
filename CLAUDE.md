@@ -168,7 +168,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - **`Entry`**: `section ∈ {INCOME, EXPENSE, RUECKLAGE}`. Bei `EXPENSE` steht die
   konkrete Spalte in **`columnId`** (die Spalten sind KEIN Enum mehr).
   `amount Decimal(12,2)`, optional **`formula`** (siehe unten).
-- **`ExpenseColumn`** `{ name, position, monthId }` — frei benennbar,
+- **`ExpenseColumn`** `{ name, position, monthId, budgetLimit? }` — frei benennbar,
   max. **`MAX_EXPENSE_COLUMNS = 5`** (in `month.ts`). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
 - **`SavingsAccount`** `{ name, position, userId }` — max.
@@ -479,6 +479,14 @@ kein `bg-gray-50`, kein `emerald`.
   (`budgetSummary`): Ist-Einnahmen = Übertrag + zugeordnete Geldeingänge,
   „Ist bisher" = Ist-Einnahmen − Ist-Ausgaben − Ist-Rücklagen (vor dem
   Gehalt also negativ, das ist gewollt). Die Vorlage zeigt nur den Plan.
+- **Budget-Limit je Spalte** (Edu, 2026-12-17): `ExpenseColumn.budgetLimit`
+  (nullbar). Gesetzt ersetzt es die Summe der Posten als Plan der Spalte
+  (`columnPlan`, `totalsOfView`, `computeTotals(entries, limits)`), also auch
+  im Saldo und in der Übertrags-Kette. Monat importieren kopiert es. UI =
+  Variante B: Umschalter „Summe der Posten | Eigenes Limit" im Spalten-Sheet;
+  unter „Eigenes Limit" stehen nur Feld, „Diesen Monat ausgegeben" und
+  Balken, keine Posten. Zurück auf „Summe" löscht das Limit
+  (`setColumnLimit` mit leerem Wert).
 - **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
   Hintergrund), „Vormonat übertragen" (`CarryOverSwitch`) und „Vorlage
   leeren" als Chips (beide auf Edus Wunsch behalten).

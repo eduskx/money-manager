@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import type { EntryView } from "@/lib/month";
-import { deleteExpenseColumn, renameExpenseColumn } from "@/lib/actions";
-import { formatEuro } from "@/lib/format";
+import { deleteExpenseColumn, renameExpenseColumn, setColumnLimit } from "@/lib/actions";
+import { formatAmountInput, formatEuro } from "@/lib/format";
 import { progress } from "@/lib/progress";
 import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableName } from "@/components/EditableName";
 import { EntryRow } from "@/components/EntryRow";
 import { IconTrash } from "@/components/icons";
-import { ProgressBar, ProgressRing, Sheet } from "@/components/ui";
+import { ProgressBar, ProgressRing, SegmentedControl, Sheet } from "@/components/ui";
 
+import { ColumnLimitField } from "./ColumnLimitField";
 import { columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
@@ -24,6 +25,11 @@ import { TileTrigger } from "./TileTrigger";
  * `actual` is set for real months. The template has no actuals, so there the
  * ring shows the column's share of the income instead.
  */
+const MODE_OPTIONS = [
+  { value: "sum", label: "Summe der Posten" },
+  { value: "limit", label: "Eigenes Limit" },
+] as const;
+
 export function ExpenseColumnTile({
   monthId,
   column,
@@ -32,16 +38,33 @@ export function ExpenseColumnTile({
   income,
 }: {
   monthId: string;
-  column: { id: string; name: string; entries: EntryView[] };
+  column: { id: string; name: string; budgetLimit: number | null; entries: EntryView[] };
+  /** The column's plan: its limit if set, else the sum of its entries. */
   plan: number;
   actual?: number;
   income: number;
 }) {
   const [open, setOpen] = useState(false);
+  // Where the plan comes from (variant B, Edu's pick): the entries or an own
+  // limit. Local state, so the switch reacts at once; switching back to the
+  // entries clears the stored limit.
+  const [mode, setMode] = useState<"sum" | "limit">(column.budgetLimit === null ? "sum" : "limit");
+  const [, startTransition] = useTransition();
+  const entrySum = column.entries.reduce((sum, e) => sum + e.amount, 0);
   const status = columnStatus({ plan, actual, income });
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : plan;
   const ring = progress(ringValue, ringMax);
+
+  function chooseMode(next: "sum" | "limit") {
+    setMode(next);
+    if (next === "sum" && column.budgetLimit !== null) {
+      const fd = new FormData();
+      fd.set("id", column.id);
+      fd.set("limit", "");
+      startTransition(() => setColumnLimit(fd));
+    }
+  }
 
   return (
     <>
@@ -73,7 +96,10 @@ export function ExpenseColumnTile({
           {formatEuro(actual ?? plan)}
         </span>
         {actual !== undefined && (
-          <span className="text-[13px] text-muted tabular-nums">von {formatEuro(plan)}</span>
+          <span className="text-[13px] text-muted tabular-nums">
+            von {formatEuro(plan)}
+            {column.budgetLimit !== null && " Limit"}
+          </span>
         )}
         <span className={`mt-0.5 text-[13px] tabular-nums ${status.toneClass}`}>
           {status.text}
@@ -92,7 +118,31 @@ export function ExpenseColumnTile({
           />
         </div>
 
-        <div className="mx-1 mt-3">
+        <SegmentedControl
+          label="Woraus der Plan kommt"
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={chooseMode}
+          className="mt-3"
+        />
+
+        {mode === "limit" && (
+          <div className="mt-3">
+            <ColumnLimitField
+              columnId={column.id}
+              limit={column.budgetLimit}
+              placeholder={formatAmountInput(entrySum)}
+            />
+          </div>
+        )}
+
+        <div className="mx-1 mt-4">
+          {mode === "limit" && actual !== undefined && (
+            <p className="mb-2 flex items-baseline justify-between gap-3">
+              <span className="text-callout text-muted">Diesen Monat ausgegeben</span>
+              <span className="text-headline font-bold tabular-nums">{formatEuro(actual)}</span>
+            </p>
+          )}
           <ProgressBar
             value={ringValue}
             max={ringMax}
@@ -109,18 +159,24 @@ export function ExpenseColumnTile({
           </div>
         </div>
 
-        <div className="mt-3 space-y-0.5">
-          {column.entries.map((e) => (
-            <EntryRow
-              key={e.id}
-              id={e.id}
-              label={e.label}
-              amount={e.amount}
-              formula={e.formula}
-            />
-          ))}
-        </div>
-        <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+        {/* The entries only under "Summe der Posten": with an own limit they
+            don't set the plan, and the sheet stays short (Edu's wish). */}
+        {mode === "sum" && (
+          <>
+            <div className="mt-3 space-y-0.5">
+              {column.entries.map((e) => (
+                <EntryRow
+                  key={e.id}
+                  id={e.id}
+                  label={e.label}
+                  amount={e.amount}
+                  formula={e.formula}
+                />
+              ))}
+            </div>
+            <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+          </>
+        )}
 
         <form action={deleteExpenseColumn} className="mt-6 border-t border-line pt-3">
           <input type="hidden" name="id" value={column.id} />
