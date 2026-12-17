@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 // so importing the module never needs a database connection.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { columnPlan, computeChain, computeTotals, isMonthAfter, maxSelectableMonth, monthKey } from "./month";
+import { columnPlan, computeChain, computeTotals, isClosedMonth, isMonthAfter, maxSelectableMonth, monthKey } from "./month";
 
 const { INCOME, EXPENSE, RUECKLAGE } = Section;
 
@@ -102,7 +102,25 @@ describe("computeChain", () => {
       carry: 0,
       hasPrev: false,
       carryFrom: null,
+      carryIsActual: false,
     });
+  });
+
+  it("passes on what really happened in a closed month with bank data", () => {
+    const jan = { ...simpleMonth(2026, 1, 2000, 1500, 100), actuals: { income: 2050, expenses: 1700, ruecklagen: 100 } };
+    const chain = computeChain([jan, simpleMonth(2026, 2, 2000, 1800), simpleMonth(2026, 3, 2000, 1800)]);
+    // January's own rest stays the plan; February gets the real 250.
+    expect(chain.get(monthKey(2026, 1))).toMatchObject({ restbetrag: 400 });
+    expect(chain.get(monthKey(2026, 2))).toMatchObject({ carry: 250, income: 2250, restbetrag: 450, carryIsActual: true });
+    // February has no actuals: March gets its plan rest.
+    expect(chain.get(monthKey(2026, 3))).toMatchObject({ carry: 450, carryIsActual: false });
+  });
+
+  it("isClosedMonth uses Berlin time", () => {
+    // 31.12. 23:30 UTC is already January in Berlin.
+    const now = new Date("2026-12-31T23:30:00Z");
+    expect(isClosedMonth(2026, 12, now)).toBe(true);
+    expect(isClosedMonth(2027, 1, now)).toBe(false);
   });
 
   it("carries the remainder into the next month's income", () => {

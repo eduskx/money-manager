@@ -91,6 +91,7 @@ export default async function BudgetPage({
           carry: 0,
           hasPrev: false,
           carryFrom: null,
+          carryIsActual: false,
         }
       : null);
 

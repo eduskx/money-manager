@@ -193,6 +193,13 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   ziehen alle folgenden automatisch nach. In der UI eine nicht-editierbare
   Zeile im Einnahmen-Block; kommt der Übertrag über eine Lücke, heißt sie
   nicht „Vormonat", sondern „Übertrag aus ‹Monat Jahr›" (`carryFrom`).
+- **Closed months carry their actual rest** (Edu, 2026-12-17): a month
+  before the current Berlin month WITH bank data (at least one assigned
+  CSV/bank-sync booking) passes on carry + actual income − actual expenses
+  − actual Rücklagen (`loadClosedActuals`, same rules as
+  `loadMonthActuals`); its own `restbetrag` stays the plan. Running,
+  future and plan-only months pass on their plan rest. `carryIsActual`
+  marks a carry that came from actuals.
 - **Kein Vorlagen-Sync (mehr).** Die Vorlage ist ausschließlich die **Grundlage
   für neu importierte Monate** (`importMonthFromTemplate`). Bestehende Monate
   bleiben unberührt; wer die neue Vorlage in einem Monat will, **löscht ihn und

@@ -6,7 +6,7 @@ import { Prisma, Section } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { linkEntries } from "@/lib/entry-links";
-import { getOrCreateTemplate, importMonthFromTemplate } from "@/lib/month";
+import { getOrCreateTemplate, importMonthFromTemplate, loadMonthChain, monthKey } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { assignTransaction, categorizeInbox, unassignTransaction } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";
@@ -145,5 +145,26 @@ describe("salary for the next month", () => {
     await categorizeInbox(prisma, householdId);
     expect((await reload(late.id)).monthId).toBe(feb.month.id);
     expect((await reload(early.id)).monthId).toBe(jan.month.id);
+  });
+});
+
+describe("carry-over from actuals", () => {
+  it("uses the actual rest of closed months with bank data only", async () => {
+    const nov = await seedMonth(2026, 11); // plan rest 2800 - 850 = 1950
+    await seedMonth(2026, 12);
+    await seedMonth(2027, 1);
+    await tx("2026-11-27", 2700, "Arbeitgeber Beispiel", "Gehalt");
+    await tx("2026-11-01", -850, "Hausverwaltung Muster", "Miete");
+    await tx("2026-11-10", -300, "REWE Markt GmbH");
+    await categorizeInbox(prisma, householdId);
+    // REWE has no column here: stays in the inbox and does not count.
+    const rewe = await prisma.transaction.count({ where: { householdId, monthId: nov.month.id } });
+    expect(rewe).toBe(2);
+
+    const chain = await loadMonthChain(householdId, true, new Date("2026-12-17T12:00:00Z"));
+    // November is closed and has bank data: 2700 - 850 = 1850 carried.
+    expect(chain.get(monthKey(2026, 12))).toMatchObject({ carry: 1850, carryIsActual: true });
+    // December is running: its plan rest goes on.
+    expect(chain.get(monthKey(2027, 1))).toMatchObject({ carry: 1850 + 1950, carryIsActual: false });
   });
 });
