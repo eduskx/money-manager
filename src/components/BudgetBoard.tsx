@@ -1,4 +1,4 @@
-import { MAX_EXPENSE_COLUMNS, type MonthView, type Totals } from "@/lib/month";
+import { columnPlan, MAX_EXPENSE_COLUMNS, type MonthView, type Totals } from "@/lib/month";
 import type { MonthActuals } from "@/lib/transactions";
 import { formatEuro } from "@/lib/format";
 import { AddExpenseColumn } from "@/components/AddExpenseColumn";
@@ -7,10 +7,6 @@ import { SaldoSummary } from "@/components/budget/SaldoSummary";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
 import { tileHeading } from "@/components/styles";
-
-function sumOf(entries: { amount: number }[]): number {
-  return entries.reduce((total, e) => total + e.amount, 0);
-}
 
 /**
  * The Budget of a month or of the template (variant B, chosen by Edu):
@@ -92,7 +88,7 @@ export function BudgetBoard({
               key={c.id}
               monthId={monthId}
               column={c}
-              plan={sumOf(c.entries)}
+              plan={columnPlan(c)}
               actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
               income={totals.income}
             />

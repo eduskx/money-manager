@@ -8,6 +8,7 @@ import { freeAmountPer } from "@/lib/free-amount";
 import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
 import {
+  columnPlan,
   getMonth,
   isMonthAfter,
   loadMonthChain,
@@ -127,7 +128,7 @@ export default async function StartPage({
                 <PlanRow
                   key={c.id}
                   name={c.name}
-                  plan={c.entries.reduce((sum, e) => sum + e.amount, 0)}
+                  plan={columnPlan(c)}
                   actual={actuals?.byColumn[c.id] ?? 0}
                 />
               ))}

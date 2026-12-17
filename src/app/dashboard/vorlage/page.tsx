@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { clearTemplate } from "@/lib/actions";
 import {
-  computeTotals,
-  flattenEntries,
+  totalsOfView,
   getOrCreateTemplate,
   loadMonthView,
 } from "@/lib/month";
@@ -32,7 +31,7 @@ export default async function VorlagePage() {
   if (!user) redirect("/login");
 
   const view = await loadMonthView(template.id);
-  const totals = computeTotals(flattenEntries(view));
+  const totals = totalsOfView(view);
 
   return (
     <div className="mx-auto w-full max-w-[1600px]">

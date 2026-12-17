@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
-import { readAmountInput } from "@/lib/calc";
+import { parseAmount, readAmountInput } from "@/lib/calc";
 import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
   importMonthFromTemplate,
@@ -352,6 +352,39 @@ export async function renameExpenseColumn(formData: FormData) {
   if (!column) return;
 
   await prisma.expenseColumn.update({ where: { id: column.id }, data: { name } });
+
+  revalidateBudget();
+}
+
+// Decimal(12,2): ten digits before the comma at most.
+const MAX_COLUMN_LIMIT = 9_999_999_999.99;
+
+/**
+ * Sets or clears a column's budget limit. Empty input clears it (the sum of
+ * the entries is the plan again). Negative or unreadable amounts are ignored;
+ * the limit is rounded to cents like every amount.
+ */
+export async function setColumnLimit(formData: FormData) {
+  const userId = await requireUserId();
+
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("limit") ?? "").trim();
+  if (!id) return;
+
+  let budgetLimit: Prisma.Decimal | null = null;
+  if (raw) {
+    const amount = parseAmount(raw);
+    if (amount === null || amount < 0 || amount > MAX_COLUMN_LIMIT) return;
+    budgetLimit = new Prisma.Decimal(amount.toFixed(2));
+  }
+
+  const column = await prisma.expenseColumn.findFirst({
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
+    select: { id: true },
+  });
+  if (!column) return;
+
+  await prisma.expenseColumn.update({ where: { id: column.id }, data: { budgetLimit } });
 
   revalidateBudget();
 }

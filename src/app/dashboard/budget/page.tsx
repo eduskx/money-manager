@@ -5,8 +5,7 @@ import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { deleteAllMonths, deleteCurrentMonth } from "@/lib/actions";
 import {
-  computeTotals,
-  flattenEntries,
+  totalsOfView,
   getMonth,
   isMonthAfter,
   loadMonthChain,
@@ -89,7 +88,7 @@ export default async function BudgetPage({
     // Fallback (sollte für einen existierenden Monat nicht vorkommen).
     (view
       ? {
-          ...computeTotals(flattenEntries(view)),
+          ...totalsOfView(view),
           carry: 0,
           hasPrev: false,
           carryFrom: null,

@@ -31,8 +31,12 @@ export type Totals = {
 
 // Die Summen je Ausgaben-Spalte stehen in der MonthView (siehe loadMonthView);
 // hier interessiert nur die Gesamtsumme aller Ausgaben.
+//
+// `limits`: Spalten mit eigenem Budget-Limit (columnId -> Limit). Für sie zählt
+// das Limit statt der Summe ihrer Einträge – auch wenn sie gar keine haben.
 export function computeTotals(
-  entries: { section: Section; amount: number }[],
+  entries: { section: Section; amount: number; columnId?: string | null }[],
+  limits: ReadonlyMap<string, number> = new Map(),
 ): Totals {
   let income = 0;
   let ausgaben = 0;
@@ -44,7 +48,7 @@ export function computeTotals(
         income += e.amount;
         break;
       case Section.EXPENSE:
-        ausgaben += e.amount;
+        if (!(e.columnId && limits.has(e.columnId))) ausgaben += e.amount;
         break;
       case Section.RUECKLAGE:
         ruecklagen += e.amount;
@@ -52,8 +56,27 @@ export function computeTotals(
     }
   }
 
+  for (const limit of limits.values()) ausgaben += limit;
+
   const restbetrag = income - ausgaben - ruecklagen;
   return { income, ausgaben, ruecklagen, restbetrag };
+}
+
+/** The plan of one expense column: its limit if set, else the sum of its entries. */
+export function columnPlan(column: { budgetLimit: number | null; entries: { amount: number }[] }): number {
+  if (column.budgetLimit !== null) return column.budgetLimit;
+  return column.entries.reduce((sum, e) => sum + e.amount, 0);
+}
+
+/** Totals of a loaded month or template, limits included. */
+export function totalsOfView(view: MonthView): Totals {
+  return computeTotals(flattenEntries(view), limitsOf(view.columns));
+}
+
+function limitsOf(columns: { id: string; budgetLimit: number | null }[]): Map<string, number> {
+  return new Map(
+    columns.flatMap((c) => (c.budgetLimit !== null ? [[c.id, c.budgetLimit] as const] : [])),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +86,7 @@ export function computeTotals(
 export type EntryView = {
   id: string;
   section: Section;
+  columnId: string | null;
   label: string;
   amount: number;
   formula: string | null;
@@ -72,6 +96,8 @@ export type ColumnView = {
   id: string;
   name: string;
   position: number;
+  /** Optional limit; when set it replaces the sum of the entries as the plan. */
+  budgetLimit: number | null;
   entries: EntryView[];
 };
 
@@ -109,6 +135,7 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       id: c.id,
       name: c.name,
       position: c.position,
+      budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit),
       entries: [],
     })),
   };
@@ -119,6 +146,7 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     const entry: EntryView = {
       id: r.id,
       section: r.section,
+      columnId: r.columnId,
       label: r.label,
       amount: Number(r.amount),
       formula: r.formula,
@@ -227,7 +255,12 @@ async function loadTemplateContent(templateId: string) {
   ]);
 }
 
-type TemplateColumn = { id: string; name: string; position: number };
+type TemplateColumn = {
+  id: string;
+  name: string;
+  position: number;
+  budgetLimit: Prisma.Decimal | null;
+};
 type TemplateEntry = {
   section: Section;
   label: string;
@@ -252,6 +285,7 @@ function buildCopy(
     monthId: targetMonthId,
     name: c.name,
     position: c.position,
+    budgetLimit: c.budgetLimit,
   }));
 
   const newIdByPosition = new Map(columns.map((c) => [c.position, c.id]));
@@ -376,7 +410,9 @@ export function computeChain(
   months: {
     year: number;
     month: number;
-    entries: { section: Section; amount: number }[];
+    entries: { section: Section; amount: number; columnId?: string | null }[];
+    /** Expense columns with a limit (columnId -> limit). */
+    limits?: ReadonlyMap<string, number>;
   }[],
   carryOver = true,
 ): Map<string, MonthComputation> {
@@ -388,7 +424,7 @@ export function computeChain(
   let prev: { year: number; month: number; restbetrag: number } | null = null;
 
   for (const m of sorted) {
-    const base = computeTotals(m.entries);
+    const base = computeTotals(m.entries, m.limits);
     const previous = prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
     const hasPrev: boolean = carryOver && previous !== null;
     const carry: number = hasPrev && previous !== null ? previous.restbetrag : 0;
@@ -424,7 +460,10 @@ export async function loadMonthChain(
 ): Promise<Map<string, MonthComputation>> {
   const months = await prisma.month.findMany({
     where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
-    include: { entries: true },
+    include: {
+      entries: true,
+      columns: { where: { budgetLimit: { not: null } }, select: { id: true, budgetLimit: true } },
+    },
   });
 
   return computeChain(
@@ -434,7 +473,11 @@ export async function loadMonthChain(
       entries: m.entries.map((e) => ({
         section: e.section,
         amount: Number(e.amount),
+        columnId: e.columnId,
       })),
+      limits: limitsOf(
+        m.columns.map((c) => ({ id: c.id, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) })),
+      ),
     })),
     carryOver,
   );
