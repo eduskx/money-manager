@@ -47,9 +47,8 @@ export default async function BudgetPage({
   const now = new Date();
   const { year, month } = parseMonthParams(await searchParams, now);
 
-  // Beschränkung: maximal ein Monat über den echten aktuellen Monat hinaus.
-  // Weiter entfernte Monate werden gar nicht erst angelegt, sondern auf den
-  // Grenz-Monat umgeleitet.
+  // Limit: the current year (in December also the next one), see
+  // maxSelectableMonth. Months beyond it redirect to the limit.
   const maxMonthValue = maxSelectableMonth();
   if (isMonthAfter(year, month, maxMonthValue)) {
     redirect(`/dashboard/budget${monthQuery(maxMonthValue)}`);

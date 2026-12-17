@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 // so importing the module never needs a database connection.
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { computeChain, computeTotals, monthKey } from "./month";
+import { computeChain, computeTotals, isMonthAfter, maxSelectableMonth, monthKey } from "./month";
 
 const { INCOME, EXPENSE, RUECKLAGE } = Section;
 
@@ -193,5 +193,23 @@ describe("monthKey", () => {
   it("uses the unpadded year-month format", () => {
     expect(monthKey(2026, 7)).toBe("2026-7");
     expect(monthKey(2026, 12)).toBe("2026-12");
+  });
+});
+
+describe("maxSelectableMonth", () => {
+  it("opens the whole current year from January to November", () => {
+    expect(maxSelectableMonth(new Date(2026, 0, 1))).toEqual({ year: 2026, month: 12 });
+    expect(maxSelectableMonth(new Date(2026, 10, 30, 23, 59))).toEqual({ year: 2026, month: 12 });
+  });
+
+  it("opens the whole next year in December", () => {
+    expect(maxSelectableMonth(new Date(2026, 11, 1))).toEqual({ year: 2027, month: 12 });
+    expect(maxSelectableMonth(new Date(2026, 11, 31, 23, 59))).toEqual({ year: 2027, month: 12 });
+  });
+
+  it("locks the next year before December", () => {
+    const max = maxSelectableMonth(new Date(2026, 6, 15));
+    expect(isMonthAfter(2026, 12, max)).toBe(false);
+    expect(isMonthAfter(2027, 1, max)).toBe(true);
   });
 });
