@@ -171,10 +171,14 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - **`ExpenseColumn`** `{ name, position, monthId, budgetLimit? }` — frei benennbar,
   max. **`MAX_EXPENSE_COLUMNS = 5`** (in `month.ts`). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
-- **`SavingsAccount`** `{ name, position, userId }` — für Nutzer unbegrenzt;
+- **`SavingsAccount`** `{ name, type, targetAmount?, position, userId }` — für Nutzer unbegrenzt;
   **`MAX_SAVINGS_ACCOUNTS = 100`** (in `tagesgeld.ts`) ist nur ein
   Missbrauchs-Deckel und wird nicht angezeigt. Das **letzte Konto lässt
   sich nicht löschen** (sonst wäre die Übersicht leer).
+- **`SavingsAccount.type`** ∈ `TAGESGELD | DEPOT | GOAL` (Default
+  TAGESGELD), gewählt beim Anlegen, später änderbar. Ändert nur Icon,
+  Wörter (Depot/Sparziel: „Einzahlungen/Auszahlungen") und den Untertitel
+  der Übersichtskachel, nie die Rechnung. `targetAmount` nur für GOAL.
 - **`TagesgeldBlock`** `{ kind ∈ EINNAHMEN|AUSGABEN|ZURUECKGELEGT|CUSTOM }` —
   hängt am **Konto** (`accountId`), NICHT mehr am User.
 - **`TagesgeldEntry`**: `year` nur bei EINNAHMEN/AUSGABEN gesetzt.
@@ -216,6 +220,17 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Krypto) zählen NICHT in den Saldo.**
 - Einnahmen und Ausgaben laufen **pro Jahr** (gemeinsames `?year=`), Grenze =
   echtes aktuelles Jahr. Rücklagen + CUSTOM bleiben konto-gesamt (ohne Jahr).
+- **Sparen-UI (Session 7, Edu's pick B, `src/components/savings/`):** Übersicht
+  = Kachel-Raster (Icon je Typ, Name, Saldo, Untertitel), **ohne Verlaufslinie
+  und ohne Prozente** (Einträge sind von Hand, ein Depot stiege nur). Untertitel
+  in `savings-types.ts` (`accountSubtitle`, getestet): Tagesgeld „+120 € im
+  Dez." (Einträge des laufenden Jahres, die diesen Monat **angelegt** wurden:
+  `TagesgeldEntry` hat kein Monatsfeld, also `createdAt`, Berliner Zeit), sonst
+  das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
+  „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen legt an und öffnet
+  das Konto. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), die
+  Blöcke als Kacheln → Sheet mit den Einträgen (`SavingsBlockTile`), unten
+  „Konto" mit Name (Stift), Art, Löschen.
 
 **`src/lib/calc.ts`** (client-sicher, **kein** Prisma-Import!)
 - Betragsfelder verstehen **Excel-Formeln**: `=60+30`, `100/4`, `(60+40)*2`.
@@ -389,19 +404,9 @@ so CSV import and bank sync both get it.
     Neue umbenennbare Namen IMMER darüber lösen, nicht neu bauen.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
   Konto", „Neuer Block"), benannt wird danach per Stift. Kein Namensfeld vorab.
-- **Klappzustand der Blöcke** liegt **auf dem Gerät** (`localStorage`, Prefix
-  `collapse:`), nicht am Nutzer — gleiche Überlegung wie bei Hell/Dunkel: hängt
-  am Gerät und am Moment, nicht am Konto. Gespeichert wird nur der
-  *eingeklappte* Zustand (Wert `"1"`); fehlt der Schlüssel → offen. Die
-  Schlüssel sind **seitenbezogen**: `sparkonten:…` (Sparkonto-Blöcke über
-  ihre Art `kind` bzw. bei eigenen über ihren Namen). Das Budget klappt
-  nichts mehr, es besteht aus Kacheln mit Sheets. Eine Komponente dafür: der Hook
-  **`src/components/useCollapse.ts`** — kein DB-Zugriff, keine Server-Action,
-  kein Netz. Server + erster Client-Render zeigen `defaultOpen`; ein `useEffect`
-  zieht den gespeicherten Zustand danach nach (vermeidet Hydration-Diskrepanz),
-  und `ready` hält die Transition-Animation aus, bis dieser Zustand einmal
-  ohne Animation sitzt — sonst klappte es beim Laden sichtbar herein.
-  TagesgeldBlockCard nimmt `collapseKey` von der Seite; `defaultOpen` ist offen.
+- **Nichts klappt mehr:** Budget und Sparkonten bestehen aus Kacheln mit
+  Sheets. Der frühere Klapp-Hook `useCollapse` (localStorage `collapse:…`) ist
+  seit Session 7 entfernt; alte Schlüssel im Browser sind harmlos.
 - **Layout:** alle Flex-/Grid-Elemente in Eintragszeilen brauchen **`min-w-0`**,
   sonst überlaufen die Ausgaben-Spalten ineinander (war ein echter Bug).
 - Destruktives immer mit `ConfirmSubmit` (Rückfrage) und rot abgesetzt.
@@ -577,8 +582,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
 | `/dashboard/vorlage` | Vorlage — gleicher Aufbau, nutzt dieselben Komponenten |
-| `/dashboard/sparkonten` | Übersicht: Name + Saldo je Konto |
-| `/dashboard/sparkonten/[accountId]` | Ein Konto mit seinen Blöcken, `?year=` |
+| `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
+| `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand, Blöcke als Kacheln → Sheet, Name/Art/Löschen, `?year=` |
 | `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |

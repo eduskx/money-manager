@@ -261,10 +261,10 @@ model Entry {
 // Vorlage startet mit genau einer Spalte („Fixkosten"); der Nutzer kann bis zu
 // MAX_EXPENSE_COLUMNS (5) Spalten anlegen, umbenennen und löschen.
 model ExpenseColumn {
-  id        String   @id @default(cuid())
-  name      String
-  position  Int      @default(0)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  name        String
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
   // Optional spending limit. When set it is the column's plan instead of the
   // sum of its entries (ring, "von Plan", Saldo). null = sum of the entries.
   budgetLimit Decimal? @db.Decimal(12, 2)
@@ -523,14 +523,27 @@ enum TagesgeldKind {
   CUSTOM // frei angelegte Blöcke, saldoneutral
 }
 
-// Ein Sparkonto (z. B. „Tagesgeld"). Jeder User hat mindestens eins; bis zu
-// MAX_SAVINGS_ACCOUNTS (5) sind möglich. Die Übersicht liegt unter
-// /dashboard/sparkonten, das Konto selbst unter /dashboard/sparkonten/[id].
+// What kind of savings account it is. Chosen when the account is created,
+// changeable later. It only changes the icon, the wording and the subtitle on
+// the overview; the balance is computed the same way for every type.
+enum SavingsAccountType {
+  TAGESGELD // instant access savings: deposits, interest, withdrawals
+  DEPOT // ETF/stock depot: the deposits are tracked, not the market value
+  GOAL // saving towards a target amount (Notgroschen, Urlaub)
+}
+
+// Ein Sparkonto (z. B. „Tagesgeld"). Jeder Haushalt hat mindestens eins; die
+// Zahl ist nur durch MAX_SAVINGS_ACCOUNTS (Missbrauchs-Deckel) begrenzt. Die
+// Übersicht liegt unter /dashboard/sparkonten, das Konto selbst unter
+// /dashboard/sparkonten/[id].
 model SavingsAccount {
-  id        String   @id @default(cuid())
-  name      String
-  position  Int      @default(0)
-  createdAt DateTime @default(now())
+  id           String             @id @default(cuid())
+  name         String
+  type         SavingsAccountType @default(TAGESGELD)
+  // Target amount, only used by GOAL accounts (null = not set yet).
+  targetAmount Decimal?           @db.Decimal(12, 2)
+  position     Int                @default(0)
+  createdAt    DateTime           @default(now())
 
   householdId String
   household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)

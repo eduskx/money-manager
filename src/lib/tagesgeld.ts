@@ -16,6 +16,13 @@
 import { TagesgeldKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { HouseholdScope } from "@/lib/month";
+import {
+  accountDeltas,
+  accountSubtitle,
+  yearMonthInBerlin,
+  type DeltaEntry,
+  type SavingsAccountType,
+} from "@/lib/savings-types";
 
 /**
  * Safety cap for savings accounts per household. For people the number is
@@ -55,7 +62,28 @@ export type SavingsAccountView = {
   id: string;
   name: string;
   position: number;
+  type: SavingsAccountType;
+  /** Target of a GOAL account; null when not set (or another type). */
+  targetAmount: number | null;
 };
+
+const ACCOUNT_SELECT = {
+  id: true,
+  name: true,
+  position: true,
+  type: true,
+  targetAmount: true,
+} as const;
+
+function toAccountView(row: {
+  id: string;
+  name: string;
+  position: number;
+  type: SavingsAccountType;
+  targetAmount: { toString(): string } | null;
+}): SavingsAccountView {
+  return { ...row, targetAmount: row.targetAmount === null ? null : Number(row.targetAmount) };
+}
 
 async function loadBlocks(accountId: string): Promise<TagesgeldBlockView[]> {
   const rows = await prisma.tagesgeldBlock.findMany({
@@ -95,7 +123,7 @@ export async function getOrCreateSavingsAccounts({
     prisma.savingsAccount.findMany({
       where: { householdId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      select: { id: true, name: true, position: true },
+      select: ACCOUNT_SELECT,
     });
 
   let accounts = await load();
@@ -105,7 +133,7 @@ export async function getOrCreateSavingsAccounts({
     });
     accounts = await load();
   }
-  return accounts;
+  return accounts.map(toAccountView);
 }
 
 /** Ein Konto des Haushalts – oder null, wenn es nicht dazugehört/nicht existiert. */
@@ -113,10 +141,11 @@ export async function getSavingsAccount(
   householdId: string,
   accountId: string,
 ): Promise<SavingsAccountView | null> {
-  return prisma.savingsAccount.findFirst({
+  const row = await prisma.savingsAccount.findFirst({
     where: { id: accountId, householdId },
-    select: { id: true, name: true, position: true },
+    select: ACCOUNT_SELECT,
   });
+  return row ? toAccountView(row) : null;
 }
 
 /**
@@ -146,7 +175,7 @@ export async function getOrCreateTagesgeldBlocks(
   return blocks;
 }
 
-export function sumEntries(entries: { amount: number }[]): number {
+function sumEntries(entries: { amount: number }[]): number {
   return entries.reduce((total, e) => total + e.amount, 0);
 }
 
@@ -184,14 +213,20 @@ export function computeTagesgeldTotals(
 // Übersicht: alle Konten mit ihrem Saldo
 // ---------------------------------------------------------------------------
 
-export type SavingsAccountSummary = SavingsAccountView & { saldo: number };
+export type SavingsAccountSummary = SavingsAccountView & {
+  saldo: number;
+  /** The line under the balance on the overview tile (see accountSubtitle). */
+  subtitle: string;
+};
 
 /**
- * Für die Sparkonten-Übersicht: alle Konten des Haushalts samt Saldo. Lädt die
- * Blöcke aller Konten in EINER Abfrage und summiert sie je Konto.
+ * Für die Sparkonten-Übersicht: alle Konten des Haushalts samt Saldo und
+ * Untertitel. Lädt die Blöcke aller Konten in EINER Abfrage und summiert sie
+ * je Konto.
  */
 export async function loadAccountSummaries(
   scope: HouseholdScope,
+  now: Date = new Date(),
 ): Promise<SavingsAccountSummary[]> {
   // Nebeneinander: Die Blöcke hängen zwar an den Konten, gefiltert wird aber
   // über den Haushalt – die Abfrage braucht die Konten-IDs also gar nicht. Legt
@@ -201,29 +236,43 @@ export async function loadAccountSummaries(
   const [accounts, blocks] = await Promise.all([
     getOrCreateSavingsAccounts(scope),
     prisma.tagesgeldBlock.findMany({
-      where: { account: { householdId: scope.householdId } },
+      where: {
+        account: { householdId: scope.householdId },
+        kind: { in: [TagesgeldKind.EINNAHMEN, TagesgeldKind.AUSGABEN] },
+      },
       select: {
         accountId: true,
         kind: true,
-        entries: { select: { amount: true } },
+        entries: { select: { amount: true, year: true, createdAt: true } },
       },
     }),
   ]);
 
   // Saldo = Σ Einnahmen − Σ Ausgaben (CUSTOM und Rücklagen zählen nicht rein).
-  const sums = new Map<string, { einnahmen: number; ausgaben: number }>();
-  for (const a of accounts) sums.set(a.id, { einnahmen: 0, ausgaben: 0 });
-
+  const byAccount = new Map<string, DeltaEntry[]>();
   for (const b of blocks) {
-    const s = sums.get(b.accountId);
-    if (!s) continue;
-    const total = b.entries.reduce((t, e) => t + Number(e.amount), 0);
-    if (b.kind === TagesgeldKind.EINNAHMEN) s.einnahmen += total;
-    else if (b.kind === TagesgeldKind.AUSGABEN) s.ausgaben += total;
+    const sign = b.kind === TagesgeldKind.EINNAHMEN ? 1 : -1;
+    const list = byAccount.get(b.accountId) ?? [];
+    for (const e of b.entries) {
+      list.push({ sign, amount: Number(e.amount), year: e.year, createdAt: e.createdAt });
+    }
+    byAccount.set(b.accountId, list);
   }
 
+  const today = yearMonthInBerlin(now);
   return accounts.map((a) => {
-    const s = sums.get(a.id);
-    return { ...a, saldo: s ? s.einnahmen - s.ausgaben : 0 };
+    const entries = byAccount.get(a.id) ?? [];
+    const saldo = entries.reduce((sum, e) => sum + e.sign * e.amount, 0);
+    const deltas = accountDeltas(entries, today);
+    return {
+      ...a,
+      saldo,
+      subtitle: accountSubtitle({ type: a.type, targetAmount: a.targetAmount, ...deltas, ...today }),
+    };
   });
+}
+
+/** Number of savings accounts of a household (the last one can't be deleted). */
+export function countSavingsAccounts(householdId: string): Promise<number> {
+  return prisma.savingsAccount.count({ where: { householdId } });
 }

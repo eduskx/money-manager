@@ -20,6 +20,12 @@ import {
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
+import {
+  isSavingsAccountType,
+  MAX_SAVINGS_TARGET,
+  SAVINGS_TYPE_INFO,
+  type SavingsAccountType,
+} from "@/lib/savings-types";
 import { categorizeInbox } from "@/lib/transactions";
 import {
   deleteSoleHouseholds,
@@ -723,12 +729,16 @@ export async function deleteCustomBlock(formData: FormData) {
 // Sparkonten (no limit for users; MAX_SAVINGS_ACCOUNTS only guards abuse)
 // ---------------------------------------------------------------------------
 
-// Legt sofort ein weiteres Konto namens „Neues Konto" an – umbenennen kann der
-// Nutzer es direkt in der Übersicht.
-export async function addSavingsAccount() {
+// Legt sofort ein Konto der gewählten Art an (Tagesgeld, Depot, Sparziel) und
+// öffnet es. Der Name ist der Standardname der Art; umbenannt wird danach per
+// Stift, wie überall in der App (kein Namensfeld vorab).
+export async function addSavingsAccount(formData?: FormData) {
   const ctx = await requireEditableHousehold();
   if (!ctx) return;
   const householdId = ctx.household.id;
+
+  const rawType = formData?.get("type");
+  const type: SavingsAccountType = isSavingsAccountType(rawType) ? rawType : "TAGESGELD";
 
   const count = await prisma.savingsAccount.count({ where: { householdId } });
   if (count >= MAX_SAVINGS_ACCOUNTS) return;
@@ -738,13 +748,58 @@ export async function addSavingsAccount() {
     _max: { position: true },
   });
 
-  await prisma.savingsAccount.create({
+  const account = await prisma.savingsAccount.create({
     data: {
       householdId,
       userId: ctx.userId, // Legacy-Spalte, siehe schema.prisma
-      name: "Neues Konto",
+      name: SAVINGS_TYPE_INFO[type].defaultName,
+      type,
       position: (last._max.position ?? -1) + 1,
     },
+    select: { id: true },
+  });
+
+  revalidateTagesgeld();
+  redirect(`/dashboard/sparkonten/${account.id}`);
+}
+
+// Changes what kind of account it is. Only wording and the subtitle depend on
+// it, so nothing else moves. The goal target stays stored when switching
+// away, so switching back does not lose it.
+export async function setSavingsAccountType(formData: FormData) {
+  const userId = await requireUserId();
+
+  const id = String(formData.get("id") ?? "");
+  const type = formData.get("type");
+  if (!id || !isSavingsAccountType(type)) return;
+
+  await prisma.savingsAccount.updateMany({
+    where: { id, household: memberOf(userId, "EDITOR") },
+    data: { type },
+  });
+
+  revalidateTagesgeld();
+}
+
+// Target amount of a goal ("Ziel 3.000 €"). Empty clears it; formulas work
+// like in every amount field.
+export async function setSavingsTarget(formData: FormData) {
+  const userId = await requireUserId();
+
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("target") ?? "").trim();
+  if (!id) return;
+
+  let targetAmount: Prisma.Decimal | null = null;
+  if (raw) {
+    const amount = parseAmount(raw);
+    if (amount === null || amount <= 0 || amount > MAX_SAVINGS_TARGET) return;
+    targetAmount = new Prisma.Decimal(amount.toFixed(2));
+  }
+
+  await prisma.savingsAccount.updateMany({
+    where: { id, household: memberOf(userId, "EDITOR") },
+    data: { targetAmount },
   });
 
   revalidateTagesgeld();

@@ -221,3 +221,25 @@ export function IconBank({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+// Leaf: a Tagesgeld account (money that grows slowly).
+export function IconLeaf({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z" />
+      <path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12" />
+    </svg>
+  );
+}
+
+// Rising line: a depot (ETF, stocks).
+export function IconTrend({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 20h18" />
+      <path d="m4 15 5-5 4 3 7-7" />
+      <path d="M15 6h5v5" />
+    </svg>
+  );
+}
+
