@@ -3,18 +3,19 @@
 import { useState, useTransition } from "react";
 
 import { setEntryDueDay } from "@/lib/actions";
-import { entryPill, type EntryTracking, type PillTone } from "@/lib/entry-pill";
+import { entryStatusView, type EntryTracking, type StatusKind, type StatusTone } from "@/lib/entry-pill";
+import { IconCalendar, IconCheck } from "@/components/icons";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
-
-const TONE: Record<PillTone, string> = {
-  positive: "bg-positive/15 text-positive",
-  warning: "bg-warning/15 text-warning",
-  muted: "bg-sunken text-muted",
-};
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
-export type PillEntry = {
+const TEXT_TONE: Record<StatusTone, string> = {
+  positive: "text-muted",
+  warning: "text-warning",
+  muted: "text-muted",
+};
+
+export type StatusEntry = {
   id: string;
   label: string;
   section: string;
@@ -24,15 +25,40 @@ export type PillEntry = {
   paid: number;
 };
 
+/** The round mark itself: filled check = paid, ! = overdue, half = partly paid. */
+function StatusMark({ kind }: { kind: StatusKind }) {
+  const ring = "grid h-6 w-6 place-items-center rounded-full";
+  switch (kind) {
+    case "paid":
+      return (
+        <span className={cx(ring, "bg-positive text-surface")}>
+          <IconCheck className="h-3.5 w-3.5 [stroke-width:3]" />
+        </span>
+      );
+    case "overdue":
+      return <span className={cx(ring, "border-2 border-warning text-[13px] font-extrabold text-warning")}>!</span>;
+    case "partial":
+      return (
+        <span className={cx(ring, "overflow-hidden border-2 border-positive")}>
+          <span className="h-full w-full bg-[linear-gradient(90deg,var(--positive)_50%,transparent_50%)]" />
+        </span>
+      );
+    case "open":
+      return <span className={cx(ring, "border-2 border-faint")} />;
+    case "plan":
+      return <IconCalendar className="h-5 w-5 text-faint" />;
+  }
+}
+
 /**
- * Status of a plan entry under its amount (variant C, Edu's pick): bezahlt,
- * fällig am 20., überfällig … A tap opens the due-day picker, where the day
- * is set for this item in every month from here on.
+ * Paid / open status of a plan entry as an icon left of its name (Edu's pick
+ * 2026-12-18, replaces the pill). A tap opens the due-day picker, where the
+ * day is set for this item in every month from here on.
  */
-export function EntryStatusPill({ entry, tracking }: { entry: PillEntry; tracking: EntryTracking }) {
+export function EntryStatusIcon({ entry, tracking }: { entry: StatusEntry; tracking: EntryTracking }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
-  const pill = entryPill(entry, tracking);
+  const view = entryStatusView(entry, tracking);
 
   function choose(day: number | null) {
     const fd = new FormData();
@@ -49,14 +75,10 @@ export function EntryStatusPill({ entry, tracking }: { entry: PillEntry; trackin
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`${entry.label}: ${pill.text}. Termin festlegen`}
-        className={cx(
-          "inline-flex min-h-6 items-center rounded-full px-2 text-micro font-bold tabular-nums",
-          TONE[pill.tone],
-          focusRing,
-        )}
+        aria-label={`${entry.label}: ${view.text}. Termin festlegen`}
+        className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full", focusRing)}
       >
-        {pill.text}
+        <StatusMark kind={view.kind} />
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={entry.label}>
@@ -99,5 +121,20 @@ export function EntryStatusPill({ entry, tracking }: { entry: PillEntry; trackin
         )}
       </Sheet>
     </>
+  );
+}
+
+/** The short line under the name: "bezahlt", "fällig am 20. · überfällig" … */
+export function EntryStatusText({ entry, tracking }: { entry: StatusEntry; tracking: EntryTracking }) {
+  const view = entryStatusView(entry, tracking);
+  return <span className={cx("text-caption", TEXT_TONE[view.tone])}>{view.text}</span>;
+}
+
+/** Heading above a status group: "NOCH OFFEN · 192,48 €". */
+export function StatusGroupHeading({ title, total }: { title: string; total: string }) {
+  return (
+    <h3 className="mx-1 mb-1 text-micro font-bold tracking-[0.12em] text-muted uppercase">
+      {title} · <span className="tabular-nums">{total}</span>
+    </h3>
   );
 }

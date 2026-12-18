@@ -400,15 +400,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   income that now counts for a plan month; manual decisions never move.
 - `entryStatus` (paid / partial / open / overdue; overdue only with a due
   day) and `openAmount`. `EntryView.paid` = linked money (`loadMonthView`).
-- **UI (session A2, Edu chose variant C, 2026-12-17):** `EntryStatusPill`
-  under each entry's amount (`EntryRow` `status` slot), text/tone from
-  `entryPill` (`entry-pill.ts`): bezahlt / eingegangen (positive),
-  überfällig / noch nicht da (warning), „fällig am 20.", „x € offen",
-  „offen". Paid/overdue only when the household has transactions
-  (`tracking.active`); the Vorlage and households without bank data show
-  „fällig am X." or „Termin". A tap opens the due-day sheet (1–31, „Kein
-  fester Termin", „Erkannt an <matchKey>"); `setEntryDueDay` sets the day
-  on the entry, the Vorlage and every LATER month's entry of the same
+- **UI (Edu, 2026-12-18, replaced the A2 pill):** each entry in the
+  Einnahmen/Rücklagen/category sheets shows `EntryStatusIcon` left of its
+  name (`EntryRow` `leading` slot, outside the row's focus handling) and
+  `EntryStatusText` under it; `EntryList` renders them. Kind/text/tone from
+  `entryStatusView` (`entry-pill.ts`): paid = filled check, overdue = „!"
+  („fällig am 15. · überfällig" / „noch nicht da"), partial = half circle
+  („x € offen"), open = empty ring („fällig am 20." / „kein Termin"). With
+  bank data (`tracking.active`) `groupByStatus` groups „Noch offen · open
+  sum" (overdue first, then by due day) above „Bezahlt"/„Eingegangen";
+  the Vorlage and households without bank data show one ungrouped list
+  with a calendar icon. A tap on the icon opens the due-day sheet (1–31,
+  „Kein fester Termin", „Erkannt an <matchKey>"); `setEntryDueDay` sets the
+  day on the entry, the Vorlage and every LATER month's entry of the same
   section + label, then re-runs `categorizeInbox`.
 - **Start with bank data** (mock S): the ring is `monthForecast`
   (`forecast.ts`): carry + max(plan, actual) income − Σ per column
