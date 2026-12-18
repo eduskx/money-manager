@@ -80,13 +80,19 @@ export function MovementButtons({ inLabel, outLabel }: { inLabel: string; outLab
 }
 
 /** Every movement grouped by month, newest first. A tap opens it for changes. */
-export function MovementGroups({ groups }: { groups: MovementGroup[] }) {
+export function MovementGroups({
+  groups,
+  emptyText = "Noch keine Bewegungen. Trag ein, was du einzahlst oder abhebst.",
+}: {
+  groups: MovementGroup[];
+  emptyText?: string;
+}) {
   const open = useOpen();
   const onOpen = (m: Movement) => open(m, m.amount < 0 ? "out" : "in");
   if (groups.length === 0) {
     return (
       <p className="mt-8 px-1 text-center text-callout text-muted">
-        Noch keine Bewegungen. Trag ein, was du einzahlst oder abhebst.
+        {emptyText}
       </p>
     );
   }
@@ -101,32 +107,23 @@ export function MovementGroups({ groups }: { groups: MovementGroup[] }) {
           <ul className="rounded-card bg-surface px-3.5 shadow-sm">
             {g.movements.map((m) => {
               const caption = movementCaption(m);
-              const incoming = m.amount >= 0;
               return (
                 <li key={m.id} className="border-b border-line last:border-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(m)}
-                    aria-label={`${m.label}, ${signed(m.amount)}${caption ? `, ${caption}` : ""}. Ändern`}
-                    className={cx("flex w-full min-w-0 items-center gap-3 py-3 text-left", focusRing)}
-                  >
-                    <span
-                      aria-hidden
-                      className={cx(
-                        "grid h-8 w-8 shrink-0 place-items-center rounded-full",
-                        incoming ? "bg-positive/15 text-positive" : "bg-sunken text-muted",
-                      )}
+                  {m.locked ? (
+                    // From the bank: shown, never changed here.
+                    <div className="flex w-full min-w-0 items-center gap-3 py-3">
+                      <MovementRow movement={m} caption={caption} />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(m)}
+                      aria-label={`${m.label}, ${signed(m.amount)}${caption ? `, ${caption}` : ""}. Ändern`}
+                      className={cx("flex w-full min-w-0 items-center gap-3 py-3 text-left", focusRing)}
                     >
-                      {incoming ? <IconPlus className="h-4 w-4" /> : <IconMinus className="h-4 w-4" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body">{m.label}</span>
-                      {caption && <span className="block truncate text-caption text-muted">{caption}</span>}
-                    </span>
-                    <span className={cx("shrink-0 text-body font-semibold tabular-nums", incoming && "text-positive")}>
-                      {signed(m.amount)}
-                    </span>
-                  </button>
+                      <MovementRow movement={m} caption={caption} />
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -134,5 +131,30 @@ export function MovementGroups({ groups }: { groups: MovementGroup[] }) {
         </section>
       ))}
     </div>
+  );
+}
+
+/** Icon, label with caption, and signed amount of one movement. */
+function MovementRow({ movement: m, caption }: { movement: Movement; caption: string }) {
+  const incoming = m.amount >= 0;
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cx(
+          "grid h-8 w-8 shrink-0 place-items-center rounded-full",
+          incoming ? "bg-positive/15 text-positive" : "bg-sunken text-muted",
+        )}
+      >
+        {incoming ? <IconPlus className="h-4 w-4" /> : <IconMinus className="h-4 w-4" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body">{m.label}</span>
+        {caption && <span className="block truncate text-caption text-muted">{caption}</span>}
+      </span>
+      <span className={cx("shrink-0 text-body font-semibold tabular-nums", incoming && "text-positive")}>
+        {signed(m.amount)}
+      </span>
+    </>
   );
 }

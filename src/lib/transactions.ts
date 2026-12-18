@@ -9,6 +9,7 @@
 // transactions are what really happened, shown next to it.
 
 import {
+  AutoReason,
   Prisma,
   Section,
   TransactionKind,
@@ -25,10 +26,11 @@ import {
   type TransactionKind as ParsedKind,
 } from "@/lib/import";
 import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat";
-import { INBOX_WHERE } from "@/lib/transaction-inbox";
+import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
 import { recountIncome } from "@/lib/income-month";
+import { applyAccountRoles } from "@/lib/bank/account-roles";
 import type { SplitTarget } from "@/lib/split";
 import {
   closestColumnByAmount,
@@ -199,6 +201,8 @@ export async function insertTransactions(
  * inbox. Run after imports, syncs and month imports.
  */
 export async function categorizeInbox(db: Db, householdId: string): Promise<number> {
+  // Savings accounts leave the budget, transfers to them are recognized.
+  await applyAccountRoles(db, householdId);
   // Income already placed automatically follows the current counting rules.
   await recountIncome(db, householdId);
   const byRule = await applyRules(db, householdId);
@@ -478,6 +482,8 @@ export type TransactionView = {
   assignedTo: string | null;
   /** Assigned automatically (rule, plan, merchant list, before the plan). */
   byRule: boolean;
+  /** A transfer from or to an own savings account, recognized by its IBAN. */
+  transfer: boolean;
   /** Split across categories: its parts, else null. */
   split: SplitPartView[] | null;
 };
@@ -559,6 +565,7 @@ export function toView(t: ViewRow): TransactionView {
       ignored: false,
       assignedTo: `Aufgeteilt: ${split.map((p) => p.label).join(", ")}`,
       byRule: false,
+      transfer: false,
       split,
     };
   }
@@ -579,6 +586,7 @@ export function toView(t: ViewRow): TransactionView {
     ignored: t.ignored,
     assignedTo,
     byRule: t.ruleId !== null || t.autoReason !== null,
+    transfer: t.autoReason === AutoReason.TRANSFER,
     split: null,
   };
 }
@@ -696,6 +704,8 @@ export async function loadMonthTransactions(
       matchedToId: null,
       // Parts are listed inside their original.
       splitFromId: null,
+      // Bookings of a savings account live under Sparen.
+      AND: [NOT_OWN_ACCOUNT],
     },
     orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
     take: 300,

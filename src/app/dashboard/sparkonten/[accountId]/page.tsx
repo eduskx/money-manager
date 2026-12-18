@@ -12,6 +12,7 @@ import { SAVINGS_TYPE_INFO, formatEuroShort } from "@/lib/savings-types";
 import { getActiveHousehold } from "@/lib/household";
 import { deleteSavingsAccount, renameSavingsAccount } from "@/lib/actions";
 import { formatEuro } from "@/lib/format";
+import { loadBankSavings } from "@/lib/savings-bank";
 import { loadMovements, loadPendingReserves, loadPlannedPerMonth } from "@/lib/savings-deposits";
 import { dayInBerlin, groupMovements } from "@/lib/savings-movements";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
@@ -41,23 +42,27 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
   const account = await getSavingsAccount(household.id, accountId);
   if (!account) notFound();
 
-  const [blocks, accountCount, movements, reserves, planned] = await Promise.all([
+  const [blocks, accountCount, movements, reserves, planned, bank] = await Promise.all([
     getOrCreateTagesgeldBlocks(account.id),
     countSavingsAccounts(household.id),
     loadMovements(account.id),
     loadPendingReserves(account.id),
     loadPlannedPerMonth(account.id),
+    loadBankSavings(household.id, account.id),
   ]);
   const totals = computeTagesgeldTotals(blocks);
   const info = SAVINGS_TYPE_INFO[account.type];
   const readOnly = household.role === "VIEWER";
 
   const customBlocks = blocks.filter((b) => b.kind === TagesgeldKind.CUSTOM);
-  const groups = groupMovements(movements);
+  // Fed by a bank account (role SAVINGS): the bank's balance and bookings,
+  // nothing to type in. Earlier hand-typed entries stay in the DB, unshown.
+  const groups = groupMovements(bank ? bank.movements : movements);
+  const saldo = bank ? (bank.balance ?? totals.saldo) : totals.saldo;
   const today = dayInBerlin(new Date());
 
   const target = account.type === "GOAL" ? account.targetAmount : null;
-  const missing = target !== null ? Math.max(0, target - totals.saldo) : 0;
+  const missing = target !== null ? Math.max(0, target - saldo) : 0;
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -74,12 +79,18 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
           {/* Balance */}
           <section aria-labelledby="balance-heading" className="mt-5 rounded-card bg-surface p-5 shadow-sm">
             <h2 id="balance-heading" className="text-[13px] text-muted">
-              {account.type === "DEPOT" ? "Eingezahlt" : "Kontostand"}
+              {bank ? "Kontostand laut Bank" : account.type === "DEPOT" ? "Eingezahlt" : "Kontostand"}
             </h2>
-            <p className={`mt-0.5 ${bigNumber} ${totals.saldo < 0 ? "text-red-600 dark:text-red-400" : ""}`}>
-              {formatEuro(totals.saldo)}
+            <p className={`mt-0.5 ${bigNumber} ${saldo < 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+              {formatEuro(saldo)}
             </p>
-            {account.type === "DEPOT" && (
+            {bank && (
+              <p className="mt-1 text-[13px] text-muted">
+                {bank.source}
+                {bank.balanceAt ? ` · aktualisiert ${formatUpdated(bank.balanceAt)}` : " · Kontostand kommt mit dem nächsten Abruf"}
+              </p>
+            )}
+            {account.type === "DEPOT" && !bank && (
               <p className="mt-1 text-[13px] text-faint">Was du eingezahlt hast, ohne Kursgewinne oder -verluste.</p>
             )}
 
@@ -88,10 +99,10 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
                 {target !== null ? (
                   <>
                     <ProgressBar
-                      value={Math.min(totals.saldo, target)}
+                      value={Math.min(saldo, target)}
                       max={target}
                       label="Fortschritt zum Ziel"
-                      valueText={`${formatEuro(totals.saldo)} von ${formatEuro(target)}`}
+                      valueText={`${formatEuro(saldo)} von ${formatEuro(target)}`}
                     />
                     <p className="mt-2 flex justify-between gap-3 text-[13px] tabular-nums">
                       <span className="text-muted">Ziel {formatEuroShort(target)}</span>
@@ -109,19 +120,23 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
               </div>
             )}
 
-            <MovementButtons inLabel={info.inAction} outLabel={info.outAction} />
+            {!bank && <MovementButtons inLabel={info.inAction} outLabel={info.outAction} />}
           </section>
 
-          {reserves.map((r) => (
-            <ReserveCard key={r.entryId} reserve={r} />
-          ))}
-          {planned > 0 && reserves.length === 0 && (
+          {!bank &&
+            reserves.map((r) => (
+              <ReserveCard key={r.entryId} reserve={r} />
+            ))}
+          {!bank && planned > 0 && reserves.length === 0 && (
             <p className="mx-1 mt-3 text-callout text-muted tabular-nums">
               Aus dem Budget kommen {formatEuro(planned)} im Monat.
             </p>
           )}
 
-          <MovementGroups groups={groups} />
+          <MovementGroups
+            groups={groups}
+            emptyText={bank ? "Noch keine Buchungen von der Bank." : undefined}
+          />
 
           {customBlocks.length > 0 && (
             <section aria-labelledby="custom-heading" className="mt-8">
@@ -179,4 +194,15 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
       </ReadOnlyScope>
     </div>
   );
+}
+
+/** "18.12., 09:30" in Berlin time. */
+function formatUpdated(at: Date): string {
+  return new Intl.DateTimeFormat("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Berlin",
+  }).format(at);
 }

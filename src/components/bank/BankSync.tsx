@@ -4,10 +4,11 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { startBankConnection, syncBank, type ConnectState } from "@/lib/bank/actions";
-import { CALLBACK_MESSAGE, type ConnectionView } from "@/lib/bank/view";
+import { CALLBACK_MESSAGE, type AccountView, type ConnectionView } from "@/lib/bank/view";
 import { IconRefresh } from "@/components/icons";
 import { Button, Card, cx, focusRing, Toast, useToast } from "@/components/ui";
 
+import { AccountRoleSheet } from "./AccountRoleSheet";
 import { BankTile } from "./BankTile";
 import { ConnectSheet } from "./ConnectSheet";
 
@@ -20,12 +21,16 @@ import { ConnectSheet } from "./ConnectSheet";
 export function BankSync({
   connections,
   hasCredential,
+  savingsAccounts = [],
 }: {
   connections: ConnectionView[];
   hasCredential: boolean;
+  /** Savings accounts a bank account can feed (role sheet). */
+  savingsAccounts?: { id: string; name: string }[];
 }) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
+  const [editing, setEditing] = useState<AccountView | null>(null);
 
   function sync(auto: boolean) {
     startTransition(async () => {
@@ -93,6 +98,31 @@ export function BankSync({
                 <RenewButton bank={c.bank} />
               )}
             </div>
+            <ul className="mt-3">
+              {c.accounts.map((a) => (
+                <li key={a.id} className="border-t border-line">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(a)}
+                    aria-label={`${a.label}: ${a.roleLabel}. Ändern`}
+                    className={cx("flex min-h-14 w-full items-center gap-3 py-2 text-left", focusRing)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body font-semibold">{a.label}</span>
+                      {a.iban && <span className="block text-callout tabular-nums text-muted">{a.iban}</span>}
+                    </span>
+                    <span
+                      className={cx(
+                        "shrink-0 rounded-full px-3 py-1.5 text-callout font-semibold",
+                        a.role === "UNUSED" ? "bg-sunken text-muted" : "bg-sunken text-accent",
+                      )}
+                    >
+                      {a.roleLabel}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
             {c.state.kind === "expiring" && (
               <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                 <p className="min-w-0 text-callout text-muted">
@@ -103,6 +133,19 @@ export function BankSync({
             )}
           </Card>
         ))
+      )}
+      {connections.some((c) => c.accounts.length > 1) && (
+        <p className="mt-3 px-1 text-callout text-muted">
+          Tippe auf ein Konto, um festzulegen, wofür es da ist. Umbuchungen zwischen deinen Konten erkennt die App selbst.
+        </p>
+      )}
+      {editing && (
+        <AccountRoleSheet
+          account={editing}
+          savingsAccounts={savingsAccounts}
+          onClose={() => setEditing(null)}
+          onSaved={(text) => toast.show({ text })}
+        />
       )}
       <Toast message={toast.message} onDismiss={toast.hide} />
     </>

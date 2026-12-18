@@ -14,7 +14,7 @@
 //
 // Privacy: no bank data in logs. Errors carry status codes only.
 
-import { Prisma, TransactionKind, TransactionSource, type BankConnection } from "@prisma/client";
+import { BankAccountRole, Prisma, TransactionKind, TransactionSource, type BankConnection } from "@prisma/client";
 
 import { memberOf } from "@/lib/household";
 import { hash53 } from "@/lib/import/dedup";
@@ -29,12 +29,15 @@ import {
   validatePrivateKey,
   type AppCredentials,
   type Aspsp,
+  type BankBalance,
   type BankTransaction,
   type CreatedSession,
   type PsuContext,
 } from "./client";
 import type { BankConfig } from "./config";
 import { seal, unseal } from "./crypto";
+import { savingsAccountFor } from "./account-roles";
+import { pickBalance, suggestedRole } from "./roles";
 import { mapBankTransactions } from "./map";
 import { consentValidUntil, fetchStart, sameIban } from "./status";
 
@@ -50,6 +53,7 @@ export type BankApi = {
   createSession(code: string): Promise<CreatedSession>;
   deleteSession(sessionId: string): Promise<void>;
   listTransactions(accountUid: string, dateFrom: string, psu?: PsuContext): Promise<BankTransaction[]>;
+  listBalances(accountUid: string, psu?: PsuContext): Promise<BankBalance[]>;
 };
 
 export type Deps = { config: BankConfig; api?: (creds: AppCredentials) => BankApi };
@@ -241,7 +245,15 @@ export async function completeConnection(
         iban: account.account_id?.iban?.replace(/\s+/g, "") ?? null,
         name: account.name ?? null,
         currency: account.currency ?? null,
+        cashAccountType: account.cash_account_type ?? null,
       };
+      const known = await tx.bankAccount.findUnique({
+        where: {
+          connectionId_identificationHash: { connectionId: base.id, identificationHash: account.identification_hash },
+        },
+        select: { id: true },
+      });
+      const role = known ? null : suggestedRole(account.cash_account_type);
       await tx.bankAccount.upsert({
         where: {
           connectionId_identificationHash: {
@@ -249,7 +261,16 @@ export async function completeConnection(
             identificationHash: account.identification_hash,
           },
         },
-        create: { ...data, connectionId: base.id, identificationHash: account.identification_hash },
+        // A new account starts with the role its bank type suggests; a
+        // savings account feeds a savings account under Sparen right away.
+        create: {
+          ...data,
+          role: role ?? "BUDGET",
+          connectionId: base.id,
+          identificationHash: account.identification_hash,
+          savingsAccountId: role === "SAVINGS" ? await savingsAccountFor(tx, args.householdId, account.name ?? null) : null,
+        },
+        // A renewal keeps the role someone chose.
         update: data,
       });
     }
@@ -283,6 +304,21 @@ async function csvCoverage(householdId: string): Promise<{ account: string; thro
   );
 }
 
+/** Stores a savings account's balance. A failure only keeps the old one. */
+async function refreshBalance(api: BankApi, accountId: string, uid: string, psu: PsuContext): Promise<void> {
+  try {
+    const balance = pickBalance(await api.listBalances(uid, psu));
+    if (balance === null) return;
+    await prisma.bankAccount.update({
+      where: { id: accountId },
+      data: { balance: new Prisma.Decimal(balance), balanceAt: new Date() },
+    });
+  } catch (error) {
+    if (error instanceof EnableBankingError && (error.sessionInvalid || error.rateLimited)) throw error;
+    console.warn("Bank balance failed", errorSummary(error));
+  }
+}
+
 async function syncConnection(
   api: BankApi,
   connection: BankConnection,
@@ -299,7 +335,9 @@ async function syncConnection(
   let reconciled = 0;
   try {
     for (const account of accounts) {
+      if (account.role === BankAccountRole.UNUSED) continue;
       const uid = unseal(account.uidSealed, key, accountContext(connection.id));
+      if (account.role === BankAccountRole.SAVINGS) await refreshBalance(api, account.id, uid, psu);
       const dateFrom = fetchStart({
         syncedThrough: account.syncedThrough,
         csvThrough: csv.find((c) => sameIban(c.account, account.iban))?.through ?? null,
