@@ -16,6 +16,7 @@ import { BankSync } from "@/components/bank/BankSync";
 import { IconBank, IconChevronRight, IconList, IconSearch } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
+import { AddTransactionButton } from "@/components/transactions/AddTransactionButton";
 import { ImportButton } from "@/components/transactions/ImportSheet";
 import { InboxStack } from "@/components/transactions/InboxList";
 import { SubscriptionTile } from "@/components/transactions/SubscriptionTile";
@@ -87,7 +88,7 @@ export default async function UmsaetzePage({
       />
       <div className="mx-1 mt-6 flex items-center justify-between gap-3">
         <h1 className="text-title">Umsätze</h1>
-        {any && canEdit && <ImportButton showSample={isGuest} />}
+        {canEdit && <AddTransactionButton />}
       </div>
 
       {!any ? (

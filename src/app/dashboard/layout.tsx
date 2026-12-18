@@ -40,9 +40,8 @@ export default async function DashboardLayout({
   if (!user) redirect("/login");
   // Cached per request: the page asks for the same household anyway.
   const household = await getActiveHousehold(user.id);
-  const canAdd = hasRole(household.role, "EDITOR");
   // Bank sync only runs for its owner, who must be allowed to edit.
-  const autoRefresh = canAdd && (await hasLiveBankConnection(user, household.id));
+  const autoRefresh = hasRole(household.role, "EDITOR") && (await hasLiveBankConnection(user, household.id));
 
   return (
     <>
@@ -54,7 +53,7 @@ export default async function DashboardLayout({
         Zum Inhalt springen
       </a>
       <div className="app-canvas flex min-h-dvh flex-1 bg-canvas font-ui text-ink">
-        <Sidebar canAdd={canAdd} />
+        <Sidebar />
         {/* pb-36: room below the content for the floating tab bar and the
             home indicator, so the last card can scroll free of it. */}
         <main
@@ -64,7 +63,7 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
-      <MobileNav canAdd={canAdd} />
+      <MobileNav />
       {autoRefresh && <BankAutoRefresh />}
     </>
   );

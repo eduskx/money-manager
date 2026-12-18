@@ -304,6 +304,21 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   = rule labels of the category. `ExpenseColumn.emoji` (`EmojiPicker`,
   `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
 
+**Verlauf (`src/lib/analytics.ts` pure, `analytics-db.ts`, Edu 2026-12-18,
+pick A + C)**
+- Tab `/dashboard/verlauf` (`?zeit=wochen`, months default with `?y=&m=`):
+  spending per category over 6 months (by the month a booking counts for)
+  or 8 Monday weeks (by booking day), stacked accent-step bars with the
+  average (previous 3 months / 4 weeks since the history started) as a
+  dashed line, a highlight for the category furthest above its average
+  (≥ 15 % and ≥ 20 €, with its two biggest merchants), category rows with
+  sparkline and ± %, top merchants. A running period shows a change only
+  once it is above the average. Categories = the plan's (latest month up
+  to the selected one), then names only bookings still carry.
+- `/dashboard/verlauf/kategorie?name=` = one category: bars vs. the
+  Richtwert (weekly amount or `budgetLimit`; amber above), merchants with
+  share and Ø per period. Category → merchant only, no subcategories.
+
 **`src/lib/calc.ts`** (client-sicher, **kein** Prisma-Import!)
 - Betragsfelder verstehen **Excel-Formeln**: `=60+30`, `100/4`, `(60+40)*2`.
   `parseAmount` + `isFormulaInput` + eigener Ausdrucks-Parser — **kein `eval`**.
@@ -662,14 +677,16 @@ kein `bg-gray-50`, kein `emerald`.
   einmal unsichtbar geworden. Nicht „aufräumen".
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
-  lesen dieselben vier Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
-  Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
+  lesen dieselben Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
+  Verlauf · Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
-- **Plus-Knopf (FAB, Sidebar „Neuer Umsatz")**: `QuickAddSheet` legt seit
+- **„+ Umsatz" in Umsätze** (replaced the FAB and the sidebar button when
+  Verlauf became the fifth tab, Edu 2026-12-18; „CSV importieren" left the
+  Umsätze header too, it stays in the empty state): `QuickAddSheet` legt seit
   Session 7 einen **manuellen Umsatz** (`source = MANUAL`, Ist) im Monat der
   Seite an (`?y=&m=`, sonst aktueller Monat), schon zugeordnet: Ausgabe in eine
   Spalte oder Einnahme. Der Plan bleibt unberührt. Buchungsdatum über
@@ -792,6 +809,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
+| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler (`?zeit=wochen`, `?y=&m=`) |
+| `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Standardplan (the template) — same layout, reached from Profil |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |

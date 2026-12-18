@@ -4,25 +4,18 @@ import { TabBar } from "@/components/ui";
 
 import { NAV_ITEMS } from "./nav-items";
 import { useMonthHref } from "./useMonthHref";
-import { useQuickAdd } from "./useQuickAdd";
 
 /**
  * Floating tab bar on phones and tablets; the sidebar takes over from lg.
- * The FAB beside it opens the add sheet (hidden for viewers). Tabs keep the
- * month chosen in the month chip.
+ * No FAB since Verlauf became the fifth tab (Edu, 2026-12-18): with bank
+ * sync a manual booking is rare, so "Umsatz hinzufügen" lives in Umsätze.
+ * Tabs keep the month chosen in the month chip.
  */
-export function MobileNav({ canAdd }: { canAdd: boolean }) {
-  const quickAdd = useQuickAdd();
+export function MobileNav() {
   const monthHref = useMonthHref();
   return (
     <div className="lg:hidden">
-      <TabBar
-        items={NAV_ITEMS}
-        hrefFor={monthHref}
-        onAdd={canAdd ? quickAdd.openSheet : undefined}
-        addLabel="Neuer Umsatz"
-      />
-      {canAdd && quickAdd.ui}
+      <TabBar items={NAV_ITEMS} hrefFor={monthHref} />
     </div>
   );
 }

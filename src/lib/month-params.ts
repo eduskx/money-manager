@@ -56,6 +56,7 @@ const MONTH_PAGES: ReadonlyArray<string> = [
   "/dashboard/umsaetze",
   "/dashboard/umsaetze/alle",
   "/dashboard/budget",
+  "/dashboard/verlauf",
 ];
 
 export function isMonthPage(pathname: string): boolean {

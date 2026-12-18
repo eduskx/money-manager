@@ -177,7 +177,7 @@ function StartBody({
   const name = monthName.format(new Date(selected.year, selected.month - 1));
 
   return (
-    <div className="mt-2 lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+    <div className="mt-7 lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div>
         <MoneyLeftHero
           label={active ? `Wirklich übrig im ${name}` : `Laut Plan übrig im ${name}`}
@@ -190,7 +190,7 @@ function StartBody({
         />
         <InboxTeaser items={inbox.items} total={inbox.total} />
       </div>
-      <section aria-label="Was den Monat kostet" className="lg:mt-0">
+      <section aria-label="Was den Monat kostet" className="mt-8 lg:mt-0">
         <MoneyLeftRows
           rows={rows}
           href={(row) => (row.kind === "reserve" ? budgetHref : `${budgetHref}#spalte-${row.id}`)}

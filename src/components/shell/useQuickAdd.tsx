@@ -8,7 +8,7 @@ import { QuickAddSheet } from "./QuickAddSheet";
 
 /**
  * State of the add sheet plus its "Umsatz gespeichert" toast. Used by the
- * tab bar's FAB and by the sidebar button, which each own one sheet.
+ * "Umsatz hinzufügen" button in Umsätze.
  */
 export function useQuickAdd() {
   const [open, setOpen] = useState(false);

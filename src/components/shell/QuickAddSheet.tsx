@@ -16,11 +16,10 @@ const KINDS = [
 ] as const;
 
 /**
- * The add sheet behind the "+" button (prototype C). It records a manual
+ * The add sheet behind "Umsatz hinzufügen" in Umsätze. It records a manual
  * transaction (Ist) in the month the page shows (?y=&m=, otherwise the
  * current month): an expense in a column or an income. The plan stays.
- * It loads the month's columns when it opens, because the button lives in
- * the layout and does not know the page's data.
+ * It loads the month's columns when it opens, so the button needs no data.
  */
 export function QuickAddSheet({
   open,
