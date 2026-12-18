@@ -83,6 +83,7 @@ function fakeApi() {
       deleteSession: async (id) => {
         state.deleted.push(id);
       },
+      listBalances: async () => [{ balance_amount: { currency: "EUR", amount: "1234.56" }, balance_type: "CLBD" }],
       listTransactions: async (uid, dateFrom, psu) => {
         state.fetches.push({ uid, dateFrom, psu });
         if (state.failWith) throw state.failWith;

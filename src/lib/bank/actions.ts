@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { scheduleClaudeCategorization } from "@/lib/ai-categorize";
 import { prisma } from "@/lib/prisma";
+import { categorizeInbox } from "@/lib/transactions";
 
 import {
   bankContext,
@@ -20,6 +21,7 @@ import {
   STATE_COOKIE_MAX_AGE,
   STATE_COOKIE_PATH,
 } from "./context";
+import { setAccountRole } from "./account-roles";
 import { connectionView, type ConnectionView } from "./view";
 import {
   beginConnection,
@@ -52,13 +54,19 @@ function revalidateDashboard() {
 
 export type BankStatus =
   | { enabled: false }
-  | { enabled: true; hasCredential: boolean; connections: ConnectionView[] };
+  | {
+      enabled: true;
+      hasCredential: boolean;
+      connections: ConnectionView[];
+      /** Savings accounts a bank account can feed (role sheet). */
+      savingsAccounts: { id: string; name: string }[];
+    };
 
 /** The signed-in member's bank setup in the active household. */
 export async function loadBankStatus(): Promise<BankStatus> {
   const ctx = await bankContext();
   if (!ctx) return { enabled: false };
-  const [credential, connections] = await Promise.all([
+  const [credential, connections, savingsAccounts] = await Promise.all([
     prisma.bankCredential.findUnique({ where: { userId: ctx.userId }, select: { id: true } }),
     prisma.bankConnection.findMany({
       where: { userId: ctx.userId, householdId: ctx.household.id },
@@ -69,8 +77,23 @@ export async function loadBankStatus(): Promise<BankStatus> {
         validUntil: true,
         invalidSince: true,
         lastSyncedAt: true,
-        accounts: { select: { name: true, iban: true }, orderBy: { createdAt: "asc" } },
+        accounts: {
+          select: {
+            id: true,
+            name: true,
+            iban: true,
+            role: true,
+            cashAccountType: true,
+            savingsAccount: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
       },
+    }),
+    prisma.savingsAccount.findMany({
+      where: { householdId: ctx.household.id },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true },
     }),
   ]);
   const now = new Date();
@@ -78,7 +101,34 @@ export async function loadBankStatus(): Promise<BankStatus> {
     enabled: true,
     hasCredential: credential !== null,
     connections: connections.map((c) => connectionView({ ...c, bank: c.aspspName }, now)),
+    savingsAccounts,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Account roles
+// ---------------------------------------------------------------------------
+
+const roleSchema = z.object({
+  accountId: z.string().min(1).max(100),
+  role: z.enum(["BUDGET", "SAVINGS", "UNUSED"]),
+  savingsAccountId: z.string().min(1).max(100).nullable(),
+});
+
+/**
+ * What one of the member's bank accounts is for. Re-sorts the household's
+ * transactions right away, so Budget and Sparen show the result.
+ */
+export async function setBankAccountRole(input: z.input<typeof roleSchema>): Promise<boolean> {
+  const ctx = await bankContext();
+  if (!ctx) return false;
+  const parsed = roleSchema.safeParse(input);
+  if (!parsed.success) return false;
+  const ok = await setAccountRole(prisma, { userId: ctx.userId, householdId: ctx.household.id, ...parsed.data });
+  if (!ok) return false;
+  await categorizeInbox(prisma, ctx.household.id);
+  revalidateDashboard();
+  return true;
 }
 
 // ---------------------------------------------------------------------------

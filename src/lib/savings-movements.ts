@@ -24,6 +24,10 @@ export type Movement = {
   fromBudget: boolean;
   /** Booked by the app from a bank booking (not by a tap). */
   fromBank: boolean;
+  /** Extra caption, e.g. what the budget made of a transfer. */
+  note?: string | null;
+  /** A booking of a linked bank account: shown, never edited. */
+  locked?: boolean;
 };
 
 export type MovementGroup = {
@@ -97,6 +101,7 @@ export function movementCaption(m: Movement): string {
   const parts: string[] = [];
   if (m.date) parts.push(shortDate(m.date));
   if (m.fromBudget) parts.push(m.fromBank ? "aus dem Budget, per Bank" : "aus dem Budget");
+  if (m.note) parts.push(m.note);
   return parts.join(" · ");
 }
 

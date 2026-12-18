@@ -194,6 +194,15 @@ enum AutoReason {
   PLAN // a plan entry of its month (label or amount)
   MERCHANT_LIST // the built-in list of well-known merchants
   BEFORE_PLAN // booked before the first budget month: marked as reviewed
+  OWN_ACCOUNT // booked on a bank account that is not part of the budget (savings, unused)
+  TRANSFER // a transfer to or from the household's own savings account
+}
+
+// What a linked bank account is for (Edu, 2026-12-18).
+enum BankAccountRole {
+  BUDGET // its bookings are the budget's Ist
+  SAVINGS // a savings account: shown under Sparen, never in the budget
+  UNUSED // not fetched
 }
 
 enum Section {
@@ -527,7 +536,7 @@ model PushSubscription {
 // One account of a connection. Matched across renewals by Enable Banking's
 // identification hash, because the account uid changes with every session.
 model BankAccount {
-  id                 String    @id @default(cuid())
+  id                 String          @id @default(cuid())
   identificationHash String
   // Enable Banking's account uid for the current session (encrypted, it is
   // the handle that reads the transactions).
@@ -537,14 +546,24 @@ model BankAccount {
   currency           String?
   // Latest booking date stored so far; the next sync starts a few days
   // before it (late bookings), the dedup key absorbs the overlap.
-  syncedThrough      DateTime? @db.Date
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  syncedThrough      DateTime?       @db.Date
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  role               BankAccountRole @default(BUDGET)
+  // The bank's own account type ("CACC" current, "SVGS" savings), for the role suggestion.
+  cashAccountType    String?
+  // Latest booked balance from the bank (SAVINGS accounts show it).
+  balance            Decimal?        @db.Decimal(12, 2)
+  balanceAt          DateTime?
 
-  connectionId String
-  connection   BankConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  connectionId     String
+  connection       BankConnection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  // The savings account under Sparen this bank account feeds (role SAVINGS).
+  savingsAccountId String?
+  savingsAccount   SavingsAccount? @relation(fields: [savingsAccountId], references: [id], onDelete: SetNull)
 
   @@unique([connectionId, identificationHash])
+  @@index([savingsAccountId])
 }
 
 // -----------------------------------------------------------------------------
@@ -583,11 +602,13 @@ model SavingsAccount {
   position     Int                @default(0)
   createdAt    DateTime           @default(now())
 
-  householdId String
-  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  blocks      TagesgeldBlock[]
+  householdId  String
+  household    Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  blocks       TagesgeldBlock[]
   // Plan reserves (Entry, section RUECKLAGE) that go to this account.
-  reserves    Entry[]
+  reserves     Entry[]
+  // Linked bank accounts (role SAVINGS): balance and movements come from the bank.
+  bankAccounts BankAccount[]
 
   // LEGACY (expand/contract), siehe Month.userId.
   userId String?

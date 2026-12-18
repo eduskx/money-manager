@@ -1,6 +1,7 @@
 // Display helpers for bank connections. Client-safe and pure; the server
 // formats with them, so server and client render the same text.
 
+import type { AccountRole } from "./roles";
 import { connectionState, type ConnectionState } from "./status";
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
@@ -37,13 +38,32 @@ export function bankInitials(name: string): string {
     .join("");
 }
 
+export type AccountView = {
+  id: string;
+  label: string;
+  iban: string | null;
+  role: AccountRole;
+  /** The savings account it feeds (role SAVINGS). */
+  savings: { id: string; name: string } | null;
+  /** The chip: "Budget", "Sparen · Tagesgeld", "Nicht verwendet". */
+  roleLabel: string;
+  /** The bank calls it a savings account. */
+  bankSaysSavings: boolean;
+};
+
+/** The chip text for an account's role. */
+export function roleLabel(role: AccountRole, savingsName: string | null): string {
+  if (role === "SAVINGS") return savingsName ? `Sparen · ${savingsName}` : "Sparen";
+  return role === "UNUSED" ? "Nicht verwendet" : "Budget";
+}
+
 export type ConnectionView = {
   id: string;
   bank: string;
   initials: string;
   /** "DKB · Girokonto" (first account; "+1" when there are more). */
   title: string;
-  accounts: { label: string; iban: string | null }[];
+  accounts: AccountView[];
   state: ConnectionState;
   /** The status line under the title. */
   status: string;
@@ -59,12 +79,29 @@ export function connectionView(
     validUntil: Date;
     invalidSince: Date | null;
     lastSyncedAt: Date | null;
-    accounts: { name: string | null; iban: string | null }[];
+    accounts: {
+      id: string;
+      name: string | null;
+      iban: string | null;
+      role: AccountRole;
+      cashAccountType: string | null;
+      savingsAccount: { id: string; name: string } | null;
+    }[];
   },
   now: Date,
 ): ConnectionView {
   const state = connectionState(c, now);
-  const accounts = c.accounts.map((a) => ({ label: a.name ?? "Konto", iban: maskIban(a.iban) }));
+  const accounts = c.accounts.map(
+    (a): AccountView => ({
+      id: a.id,
+      label: a.name ?? "Konto",
+      iban: maskIban(a.iban),
+      role: a.role,
+      savings: a.savingsAccount,
+      roleLabel: roleLabel(a.role, a.savingsAccount?.name ?? null),
+      bankSaysSavings: a.cashAccountType?.toUpperCase() === "SVGS",
+    }),
+  );
   const extra = accounts.length > 1 ? ` +${accounts.length - 1}` : "";
   const title = accounts.length ? `${c.bank} · ${accounts[0].label}${extra}` : c.bank;
   const synced = lastSyncLabel(c.lastSyncedAt, now);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bankInitials, connectionView, lastSyncLabel, maskIban } from "./view";
+import { bankInitials, connectionView, lastSyncLabel, maskIban, roleLabel } from "./view";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -30,6 +30,15 @@ describe("maskIban / bankInitials", () => {
   });
 });
 
+const acc = (id: string, name: string, iban: string | null) => ({
+  id,
+  name,
+  iban,
+  role: "BUDGET" as const,
+  cashAccountType: null,
+  savingsAccount: null,
+});
+
 describe("connectionView", () => {
   const base = {
     id: "c1",
@@ -37,7 +46,7 @@ describe("connectionView", () => {
     validUntil: inDays(100),
     invalidSince: null,
     lastSyncedAt: ago(5),
-    accounts: [{ name: "Girokonto", iban: "DE00123456789000004321" }],
+    accounts: [acc("a1", "Girokonto", "DE00123456789000004321")],
   };
 
   it("shows the last sync for an active connection", () => {
@@ -58,7 +67,15 @@ describe("connectionView", () => {
   });
 
   it("counts extra accounts in the title", () => {
-    const view = connectionView({ ...base, accounts: [...base.accounts, { name: "Kreditkarte", iban: null }] }, now);
+    const view = connectionView({ ...base, accounts: [...base.accounts, acc("a2", "Kreditkarte", null)] }, now);
     expect(view.title).toBe("DKB · Girokonto +1");
+  });
+});
+
+describe("roleLabel", () => {
+  it("names the role and the savings account", () => {
+    expect(roleLabel("BUDGET", null)).toBe("Budget");
+    expect(roleLabel("SAVINGS", "Tagesgeld")).toBe("Sparen · Tagesgeld");
+    expect(roleLabel("UNUSED", null)).toBe("Nicht verwendet");
   });
 });

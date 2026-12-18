@@ -48,7 +48,7 @@ export function TransactionList({
                   <span className="block truncate text-body font-semibold">{t.title}</span>
                   <span className="block truncate text-caption text-muted">
                     {formatShortDay(t.date)} · {t.assignedTo ?? "zu prüfen"}
-                    {t.byRule && " · automatisch"}
+                    {t.transfer ? " · Umbuchung erkannt" : t.byRule && " · automatisch"}
                   </span>
                 </span>
                 <span

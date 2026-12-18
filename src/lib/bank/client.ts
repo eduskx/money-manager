@@ -109,6 +109,8 @@ const accountSchema = z.object({
   account_id: z.object({ iban: z.string().nullish() }).nullish(),
   name: z.string().nullish(),
   currency: z.string().nullish(),
+  // ISO 20022 code: "CACC" current account, "SVGS" savings.
+  cash_account_type: z.string().nullish(),
 });
 export type SessionAccount = z.infer<typeof accountSchema>;
 
@@ -140,6 +142,16 @@ const transactionSchema = z.object({
   bank_transaction_code: z.object({ description: z.string().nullish() }).nullish(),
 });
 export type BankTransaction = z.infer<typeof transactionSchema>;
+
+const balancesSchema = z.object({
+  balances: z.array(
+    z.object({
+      balance_amount: z.object({ currency: z.string(), amount: z.string() }),
+      balance_type: z.string().nullish(),
+    }),
+  ),
+});
+export type BankBalance = z.infer<typeof balancesSchema>["balances"][number];
 
 const transactionsPageSchema = z.object({
   transactions: z.array(transactionSchema),
@@ -229,6 +241,12 @@ export class EnableBankingClient {
   /** Ends the consent at Enable Banking (and at the bank where possible). */
   async deleteSession(sessionId: string): Promise<void> {
     await this.request(`/sessions/${encodeURIComponent(sessionId)}`, z.unknown(), { method: "DELETE" });
+  }
+
+  /** The account's balances as the bank reports them (several types). */
+  async listBalances(accountUid: string, psu?: PsuContext): Promise<BankBalance[]> {
+    const data = await this.request(`/accounts/${encodeURIComponent(accountUid)}/balances`, balancesSchema, { psu });
+    return data.balances;
   }
 
   /** All booked transactions since `dateFrom` (follows continuation keys). */

@@ -469,6 +469,25 @@ so CSV import and bank sync both get it.
 - Callback `/api/bank/callback`: state cookie (CSRF, path `/api/bank`, 15 min)
   → `completeConnection` → `/dashboard/umsaetze/bank?bank=<outcome>`.
 - Never log bank data; errors log status + Enable Banking code only.
+- **Account roles** (Edu, 2026-12-18, `BankAccount.role`, pure helpers in
+  `bank/roles.ts`, DB in `bank/account-roles.ts`): BUDGET (default, counts
+  in the month), SAVINGS (linked to a `SavingsAccount` via
+  `savingsAccountId`, balance from `/accounts/{uid}/balances` stored in
+  `balance`/`balanceAt`) or UNUSED (not fetched). A new account the bank
+  reports as `SVGS` starts as SAVINGS (own savings account of the same
+  name, else a new TAGESGELD one); renewals keep the role. Set by the
+  connection owner in the bank page sheet (`AccountRoleSheet`,
+  `setBankAccountRole`). `applyAccountRoles` (first step of
+  `categorizeInbox`): bookings of SAVINGS/UNUSED accounts become ignored
+  with `autoReason = OWN_ACCOUNT` (back to the inbox when the account is
+  BUDGET again); a budget booking whose `counterpartyIban` is an own
+  savings account becomes RUECKLAGE (out) or INCOME (in) with
+  `autoReason = TRANSFER` ("Umbuchung erkannt"), unless decided by hand.
+  So each transfer counts once. OWN_ACCOUNT rows are left out of the
+  Umsätze month list. The savings page of a linked account shows
+  "Kontostand laut Bank" and the bank bookings (`savings-bank.ts`,
+  read-only rows, no Einzahlen/Abheben, earlier typed entries stay in the
+  DB unshown); the overview tile shows the bank balance.
 - UI (`src/components/bank/`, approved by Edu): `BankSync` on the bank page
   `/dashboard/umsaetze/bank` (the tab shows one `LinkRow` per connection,
   `ConnectionView.summary`; card per connection with status + refresh, renew when expiring, connect prompt,

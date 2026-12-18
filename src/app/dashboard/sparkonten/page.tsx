@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { loadAccountSummaries, MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
 import { getActiveHousehold } from "@/lib/household";
 import { formatEuro } from "@/lib/format";
+import { loadBankBalances } from "@/lib/savings-bank";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { NewAccountTile } from "@/components/savings/NewAccountTile";
 import { SavingsTypeIcon } from "@/components/savings/SavingsTypeIcon";
@@ -18,9 +19,14 @@ export default async function SparkontenPage() {
   if (!session?.user?.id) redirect("/login");
 
   const household = await getActiveHousehold(session.user.id);
-  const accounts = await loadAccountSummaries({
-    householdId: household.id,
-    userId: session.user.id,
+  const [summaries, bankBalances] = await Promise.all([
+    loadAccountSummaries({ householdId: household.id, userId: session.user.id }),
+    loadBankBalances(household.id),
+  ]);
+  // An account fed by the bank shows the bank's balance (role SAVINGS).
+  const accounts = summaries.map((a) => {
+    const bank = bankBalances.get(a.id);
+    return bank === undefined ? a : { ...a, saldo: bank, subtitle: "laut Bank" };
   });
   const canAdd = accounts.length < MAX_SAVINGS_ACCOUNTS && household.role !== "VIEWER";
   const total = accounts.reduce((sum, a) => sum + a.saldo, 0);
