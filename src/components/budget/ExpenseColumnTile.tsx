@@ -10,12 +10,11 @@ import { progress } from "@/lib/progress";
 import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableName } from "@/components/EditableName";
-import { EntryRow } from "@/components/EntryRow";
 import { IconTrash } from "@/components/icons";
 import { ProgressBar, ProgressRing, SegmentedControl, Sheet } from "@/components/ui";
 
 import { ColumnLimitField } from "./ColumnLimitField";
-import { EntryStatusPill } from "./EntryStatusPill";
+import { EntryList } from "./EntryList";
 import { columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
@@ -172,17 +171,8 @@ export function ExpenseColumnTile({
             don't set the plan, and the sheet stays short (Edu's wish). */}
         {mode === "sum" && (
           <>
-            <div className="mt-3 space-y-0.5">
-              {column.entries.map((e) => (
-                <EntryRow
-                  key={e.id}
-                  id={e.id}
-                  label={e.label}
-                  amount={e.amount}
-                  formula={e.formula}
-                  status={<EntryStatusPill entry={e} tracking={tracking} />}
-                />
-              ))}
+            <div className="mt-3">
+              <EntryList entries={column.entries} section="EXPENSE" tracking={tracking} />
             </div>
             <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
           </>

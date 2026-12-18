@@ -25,13 +25,17 @@ export function EntryRow({
   label,
   amount,
   formula,
+  leading,
   status,
 }: {
   id: string;
   label: string;
   amount: number;
   formula: string | null;
-  /** Optional line under the amount, e.g. the paid / open pill. */
+  /** Optional element left of the row, e.g. the paid / open icon. Sits
+      outside the row's focus handling, so its sheet doesn't count as editing. */
+  leading?: ReactNode;
+  /** Optional line under the name, e.g. "bezahlt" or "fällig am 20.". */
   status?: ReactNode;
 }) {
   const [, startTransition] = useTransition();
@@ -125,9 +129,9 @@ export function EntryRow({
     setRowFocused(false);
   }
 
-  return (
+  const row = (
     <div
-      className="group flex min-w-0 flex-col gap-1"
+      className="group flex min-w-0 flex-1 flex-col gap-1"
       onFocus={() => setRowFocused(true)}
       onBlur={rowBlur}
     >
@@ -192,8 +196,8 @@ export function EntryRow({
         )}
       </div>
 
-      {/* Status unter dem Betrag, rechtsbündig mit ihm (Platz für den Knopf). */}
-      {status && !editing && <div className="-mt-2 flex justify-end pr-10">{status}</div>}
+      {/* Status unter der Bezeichnung, bündig mit ihrem Text. */}
+      {status && !editing && <div className="-mt-2.5 min-w-0 px-2 pb-1">{status}</div>}
 
       {/* Die aufklappende Formelzeile: breites Feld + Live-Ergebnis. */}
       {editing && (
@@ -216,6 +220,14 @@ export function EntryRow({
           </div>
         </div>
       )}
+    </div>
+  );
+
+  if (!leading) return row;
+  return (
+    <div className="flex min-w-0 items-start">
+      {leading}
+      {row}
     </div>
   );
 }
