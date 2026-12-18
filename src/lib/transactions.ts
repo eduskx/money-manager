@@ -32,8 +32,8 @@ import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
-import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
-import { recountIncome } from "@/lib/income-month";
+import { bookingMonth, linkEntries } from "@/lib/entry-links";
+import { moveStrayBookings } from "@/lib/income-month";
 import { applyAccountRoles } from "@/lib/bank/account-roles";
 import type { SplitTarget } from "@/lib/split";
 import {
@@ -209,8 +209,8 @@ export async function insertTransactions(
 export async function categorizeInbox(db: Db, householdId: string): Promise<number> {
   // Savings accounts leave the budget, transfers to them are recognized.
   await applyAccountRoles(db, householdId);
-  // Income already placed automatically follows the current counting rules.
-  await recountIncome(db, householdId);
+  // Automatic placements follow the booking month (strict calendar month).
+  await moveStrayBookings(db, householdId);
   // Guesses the merchant list no longer backs go back to be decided again.
   await revokeStaleMerchantGuesses(db, householdId);
   // A refund sharing an order number with a purchase goes to its category.
@@ -264,22 +264,8 @@ export async function applyRules(
     return rule && target ? [{ t, key, rule, target }] : [];
   });
   if (withRule.length === 0) return 0;
-  // The month each booking counts for: the rule's offset (salary for next
-  // month), an entry it pays early (rent on 30.12 for January), else its
-  // booking month.
-  const countingMonth = await loadCountingMonth(
-    db,
-    householdId,
-    withRule.map((m) => m.t.bookingDate),
-  );
-  const matched = withRule.map((m) => ({
-    ...m,
-    ...ruleMonth(
-      m.rule.monthOffset,
-      { ...m.t, key: m.key, amount: Number(m.t.amount) },
-      countingMonth,
-    ),
-  }));
+  // A booking counts for the calendar month it is dated in.
+  const matched = withRule.map((m) => ({ ...m, ...bookingMonth(m.t.bookingDate) }));
 
   // One query for every month the matches fall into.
   const wanted = new Map(matched.map((m) => [`${m.year}-${m.month}`, m]));
@@ -365,15 +351,8 @@ export async function assignTransaction(args: {
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
     const key = merchantKey(t.counterparty, t.purpose);
-    // Without an explicit month: where the booking counts (rent paid early
-    // belongs to the month it is due in).
-    const automatic = (await loadCountingMonth(db, householdId, [t.bookingDate]))({
-      ...t,
-      key,
-      amount: Number(t.amount),
-    });
-    const counting = args.month ?? automatic;
-    let monthOffset = 0;
+    // Without an explicit month: the booking month.
+    const counting = args.month ?? bookingMonth(t.bookingDate);
 
     let target: RuleTarget;
     if (choice.kind === "ignore") {
@@ -400,8 +379,6 @@ export async function assignTransaction(args: {
       } else {
         assignment = { ignored: false, section: choice.section, columnId: null };
         target = { ignore: false, section: choice.section };
-        // "Zählt für Folgemonat" on income becomes part of the rule.
-        if (choice.section === "INCOME" && args.month) monthOffset = learnedOffset(t.bookingDate, args.month, automatic);
       }
       await db.transaction.update({
         where: { id: t.id },
@@ -420,7 +397,7 @@ export async function assignTransaction(args: {
       ignore: target.ignore,
       section: target.ignore ? null : target.section,
       columnName: !target.ignore && target.section === "EXPENSE" ? target.columnName : null,
-      monthOffset,
+      monthOffset: 0,
     };
     await db.categoryRule.upsert({
       where: { householdId_key: { householdId, key } },
@@ -637,14 +614,8 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
     amountsByColumn.set(name, [...(amountsByColumn.get(name) ?? []), Number(h.amount)]);
   }
 
-  // The month each item counts for (rent booked early → the month it is due).
-  const countingMonth = await loadCountingMonth(prisma, householdId, rows.map((r) => r.bookingDate));
-  const countsFor = new Map(
-    rows.map((r) => [
-      r.id,
-      countingMonth({ ...r, key: merchantKey(r.counterparty, r.purpose), amount: Number(r.amount) }),
-    ]),
-  );
+  // The month each item counts for: its booking month.
+  const countsFor = new Map(rows.map((r) => [r.id, bookingMonth(r.bookingDate)]));
   const wanted = new Map<string, { year: number; month: number }>();
   for (const m of countsFor.values()) wanted.set(`${m.year}-${m.month}`, m);
   const months = wanted.size

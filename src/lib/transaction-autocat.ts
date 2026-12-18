@@ -19,7 +19,7 @@ import { columnForMerchant } from "@/lib/merchant-categories";
 import { matchPlan, planStart, type PlanEntry } from "@/lib/auto-categorize";
 import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
-import { loadCountingMonth } from "@/lib/entry-links";
+import { bookingMonth } from "@/lib/entry-links";
 import { laterDate, monthStartDate } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
 
@@ -84,9 +84,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const summary: AutoCategorizeSummary = { byPlan: 0, byMerchantList: 0, beforePlan: 0 };
   if (rows.length === 0 || months.length === 0) return summary;
 
-  // The month a booking counts for: rent paid early belongs to the month it
-  // is due in (entry-links.ts), else the booking month.
-  const countingMonth = await loadCountingMonth(db, householdId, rows.map((r) => r.bookingDate));
+  // A booking counts for the calendar month it is dated in.
   const budgetStart = await loadBudgetStart(db, householdId);
   const start = laterDate(
     planStart(months.map((m) => ({ year: m.year!, month: m.month! }))),
@@ -113,7 +111,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const updates = new Map<string, Update>();
   for (const t of rows) {
     const amount = Number(t.amount);
-    const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount });
+    const counts = bookingMonth(t.bookingDate);
     if (start && Date.UTC(counts.year, counts.month - 1, 1) < start.getTime()) {
       updates.set(t.id, { assignment: { ignored: true }, monthId: null, reason: AutoReason.BEFORE_PLAN });
       continue;

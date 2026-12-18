@@ -10,11 +10,10 @@
 
 import { AutoReason, BankAccountRole, Prisma, Section, type PrismaClient } from "@prisma/client";
 
-import { loadCountingMonth } from "@/lib/entry-links";
+import { bookingMonth } from "@/lib/entry-links";
 import { memberOf } from "@/lib/household";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
-import { merchantKey } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { isSuggestedSavings, normalizeIban } from "@/lib/bank/roles";
 
@@ -130,7 +129,6 @@ export async function applyAccountRoles(db: Db, householdId: string): Promise<nu
   });
   if (transfers.length === 0) return changed;
 
-  const countingMonth = await loadCountingMonth(db, householdId, transfers.map((t) => t.bookingDate));
   const months = await db.month.findMany({
     where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
     select: { id: true, year: true, month: true },
@@ -143,7 +141,7 @@ export async function applyAccountRoles(db: Db, householdId: string): Promise<nu
   for (const t of transfers) {
     const amount = Number(t.amount);
     const section = amount < 0 ? Section.RUECKLAGE : Section.INCOME;
-    const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount, ownTransfer: true });
+    const counts = bookingMonth(t.bookingDate);
     if (isBeforeStart(counts, start)) {
       // History stays as it is; a transfer that now counts before the start
       // leaves its plan month, the inbox handles the rest.
