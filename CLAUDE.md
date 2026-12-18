@@ -211,8 +211,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   openingBalance`, pure `budget-start.ts`, DB `budget-start-db.ts`,
   actions `budget-start-actions.ts`, UI `BudgetStartRow` in Profil >
   Budget, Edu's pick A): the chain begins at the first month from the
-  start on with the opening balance (`carryIsOpening`, label
-  "Startguthaben"); earlier months still chain among themselves but carry
+  start on with NO carry (`carryIsOpening`; since 2026-12-18 the opening
+  balance is no longer counted as income, only that month's real income); earlier months still chain among themselves but carry
   nothing over (`beforeStart`, Budget shows a "Vor deinem Start" note).
   Bookings that count for a month before the start become BEFORE_PLAN
   (rules, autocat and transfers skip such months; the salary of the 30.10.

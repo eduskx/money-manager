@@ -80,9 +80,9 @@ describe("budget start point", () => {
     expect((await reload(rent.id)).ignored).toBe(false);
     expect(await reload(old.id)).toMatchObject({ monthId: oct.id });
 
-    // The chain opens November with the opening balance.
+    // The chain opens November clean: the opening balance is no income.
     const chain = await loadMonthChain(householdId);
-    expect(chain.get(monthKey(2026, 11))).toMatchObject({ carry: 100, carryIsOpening: true });
+    expect(chain.get(monthKey(2026, 11))).toMatchObject({ carry: 0, carryIsOpening: true });
     expect(chain.get(monthKey(2026, 10))).toMatchObject({ beforeStart: true });
 
     // Suggestion: 1.000 € today, −800 € since 1.11.
