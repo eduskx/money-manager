@@ -29,6 +29,9 @@ import {
   type SavingsAccountType,
 } from "@/lib/savings-types";
 import { categorizeInbox } from "@/lib/transactions";
+import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { refreshAutoEstimates } from "@/lib/estimate-db";
+import { isSingleEmoji } from "@/lib/emoji";
 import { linkEntries } from "@/lib/entry-links";
 import {
   deleteSoleHouseholds,
@@ -373,27 +376,88 @@ const MAX_COLUMN_LIMIT = 9_999_999_999.99;
  * the entries is the plan again). Negative or unreadable amounts are ignored;
  * the limit is rounded to cents like every amount.
  */
+/**
+ * A category's Richtwert (or the end of it). Fields:
+ * - `limit`: the amount; empty = back to fixed entries (clears everything).
+ *   Typing an amount turns "Automatisch anpassen" off: the person decided.
+ * - `period`: "week" | "month". With `limit` the amount is per that period;
+ *   alone it converts the current Richtwert (90 €/Woche ⇄ its month plan).
+ * - `auto`: "1" | "0", follow the average of the last weeks.
+ * budgetLimit always holds the month plan (weekly × days / 7 for a weekly
+ * Richtwert), so the Saldo and the carry chain stay as they are.
+ */
 export async function setColumnLimit(formData: FormData) {
   const userId = await requireUserId();
 
   const id = String(formData.get("id") ?? "");
-  const raw = String(formData.get("limit") ?? "").trim();
   if (!id) return;
-
-  let budgetLimit: Prisma.Decimal | null = null;
-  if (raw) {
-    const amount = parseAmount(raw);
-    if (amount === null || amount < 0 || amount > MAX_COLUMN_LIMIT) return;
-    budgetLimit = new Prisma.Decimal(amount.toFixed(2));
-  }
+  const rawLimit = formData.get("limit");
+  const period = formData.get("period");
+  const auto = formData.get("auto");
+  if (period !== null && period !== "week" && period !== "month") return;
 
   const column = await prisma.expenseColumn.findFirst({
     where: { id, month: { household: memberOf(userId, "EDITOR") } },
-    select: { id: true },
+    select: {
+      id: true,
+      budgetLimit: true,
+      estimateWeekly: true,
+      month: { select: { year: true, month: true, householdId: true } },
+    },
   });
   if (!column) return;
+  const days =
+    column.month.year !== null && column.month.month !== null
+      ? daysInMonth(column.month.year, column.month.month)
+      : AVERAGE_DAYS_IN_MONTH;
+  const dec = (n: number) => new Prisma.Decimal(n.toFixed(2));
 
-  await prisma.expenseColumn.update({ where: { id: column.id }, data: { budgetLimit } });
+  let data: Prisma.ExpenseColumnUpdateInput;
+  if (rawLimit !== null) {
+    const raw = String(rawLimit).trim();
+    if (!raw) {
+      data = { budgetLimit: null, estimateWeekly: null, estimateAuto: false };
+    } else {
+      const amount = parseAmount(raw);
+      if (amount === null || amount < 0 || amount > MAX_COLUMN_LIMIT) return;
+      const weekly = period === "week" || (period === null && column.estimateWeekly !== null);
+      data = weekly
+        ? { estimateWeekly: dec(amount), budgetLimit: dec(monthlyFromWeekly(amount, days)), estimateAuto: false }
+        : { estimateWeekly: null, budgetLimit: dec(amount), estimateAuto: false };
+    }
+  } else if (period !== null) {
+    if (column.budgetLimit === null) return;
+    const monthly = Number(column.budgetLimit);
+    if (period === "week" && column.estimateWeekly === null) {
+      const weekly = Math.round((monthly * 7) / days);
+      data = { estimateWeekly: dec(weekly), budgetLimit: dec(monthlyFromWeekly(weekly, days)) };
+    } else if (period === "month" && column.estimateWeekly !== null) {
+      data = { estimateWeekly: null, budgetLimit: dec(Math.round(monthly)) };
+    } else return;
+  } else if (auto === "1" || auto === "0") {
+    if (column.budgetLimit === null) return;
+    data = { estimateAuto: auto === "1" };
+  } else return;
+
+  await prisma.expenseColumn.update({ where: { id: column.id }, data });
+  if (auto === "1") await refreshAutoEstimates(prisma, column.month.householdId);
+
+  revalidateBudget();
+}
+
+/** Emoji of a category; empty = the default icon. One emoji, nothing else. */
+export async function setColumnEmoji(formData: FormData) {
+  const userId = await requireUserId();
+
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("emoji") ?? "").trim();
+  if (!id) return;
+  if (raw && !isSingleEmoji(raw)) return;
+
+  await prisma.expenseColumn.updateMany({
+    where: { id, month: { household: memberOf(userId, "EDITOR") } },
+    data: { emoji: raw || null },
+  });
 
   revalidateBudget();
 }

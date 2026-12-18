@@ -24,6 +24,32 @@ describe("monthForecast", () => {
   });
 });
 
+describe("monthForecast with Richtwerte", () => {
+  it("uses the expected spend instead of the full plan", () => {
+    const f = monthForecast({
+      carry: 0,
+      planIncome: 2800,
+      actualIncome: 2800,
+      planRuecklagen: 0,
+      actualRuecklagen: 0,
+      columns: [{ plan: 400, actual: 240, expected: 420 }],
+    });
+    expect(f).toMatchObject({ spent: 240, open: 180, committed: 420, free: 2380 });
+  });
+
+  it("never expects less than was already spent", () => {
+    const f = monthForecast({
+      carry: 0,
+      planIncome: 1000,
+      actualIncome: 1000,
+      planRuecklagen: 0,
+      actualRuecklagen: 0,
+      columns: [{ plan: 400, actual: 300, expected: 250 }],
+    });
+    expect(f).toMatchObject({ open: 0, committed: 300 });
+  });
+});
+
 describe("dueItems", () => {
   const dec = { year: 2026, month: 12 };
   const today = new Date("2026-12-17T00:00:00Z");

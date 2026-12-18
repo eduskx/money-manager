@@ -27,6 +27,7 @@ import {
 } from "@/lib/import";
 import { autoCategorize, autoCategorizedCount, revokeStaleMerchantGuesses } from "@/lib/transaction-autocat";
 import { assignRefunds } from "@/lib/transaction-refunds";
+import { refreshAutoEstimates } from "@/lib/estimate-db";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
@@ -215,6 +216,8 @@ export async function categorizeInbox(db: Db, householdId: string): Promise<numb
   const byRule = await applyRules(db, householdId);
   const total = refunds + byRule + autoCategorizedCount(await autoCategorize(db, householdId));
   await linkEntries(db, householdId);
+  // Automatic Richtwerte follow the spending just assigned.
+  await refreshAutoEstimates(db, householdId);
   return total;
 }
 

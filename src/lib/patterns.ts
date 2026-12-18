@@ -25,6 +25,14 @@ export const DEFAULT_PATTERN: Pattern = "ohne";
 
 export const PATTERN_STORAGE_KEY = "pattern";
 
+/** Where a pattern goes: the page canvas or the hero card on Start. */
+export type PatternTarget = "canvas" | "card";
+
+export const PATTERN_TARGETS: Record<PatternTarget, { attribute: string; storageKey: string }> = {
+  canvas: { attribute: "data-pattern", storageKey: PATTERN_STORAGE_KEY },
+  card: { attribute: "data-card-pattern", storageKey: "cardPattern" },
+};
+
 export const PATTERN_LABELS: Record<Pattern, string> = {
   ohne: "Ohne",
   punkte: "Punkte",
@@ -46,8 +54,8 @@ export function isPattern(value: unknown): value is Pattern {
 // Runs inline before the first paint (root layout), like the theme script.
 // Only known values become the attribute: an unknown one would match
 // html[data-pattern] without a mask and paint the whole canvas in --line.
-export const patternInitScript = `(function(){try{var p=localStorage.getItem(${JSON.stringify(
-  PATTERN_STORAGE_KEY,
-)});if(p&&p!==${JSON.stringify(DEFAULT_PATTERN)}&&${JSON.stringify(
-  PATTERNS,
-)}.indexOf(p)>-1)document.documentElement.setAttribute("data-pattern",p);}catch(e){}})()`;
+export const patternInitScript = `(function(){try{var t=${JSON.stringify(
+  Object.values(PATTERN_TARGETS),
+)},v=${JSON.stringify(PATTERNS)};t.forEach(function(x){var p=localStorage.getItem(x.storageKey);if(p&&p!==${JSON.stringify(
+  DEFAULT_PATTERN,
+)}&&v.indexOf(p)>-1)document.documentElement.setAttribute(x.attribute,p);});}catch(e){}})()`;

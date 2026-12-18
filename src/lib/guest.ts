@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { Prisma, Section, TagesgeldKind, type SavingsAccountType } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
 import { personalHouseholdId } from "@/lib/household";
 import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
@@ -143,7 +144,13 @@ export async function deleteExpiredGuests(): Promise<number> {
 // Sparkonten mit Bewegungen und Rücklagen aus dem Plan, die auf sie zeigen.
 
 type SeedEntry = { label: string; amount: number; formula?: string; dueDay?: number };
-type SeedColumn = { name: string; entries: SeedEntry[] };
+type SeedColumn = {
+  name: string;
+  entries: SeedEntry[];
+  emoji?: string;
+  /** Richtwert: per week (`weekly`) or the month amount (`monthly`). */
+  estimate?: { weekly: number } | { monthly: number };
+};
 type SeedMonth = {
   year: number | null; // null => Vorlage
   month: number | null;
@@ -177,16 +184,9 @@ function demoMonths(): SeedMonth[] {
     income: [{ label: "Gehalt", amount: 2450 }],
     columns: [
       { name: "Fixkosten", entries: FIXKOSTEN },
-      {
-        name: "Einkäufe / Essen / Leben",
-        entries: [
-          { label: "Woche 1", amount: 95 },
-          { label: "Woche 2", amount: 95 },
-          { label: "Woche 3", amount: 95 },
-          { label: "Woche 4", amount: 95 },
-        ],
-      },
-      { name: "Luxus", entries: [] },
+      // Richtwerte: groceries about 90 € a week, fun about 100 € a month.
+      { name: "Einkäufe / Essen / Leben", emoji: "🛒", entries: [], estimate: { weekly: 90 } },
+      { name: "Luxus", emoji: "✨", entries: [], estimate: { monthly: 100 } },
     ],
     ruecklagen: [
       { label: "Tagesgeld", amount: 250 },
@@ -292,9 +292,24 @@ async function createMonth(
 
   // … Ausgaben brauchen zusätzlich ihre Spalte. Die muss es vorher geben,
   // deshalb Spalte anlegen und danach ihre Zeilen.
+  const days = seed.year !== null && seed.month !== null ? daysInMonth(seed.year, seed.month) : AVERAGE_DAYS_IN_MONTH;
   for (const [i, column] of seed.columns.entries()) {
+    const est = column.estimate;
     const created = await tx.expenseColumn.create({
-      data: { monthId: month.id, name: column.name, position: i },
+      data: {
+        monthId: month.id,
+        name: column.name,
+        position: i,
+        emoji: column.emoji ?? null,
+        ...(est && "weekly" in est
+          ? {
+              estimateWeekly: new Prisma.Decimal(est.weekly),
+              budgetLimit: new Prisma.Decimal(monthlyFromWeekly(est.weekly, days).toFixed(2)),
+            }
+          : est
+            ? { budgetLimit: new Prisma.Decimal(est.monthly) }
+            : {}),
+      },
     });
     if (column.entries.length === 0) continue;
     await tx.entry.createMany({
