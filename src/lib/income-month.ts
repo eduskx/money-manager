@@ -12,9 +12,11 @@ import { AutoReason, Prisma, Section, type PrismaClient } from "@prisma/client";
 import { planStart } from "@/lib/auto-categorize";
 import { isBeforeStart, laterDate, monthStartDate } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
-import { bookingMonth, countsFor, ruleMonth, type CountingTx } from "@/lib/entry-links";
+import { bookingMonth, countingEntryWhere, countsFor, ruleMonth, type CountingTx } from "@/lib/entry-links";
 import { nextMonth, type EntryCandidate, type TxFacts, type YearMonth } from "@/lib/entry-match";
 import { merchantKey } from "@/lib/transaction-rules";
+import { ownSavingsIbans } from "@/lib/bank/account-roles";
+import { normalizeIban } from "@/lib/bank/roles";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type Facts = TxFacts & { id: string };
@@ -30,6 +32,7 @@ const txSelect = {
   amount: true,
   autoReason: true,
   ruleId: true,
+  counterpartyIban: true,
 } satisfies Prisma.TransactionSelect;
 
 /**
@@ -50,7 +53,7 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
         year: true,
         month: true,
         entries: {
-          where: { OR: [{ dueDay: { not: null } }, { section: Section.INCOME }] },
+          where: countingEntryWhere,
           select: { id: true, section: true, columnId: true, label: true, amount: true, dueDay: true, matchKey: true },
         },
       },
@@ -73,6 +76,7 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
   const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
   const offsetOf = new Map(rules.map((r) => [r.id, r.monthOffset]));
   const budgetStart = await loadBudgetStart(db, householdId);
+  const savingsIbans = await ownSavingsIbans(db, householdId);
   const start = laterDate(
     planStart(real.map((m) => ({ year: m.year!, month: m.month! }))),
     budgetStart ? monthStartDate(budgetStart) : null,
@@ -97,15 +101,23 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
     return countsFor(tx, {
       next: following?.entries ?? template,
       bookingIncome: booked?.entries.filter((e) => e.section === Section.INCOME) ?? [],
+      bookingReserves: booked?.entries.filter((e) => e.section === Section.RUECKLAGE) ?? [],
       otherIncome: booked ? (incomeOf.get(booked.id) ?? []) : [],
     });
+  };
+
+  const monthYm = new Map(real.map((m) => [m.id, { year: m.year!, month: m.month! }]));
+  const inPlan = (monthId: string | null) => {
+    const ym = monthId ? monthYm.get(monthId) : undefined;
+    return ym !== undefined && !isBeforeStart(ym, budgetStart);
   };
 
   const automatic = income.filter((t) => t.autoReason !== null || t.ruleId !== null);
   const rows = [...automatic, ...beforePlan].sort((a, b) => a.bookingDate.getTime() - b.bookingDate.getTime());
   let moved = 0;
   for (const t of rows) {
-    const tx = { ...facts(t), bookingDate: t.bookingDate };
+    const own = t.autoReason === AutoReason.TRANSFER || savingsIbans.has(normalizeIban(t.counterpartyIban) ?? "");
+    const tx = { ...facts(t), bookingDate: t.bookingDate, ownTransfer: own };
     const offset = t.ruleId ? offsetOf.get(t.ruleId) : undefined;
     const target = offset !== undefined ? ruleMonth(offset, tx, counting) : counting(tx);
     const targetMonth = plans.get(ymKey(target));
@@ -122,8 +134,12 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
       continue;
     }
     if (targetMonth?.id === t.monthId) continue;
-    // History before the start point stays where it is.
-    if (isBeforeStart(target, budgetStart)) continue;
+    if (isBeforeStart(target, budgetStart)) {
+      // History before the start point stays where it is; income that now
+      // counts before the start leaves its plan month ("Puffer 2 Oktober").
+      if (inPlan(t.monthId)) moved += await markBeforePlan(db, householdId, t.id);
+      continue;
+    }
 
     const res = await db.transaction.updateMany({
       // Re-check: still automatic and where we found it.
@@ -145,4 +161,13 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
     if (targetMonth) incomeOf.set(targetMonth.id, [...(incomeOf.get(targetMonth.id) ?? []), facts(t)]);
   }
   return moved;
+}
+
+/** Marks an automatic booking as "before the plan" (reviewed, outside the budget). */
+export async function markBeforePlan(db: Db, householdId: string, id: string): Promise<number> {
+  const res = await db.transaction.updateMany({
+    where: { id, householdId, OR: [{ autoReason: { not: null } }, { ruleId: { not: null } }] },
+    data: { ignored: true, monthId: null, section: null, columnId: null, ruleId: null, entryId: null, autoReason: AutoReason.BEFORE_PLAN },
+  });
+  return res.count;
 }

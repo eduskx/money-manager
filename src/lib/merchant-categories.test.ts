@@ -24,6 +24,14 @@ describe("columnForMerchant", () => {
     expect(pick("Vodafone GmbH", mine)).toBe("Fixkosten");
   });
 
+  it("never guesses marketplaces: they sell every category", () => {
+    const edu = cols("Fixkosten", "Einkäufe / Essen / Leben", "Luxus", "Weihnachten");
+    expect(pick("AMAZON EU S.A R.L., NIEDERLASSUNG DEUTSCHLAND", edu)).toBeNull();
+    expect(pick("AMAZON PAYMENTS EUROPE S.C.A.", edu)).toBeNull();
+    expect(pick("eBay GmbH", cols("Shopping"))).toBeNull();
+    expect(pick("OTTO GmbH", cols("Einkauf"))).toBeNull();
+  });
+
   it("reads the merchant behind PayPal", () => {
     expect(pick("PayPal Europe S.a.r.l. et Cie S.C.A", mine, "123 Ihr Einkauf bei Spotify AB")).toBe("Abos");
   });

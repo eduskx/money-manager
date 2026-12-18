@@ -33,6 +33,36 @@ export type AutoCategorizeSummary = {
 
 type Update = { assignment: Assignment; monthId: string | null; reason: AutoReason };
 
+/**
+ * Sends merchant-list guesses back to the inbox when the list no longer
+ * names their column (a merchant left the list, a column was renamed), so
+ * autoCategorize decides them again. Only automatic guesses move.
+ */
+export async function revokeStaleMerchantGuesses(db: Db, householdId: string): Promise<number> {
+  const guesses = await db.transaction.findMany({
+    where: { householdId, autoReason: AutoReason.MERCHANT_LIST, ruleId: null },
+    select: {
+      id: true,
+      counterparty: true,
+      purpose: true,
+      columnId: true,
+      month: { select: { columns: { select: { id: true, name: true } } } },
+    },
+  });
+  const stale = guesses
+    .filter((t) => {
+      const column = t.month ? columnForMerchant(merchantKey(t.counterparty, t.purpose), t.month.columns) : null;
+      return column?.id !== t.columnId;
+    })
+    .map((t) => t.id);
+  if (stale.length === 0) return 0;
+  const res = await db.transaction.updateMany({
+    where: { id: { in: stale }, householdId, autoReason: AutoReason.MERCHANT_LIST, ruleId: null },
+    data: { ignored: false, monthId: null, section: null, columnId: null, entryId: null, autoReason: null },
+  });
+  return res.count;
+}
+
 /** Steps 2 and 3 plus "before the plan"; the caller runs the rules first (categorizeInbox). */
 export async function autoCategorize(db: Db, householdId: string): Promise<AutoCategorizeSummary> {
   const [rows, months] = await Promise.all([

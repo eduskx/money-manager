@@ -11,6 +11,8 @@ import {
   addMonths,
   earlyEntry,
   isEarlyIncome,
+  isEarlyReserve,
+  namedMonth,
   nextMonth,
   pickEntry,
   type EntryCandidate,
@@ -49,7 +51,13 @@ function candidate(e: EntryRow): EntryCandidate {
   return { ...e, amount: Number(e.amount) };
 }
 
-export type CountingTx = TxFacts & { bookingDate: Date; /** Left out of its own month's income. */ id?: string };
+export type CountingTx = TxFacts & {
+  bookingDate: Date;
+  /** Left out of its own month's income. */
+  id?: string;
+  /** A transfer to or from the own savings account: its purpose was written by the person. */
+  ownTransfer?: boolean;
+};
 
 /** What a month offers to decide where a booking counts. */
 export type CountingPlan = {
@@ -57,6 +65,8 @@ export type CountingPlan = {
   next: readonly EntryCandidate[];
   /** Income entries of the booking month; empty when that month does not exist. */
   bookingIncome: readonly EntryCandidate[];
+  /** Rücklage entries of the booking month; empty when that month does not exist. */
+  bookingReserves: readonly EntryCandidate[];
   /** Income already counted in the booking month. */
   otherIncome: readonly (TxFacts & { id: string })[];
 };
@@ -69,13 +79,17 @@ export type CountingPlan = {
  */
 export function countsFor(tx: CountingTx, plan: CountingPlan): YearMonth {
   const booked = bookingMonth(tx.bookingDate);
+  // "Puffer 2 Oktober" on 29.10 is October's, whatever the next month plans.
+  const named = tx.ownTransfer ? namedMonth(tx.purpose, tx.bookingDate) : null;
+  if (named) return named;
   if (earlyEntry(tx, plan.next)) return nextMonth(booked);
+  if (tx.ownTransfer && isEarlyReserve(tx, plan.next, plan.bookingReserves)) return nextMonth(booked);
   const others = plan.otherIncome.filter((o) => o.id !== tx.id);
   return isEarlyIncome(tx, plan.next, plan.bookingIncome, others) ? nextMonth(booked) : booked;
 }
 
-const countingEntryWhere = {
-  OR: [{ dueDay: { not: null } }, { section: Section.INCOME }],
+export const countingEntryWhere = {
+  OR: [{ dueDay: { not: null } }, { section: { in: [Section.INCOME, Section.RUECKLAGE] } }],
 } satisfies Prisma.EntryWhereInput;
 
 /**
@@ -126,6 +140,7 @@ export async function loadCountingMonth(
     return countsFor(tx, {
       next: following ? following.entries.map(candidate) : template,
       bookingIncome: booked ? booked.entries.filter((e) => e.section === Section.INCOME).map(candidate) : [],
+      bookingReserves: booked ? booked.entries.filter((e) => e.section === Section.RUECKLAGE).map(candidate) : [],
       otherIncome: booked ? income.filter((t) => t.monthId === booked.id).map(incomeFacts) : [],
     });
   };
@@ -165,12 +180,13 @@ export function learnedOffset(bookingDate: Date, chosen: YearMonth, counting: Ye
 }
 
 /**
- * Drops links that no longer fit, then links every assigned, unlinked
- * transaction of the household to the entry it pays (if one fits). An
+ * Links every assigned transaction of the household to the entry it pays
+ * (if one fits), afresh each time, oldest booking first, and drops links
+ * that no longer fit. An
  * entry without a key learns the merchant of a booking that was linked by
  * label or assigned by a person or rule; so does the Vorlage entry of the
  * same name, so the next imported month knows it too. Returns how many
- * transactions got linked.
+ * links changed.
  */
 export async function linkEntries(db: Db, householdId: string): Promise<number> {
   const count = await linkTransactions(db, householdId);
@@ -180,17 +196,11 @@ export async function linkEntries(db: Db, householdId: string): Promise<number> 
 }
 
 async function linkTransactions(db: Db, householdId: string): Promise<number> {
-  await db.$executeRaw`
-    UPDATE "Transaction" t SET "entryId" = NULL
-    FROM "Entry" e
-    WHERE t."entryId" = e.id AND t."householdId" = ${householdId}
-      AND (t.ignored OR t."monthId" IS DISTINCT FROM e."monthId"
-        OR t.section IS DISTINCT FROM e.section OR t."columnId" IS DISTINCT FROM e."columnId")`;
-
+  // Every assigned booking is linked afresh, oldest first: a link chosen
+  // under older rules (or before an earlier booking arrived) must not stick.
   const rows = await db.transaction.findMany({
     where: {
       householdId,
-      entryId: null,
       ignored: false,
       currency: "EUR",
       monthId: { not: null },
@@ -205,24 +215,17 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
       purpose: true,
       amount: true,
       autoReason: true,
+      entryId: true,
     },
     orderBy: [{ bookingDate: "asc" }, { createdAt: "asc" }],
   });
-  if (rows.length === 0) return 0;
 
   const monthIds = [...new Set(rows.map((r) => r.monthId!))];
-  const [entries, linked] = await Promise.all([
-    db.entry.findMany({ where: { monthId: { in: monthIds } }, select: { ...entrySelect, monthId: true } }),
-    db.transaction.groupBy({
-      by: ["entryId", "section"],
-      where: { householdId, entryId: { not: null }, ignored: false, currency: "EUR", entry: { monthId: { in: monthIds } } },
-      _sum: { amount: true },
-    }),
-  ]);
+  const entries =
+    monthIds.length === 0
+      ? []
+      : await db.entry.findMany({ where: { monthId: { in: monthIds } }, select: { ...entrySelect, monthId: true } });
   const paid = new Map<string, number>();
-  for (const l of linked) {
-    if (l.entryId && l.section) paid.set(l.entryId, actualAmount(l.section, Number(l._sum.amount ?? 0)));
-  }
   const byPlace = new Map<string, EntryCandidate[]>();
   for (const e of entries) {
     const place = `${e.monthId}|${e.section}|${e.columnId ?? ""}`;
@@ -230,6 +233,7 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
   }
 
   const idsByEntry = new Map<string, string[]>();
+  const unlink: string[] = [];
   const learned = new Map<string, { key: string; label: string; section: EntryCandidate["section"] }>();
   for (const r of rows) {
     const place = `${r.monthId}|${r.section}|${r.columnId ?? ""}`;
@@ -240,10 +244,13 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
       byPlace.get(place) ?? [],
       paid,
     );
-    if (!pick) continue;
+    if (!pick) {
+      if (r.entryId) unlink.push(r.id);
+      continue;
+    }
     const { entry } = pick;
-    idsByEntry.set(entry.id, [...(idsByEntry.get(entry.id) ?? []), r.id]);
     paid.set(entry.id, (paid.get(entry.id) ?? 0) + actualAmount(r.section!, amount));
+    if (r.entryId !== entry.id) idsByEntry.set(entry.id, [...(idsByEntry.get(entry.id) ?? []), r.id]);
     // An amount guess of the plan step is not sure enough to learn from.
     const sure = pick.by === "label" || (pick.by === "amount" && r.autoReason === null);
     if (key && !entry.matchKey && sure && !learned.has(entry.id)) {
@@ -252,10 +259,20 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
     }
   }
 
+  // Links of rows that left the assigned set (ignored, moved to the inbox).
+  await db.transaction.updateMany({
+    where: {
+      householdId,
+      entryId: { not: null },
+      OR: [{ id: { in: unlink } }, { ignored: true }, { monthId: null }, { section: null }, { currency: { not: "EUR" } }],
+    },
+    data: { entryId: null },
+  });
+
   let count = 0;
   for (const [entryId, ids] of idsByEntry) {
     const res = await db.transaction.updateMany({
-      where: { id: { in: ids }, householdId, entryId: null },
+      where: { id: { in: ids }, householdId },
       data: { entryId },
     });
     count += res.count;

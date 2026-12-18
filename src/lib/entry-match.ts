@@ -159,6 +159,47 @@ export function isEarlyIncome(
     });
 }
 
+const MONTH_NAMES: Readonly<Record<string, number>> = {
+  januar: 1, februar: 2, marz: 3, maerz: 3, april: 4, mai: 5, juni: 6,
+  juli: 7, august: 8, september: 9, oktober: 10, november: 11, dezember: 12,
+};
+
+/**
+ * The month a purpose text names in words ("Puffer 2 Oktober"), if it is
+ * the booking month or, in its last EARLY_DAYS days, the next one. Null
+ * when it names none, several, or another month. Numbers ("10/2026") are
+ * left out on purpose: a payslip names the month worked, not the month the
+ * money is for.
+ */
+export function namedMonth(purpose: string | null, bookingDate: Date): YearMonth | null {
+  const named = new Set(words(purpose).flatMap((w) => (MONTH_NAMES[w] ? [MONTH_NAMES[w]] : [])));
+  if (named.size !== 1) return null;
+  const [month] = named;
+  const booked: YearMonth = { year: bookingDate.getUTCFullYear(), month: bookingDate.getUTCMonth() + 1 };
+  if (month === booked.month) return booked;
+  const next = nextMonth(booked);
+  const days = daysToNextMonth(bookingDate);
+  return month === next.month && days >= 1 && days <= EARLY_DAYS ? next : null;
+}
+
+/**
+ * Money sent to the own savings account in the last EARLY_DAYS days of a
+ * month for a Rücklage the NEXT month plans (by key or label) counts for
+ * the next month: "Weihnachten" sent on 30.10 is November's reserve. Not
+ * when the booking month plans that reserve itself.
+ */
+export function isEarlyReserve(
+  tx: TxFacts & { bookingDate: Date },
+  nextMonthEntries: readonly EntryCandidate[],
+  bookingMonthEntries: readonly EntryCandidate[],
+): boolean {
+  if (tx.amount >= 0) return false;
+  const days = daysToNextMonth(tx.bookingDate);
+  if (days < 1 || days > EARLY_DAYS) return false;
+  const fits = (e: EntryCandidate) => e.section === "RUECKLAGE" && describes(e, tx);
+  return nextMonthEntries.some(fits) && !bookingMonthEntries.some(fits);
+}
+
 const cents = (n: number) => Math.round(Math.abs(n) * 100);
 
 export type EntryPick = { entry: EntryCandidate; by: "key" | "label" | "amount" };
@@ -167,7 +208,9 @@ export type EntryPick = { entry: EntryCandidate; by: "key" | "label" | "amount" 
  * The entry a transaction pays, among the entries of its month, section and
  * column (the caller filters those). Order: learned key, then label, then
  * the one entry with exactly this amount (from 10 €; income ±10 %). Among several, the
- * first one still open wins, so two "Miete" payments fill two entries.
+ * first one still open wins, so two "Miete" payments fill two entries. When
+ * every entry of the merchant is paid, an open entry that names or fits the
+ * booking wins over overpaying the merchant's entry.
  * `paid` = what is already linked to each entry (positive).
  */
 export function pickEntry(
@@ -177,16 +220,31 @@ export function pickEntry(
 ): EntryPick | null {
   const pool = entries.filter((e) => sameDirection(e, tx));
   if (pool.length === 0 || tx.amount === 0) return null;
-  const firstOpen = (list: EntryCandidate[]) =>
-    list.find((e) => (paid.get(e.id) ?? 0) < e.amount - 0.005) ?? list[0];
+  const isOpen = (e: EntryCandidate) => (paid.get(e.id) ?? 0) < e.amount - 0.005;
+  const firstOpen = (list: EntryCandidate[]) => list.find(isOpen) ?? list[0];
 
   const byKey = tx.key ? pool.filter((e) => e.matchKey === tx.key) : [];
-  if (byKey.length > 0) return { entry: firstOpen(byKey), by: "key" };
+  if (byKey.length > 0) {
+    if (byKey.some(isOpen)) return { entry: firstOpen(byKey), by: "key" };
+    // Every entry of this merchant is paid: a second booking from the same
+    // sender is often another entry (the employer's expense refund next to
+    // the salary, money back from the Tagesgeld for "Weihnachten" next to
+    // the "Puffer"). An open entry that names or fits it wins.
+    const other = byTextOrAmount(tx, pool.filter((e) => !byKey.includes(e) && isOpen(e)));
+    return other ?? { entry: byKey[0], by: "key" };
+  }
+  return byTextOrAmount(tx, pool, firstOpen);
+}
 
+/** Label first (an entry that learned another merchant is not this one), then the one exact amount. */
+function byTextOrAmount(
+  tx: TxFacts,
+  pool: readonly EntryCandidate[],
+  choose: (list: EntryCandidate[]) => EntryCandidate = (list) => list[0],
+): EntryPick | null {
   const text = [...words(tx.counterparty), ...words(tx.purpose)];
-  // An entry that learned another merchant is not this one.
   const byLabel = pool.filter((e) => !e.matchKey && labelMatches(e.label, text));
-  if (byLabel.length > 0) return { entry: firstOpen(byLabel), by: "label" };
+  if (byLabel.length > 0) return { entry: choose(byLabel), by: "label" };
 
   if (Math.abs(tx.amount) < MIN_AMOUNT_LINK) return null;
   // Income varies a little (salary): ±10 %. Spending must match exactly.

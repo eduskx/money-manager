@@ -25,7 +25,8 @@ import {
   type ImportSource,
   type TransactionKind as ParsedKind,
 } from "@/lib/import";
-import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat";
+import { autoCategorize, autoCategorizedCount, revokeStaleMerchantGuesses } from "@/lib/transaction-autocat";
+import { assignRefunds } from "@/lib/transaction-refunds";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
@@ -207,8 +208,12 @@ export async function categorizeInbox(db: Db, householdId: string): Promise<numb
   await applyAccountRoles(db, householdId);
   // Income already placed automatically follows the current counting rules.
   await recountIncome(db, householdId);
+  // Guesses the merchant list no longer backs go back to be decided again.
+  await revokeStaleMerchantGuesses(db, householdId);
+  // A refund sharing an order number with a purchase goes to its category.
+  const refunds = await assignRefunds(db, householdId);
   const byRule = await applyRules(db, householdId);
-  const total = byRule + autoCategorizedCount(await autoCategorize(db, householdId));
+  const total = refunds + byRule + autoCategorizedCount(await autoCategorize(db, householdId));
   await linkEntries(db, householdId);
   return total;
 }
@@ -248,6 +253,9 @@ export async function applyRules(
     const key = merchantKey(t.counterparty, t.purpose);
     const rule = key ? ruleByKey.get(key) : undefined;
     const target = rule ? ruleTarget(rule) : null;
+    // An income rule (learned from money in, e.g. a refund) never turns a
+    // purchase at the same merchant into negative income.
+    if (target && !target.ignore && target.section === "INCOME" && Number(t.amount) < 0) return [];
     return rule && target ? [{ t, key, rule, target }] : [];
   });
   if (withRule.length === 0) return 0;
