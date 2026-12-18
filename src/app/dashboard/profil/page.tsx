@@ -16,6 +16,10 @@ import { BankSettings } from "@/components/bank/BankSettings";
 import { ConsentHint } from "@/components/bank/ConsentHint";
 import { loadConsentAttention } from "@/lib/bank/attention";
 import { pushConfig } from "@/lib/push/config";
+import { prisma } from "@/lib/prisma";
+import { getActiveHousehold } from "@/lib/household";
+import { loadStartSettings } from "@/lib/budget-start-db";
+import { BudgetStartRow } from "@/components/budget/BudgetStartRow";
 
 export default async function ProfilPage() {
   const session = await auth();
@@ -24,7 +28,12 @@ export default async function ProfilPage() {
   // Kostet keine eigene Abfrage – siehe getSessionUser.
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const [bank, attention] = await Promise.all([loadBankStatus(), loadConsentAttention()]);
+  const household = await getActiveHousehold(session.user.id);
+  const [bank, attention, startSettings] = await Promise.all([
+    loadBankStatus(),
+    loadConsentAttention(),
+    loadStartSettings(prisma, household.id),
+  ]);
 
   // Ablaufdatum eines Gast-Kontos. Bewusst hier formatiert und als Text
   // weitergegeben: Der Server kennt die Zeitzone, der Client würde beim
@@ -70,6 +79,11 @@ export default async function ProfilPage() {
           Standardplan
           <span className="block truncate text-caption text-muted">Für den ersten Monat und Neustarts</span>
         </LinkRow>
+        <BudgetStartRow
+          start={startSettings.start}
+          options={startSettings.options}
+          readOnly={household.role === "VIEWER"}
+        />
       </LinkRows>
 
       {bank.enabled && (

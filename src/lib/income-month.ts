@@ -10,6 +10,8 @@
 import { AutoReason, Prisma, Section, type PrismaClient } from "@prisma/client";
 
 import { planStart } from "@/lib/auto-categorize";
+import { isBeforeStart, laterDate, monthStartDate } from "@/lib/budget-start";
+import { loadBudgetStart } from "@/lib/budget-start-db";
 import { bookingMonth, countsFor, ruleMonth, type CountingTx } from "@/lib/entry-links";
 import { nextMonth, type EntryCandidate, type TxFacts, type YearMonth } from "@/lib/entry-match";
 import { merchantKey } from "@/lib/transaction-rules";
@@ -70,7 +72,11 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
   const plans = new Map(real.map((m) => [ymKey({ year: m.year!, month: m.month! }), { id: m.id, entries: m.entries.map(candidate) }]));
   const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
   const offsetOf = new Map(rules.map((r) => [r.id, r.monthOffset]));
-  const start = planStart(real.map((m) => ({ year: m.year!, month: m.month! })));
+  const budgetStart = await loadBudgetStart(db, householdId);
+  const start = laterDate(
+    planStart(real.map((m) => ({ year: m.year!, month: m.month! }))),
+    budgetStart ? monthStartDate(budgetStart) : null,
+  );
 
   const facts = (t: (typeof income)[number]): Facts => ({
     id: t.id,
@@ -84,7 +90,9 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
   for (const t of income) incomeOf.set(t.monthId!, [...(incomeOf.get(t.monthId!) ?? []), facts(t)]);
 
   const counting = (tx: CountingTx): YearMonth => {
-    const booked = plans.get(ymKey(bookingMonth(tx.bookingDate)));
+    // A month before the start point is history: it waits for nothing.
+    const bookedIn = bookingMonth(tx.bookingDate);
+    const booked = isBeforeStart(bookedIn, budgetStart) ? undefined : plans.get(ymKey(bookedIn));
     const following = plans.get(ymKey(nextMonth(bookingMonth(tx.bookingDate))));
     return countsFor(tx, {
       next: following?.entries ?? template,
@@ -114,6 +122,8 @@ export async function recountIncome(db: Db, householdId: string): Promise<number
       continue;
     }
     if (targetMonth?.id === t.monthId) continue;
+    // History before the start point stays where it is.
+    if (isBeforeStart(target, budgetStart)) continue;
 
     const res = await db.transaction.updateMany({
       // Re-check: still automatic and where we found it.

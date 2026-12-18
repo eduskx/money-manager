@@ -20,6 +20,8 @@ import { matchPlan, planStart, type PlanEntry } from "@/lib/auto-categorize";
 import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { loadCountingMonth } from "@/lib/entry-links";
+import { laterDate, monthStartDate } from "@/lib/budget-start";
+import { loadBudgetStart } from "@/lib/budget-start-db";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -55,7 +57,11 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   // The month a booking counts for: rent paid early belongs to the month it
   // is due in (entry-links.ts), else the booking month.
   const countingMonth = await loadCountingMonth(db, householdId, rows.map((r) => r.bookingDate));
-  const start = planStart(months.map((m) => ({ year: m.year!, month: m.month! })));
+  const budgetStart = await loadBudgetStart(db, householdId);
+  const start = laterDate(
+    planStart(months.map((m) => ({ year: m.year!, month: m.month! }))),
+    budgetStart ? monthStartDate(budgetStart) : null,
+  );
   const monthByKey = new Map(
     months.map((m) => [
       `${m.year}-${m.month}`,

@@ -27,6 +27,8 @@ import {
 } from "@/lib/import";
 import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
+import { isBeforeStart } from "@/lib/budget-start";
+import { loadBudgetStart } from "@/lib/budget-start-db";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
 import { recountIncome } from "@/lib/income-month";
@@ -268,6 +270,7 @@ export async function applyRules(
 
   // One query for every month the matches fall into.
   const wanted = new Map(matched.map((m) => [`${m.year}-${m.month}`, m]));
+  const start = await loadBudgetStart(db, householdId);
   const months = await db.month.findMany({
     where: {
       householdId,
@@ -284,6 +287,8 @@ export async function applyRules(
   for (const m of matched) {
     const month = monthByKey.get(`${m.year}-${m.month}`);
     let data: Prisma.TransactionUncheckedUpdateManyInput;
+    // Before the start point: the automatic step marks it "before the plan".
+    if (isBeforeStart(m, start)) continue;
     if (m.target.ignore) {
       data = { ...assignmentData({ ignored: true }, null), ruleId: m.rule.id };
     } else {

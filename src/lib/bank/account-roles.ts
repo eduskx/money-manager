@@ -12,6 +12,8 @@ import { AutoReason, BankAccountRole, Prisma, Section, type PrismaClient } from 
 
 import { loadCountingMonth } from "@/lib/entry-links";
 import { memberOf } from "@/lib/household";
+import { isBeforeStart } from "@/lib/budget-start";
+import { loadBudgetStart } from "@/lib/budget-start-db";
 import { merchantKey } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { isSuggestedSavings, normalizeIban } from "@/lib/bank/roles";
@@ -115,10 +117,13 @@ export async function applyAccountRoles(db: Db, householdId: string): Promise<nu
     select: { id: true, year: true, month: true },
   });
   const monthIdOf = new Map(months.map((m) => [`${m.year}-${m.month}`, m.id]));
+  const start = await loadBudgetStart(db, householdId);
   for (const t of transfers) {
     const amount = Number(t.amount);
     const section = amount < 0 ? Section.RUECKLAGE : Section.INCOME;
     const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount });
+    // Before the start point: history stays as it is, the inbox handles the rest.
+    if (isBeforeStart(counts, start)) continue;
     const monthId = monthIdOf.get(`${counts.year}-${counts.month}`) ?? null;
     const res = await db.transaction.updateMany({
       where: { id: t.id, householdId },

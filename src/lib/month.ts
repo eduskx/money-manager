@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import { Prisma, Section } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
 
 // ---------------------------------------------------------------------------
 // Beträge parsen
@@ -449,6 +450,10 @@ export type MonthComputation = Totals & {
   carryFrom: { year: number; month: number } | null;
   /** The carry comes from what really happened in carryFrom (bank data), not its plan. */
   carryIsActual: boolean;
+  /** The carry is the opening balance of the household's start point. */
+  carryIsOpening: boolean;
+  /** Before the start point: nothing of it carries into the start month. */
+  beforeStart: boolean;
 };
 
 /** Actual money of a month ("Ist"), positive per section. */
@@ -486,6 +491,7 @@ export function computeChain(
     actuals?: ChainActuals | null;
   }[],
   carryOver = true,
+  start: BudgetStart | null = null,
 ): Map<string, MonthComputation> {
   const sorted = [...months].sort(
     (a, b) => a.year - b.year || a.month - b.month,
@@ -494,11 +500,17 @@ export function computeChain(
   const result = new Map<string, MonthComputation>();
   let prev: { year: number; month: number; carryOut: number; fromActual: boolean } | null = null;
 
+  let opened = false;
   for (const m of sorted) {
     const base = computeTotals(m.entries, m.limits);
-    const previous = prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
-    const hasPrev: boolean = carryOver && previous !== null;
-    const carry: number = hasPrev && previous !== null ? previous.carryOut : 0;
+    const beforeStart = isBeforeStart(m, start);
+    // The first month from the start point on begins with the opening
+    // balance instead of a carry: earlier months are history.
+    const isOpening = start !== null && !beforeStart && !opened;
+    if (isOpening) opened = true;
+    const previous = isOpening ? null : prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
+    const hasPrev: boolean = isOpening || (carryOver && previous !== null);
+    const carry: number = isOpening ? (start?.opening ?? 0) : hasPrev && previous !== null ? previous.carryOut : 0;
 
     const income = base.income + carry;
     const restbetrag = income - base.ausgaben - base.ruecklagen;
@@ -514,6 +526,8 @@ export function computeChain(
           ? { year: previous.year, month: previous.month }
           : null,
       carryIsActual: hasPrev && previous !== null && previous.fromActual,
+      carryIsOpening: isOpening,
+      beforeStart,
     });
 
     const a = m.actuals;
@@ -534,13 +548,19 @@ export async function loadMonthChain(
   carryOver = true,
   now: Date = new Date(),
 ): Promise<Map<string, MonthComputation>> {
-  const months = await prisma.month.findMany({
-    where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
-    include: {
-      entries: true,
-      columns: { where: { budgetLimit: { not: null } }, select: { id: true, budgetLimit: true } },
-    },
-  });
+  const [months, household] = await Promise.all([
+    prisma.month.findMany({
+      where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
+      include: {
+        entries: true,
+        columns: { where: { budgetLimit: { not: null } }, select: { id: true, budgetLimit: true } },
+      },
+    }),
+    prisma.household.findUnique({
+      where: { id: householdId },
+      select: { startYear: true, startMonth: true, openingBalance: true },
+    }),
+  ]);
   const actuals = await loadClosedActuals(
     householdId,
     months.filter((m) => isClosedMonth(m.year as number, m.month as number, now)).map((m) => m.id),
@@ -561,6 +581,7 @@ export async function loadMonthChain(
       actuals: actuals.get(m.id) ?? null,
     })),
     carryOver,
+    household ? budgetStartOf(household) : null,
   );
 }
 
