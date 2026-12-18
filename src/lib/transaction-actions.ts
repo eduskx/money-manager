@@ -16,8 +16,16 @@ import { auth } from "@/auth";
 import { getActiveHousehold, type HouseholdAccess } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { ImportFormatError, MAX_IMPORT_BYTES } from "@/lib/import";
+import { prisma } from "@/lib/prisma";
+import { MAX_SPLIT_PARTS } from "@/lib/split";
+import {
+  splitTransaction as split,
+  unsplitTransaction as unsplit,
+  type SplitResult,
+} from "@/lib/transaction-split";
 import {
   assignTransaction as assign,
+  categorizeInbox,
   importStatement,
   unassignTransaction as unassign,
   type AssignResult,
@@ -114,4 +122,45 @@ export async function unassignTransaction(transactionId: string): Promise<void> 
   const ctx = await requireEditor();
   if (!ctx || typeof transactionId !== "string") return;
   if (await unassign(ctx.household.id, transactionId)) revalidateDashboard();
+}
+
+// ---------------------------------------------------------------------------
+// Split across categories
+// ---------------------------------------------------------------------------
+
+const SplitInput = z.object({
+  transactionId: z.string().min(1).max(64),
+  month: z.object({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }),
+  parts: z
+    .array(
+      z.object({
+        target: z.discriminatedUnion("kind", [
+          z.object({ kind: z.literal("column"), columnId: z.string().min(1).max(64) }),
+          z.object({ kind: z.literal("section"), section: z.enum(["INCOME", "RUECKLAGE"]) }),
+        ]),
+        cents: z.number().int().positive().max(1_000_000_000),
+      }),
+    )
+    .max(MAX_SPLIT_PARTS),
+});
+
+export type SplitInput = z.input<typeof SplitInput>;
+
+export async function splitTransaction(input: SplitInput): Promise<SplitResult> {
+  const ctx = await requireEditor();
+  if (!ctx) return { ok: false, reason: "not-found" };
+  const parsed = SplitInput.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "not-positive" };
+  const result = await split({ householdId: ctx.household.id, ...parsed.data });
+  if (result.ok) revalidateDashboard();
+  return result;
+}
+
+export async function unsplitTransaction(transactionId: string): Promise<void> {
+  const ctx = await requireEditor();
+  if (!ctx || typeof transactionId !== "string") return;
+  if (await unsplit(ctx.household.id, transactionId)) {
+    await categorizeInbox(prisma, ctx.household.id);
+    revalidateDashboard();
+  }
 }

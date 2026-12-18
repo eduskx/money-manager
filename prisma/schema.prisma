@@ -308,6 +308,8 @@ enum TransactionSource {
   PAYPAL
   // Fetched from the bank through Enable Banking (session 8).
   BANK_SYNC
+  // One part of a transaction split across categories (see splitFromId).
+  SPLIT
 }
 
 // What a transaction means for the budget (see src/lib/import/types.ts).
@@ -386,12 +388,20 @@ model Transaction {
   matchedTo   Transaction? @relation("TransactionMatch", fields: [matchedToId], references: [id], onDelete: SetNull)
   matchedFrom Transaction? @relation("TransactionMatch")
 
+  // A part of a split transaction (source SPLIT): it carries its own share
+  // and assignment and counts like any transaction. The split original is
+  // ignored, so the money counts once. Unsplitting deletes the parts.
+  splitFromId String?
+  splitFrom   Transaction?  @relation("TransactionSplit", fields: [splitFromId], references: [id], onDelete: Cascade)
+  splitParts  Transaction[] @relation("TransactionSplit")
+
   @@unique([householdId, externalId])
   @@index([householdId, bookingDate])
   @@index([monthId])
   @@index([columnId])
   @@index([ruleId])
   @@index([entryId])
+  @@index([splitFromId])
 }
 
 // Merchants the optional Claude step was already asked about (see

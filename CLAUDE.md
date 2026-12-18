@@ -394,6 +394,28 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   „Alle N"). Without any transactions Start stays plan-only (Einnahmen ·
   Ausgegeben · Verplant). The guest seed sets due days on its Fixkosten.
 
+**Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
+- **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,
+  filters in `search-filters.ts`, UI `SearchControls`): text in
+  counterparty/purpose/booking text or an exact amount ("13,99"), type,
+  category (by name, columns are per month), period. Filters live in the
+  URL; results grouped by the month they count for, at most 200 rows. The
+  tab shows a search field linking there.
+- **Split** (`split.ts` pure, `transaction-split.ts` DB, `SplitSheet`):
+  parts are own transactions (`source = SPLIT`, `splitFromId`, externalId
+  `split:<id>:<n>`) with share + assignment in one month; the original is
+  `ignored` and listed with "Aufgeteilt: …" (parts hidden from lists and
+  search, `splitFromId: null`). So actuals, links and the carry chain need
+  no special case. Assign/unassign and PayPal pairing skip split originals;
+  a part never learns a rule. Undo deletes the parts, the original goes
+  back to the inbox and `categorizeInbox` runs.
+- **Subscriptions** (`subscriptions.ts` pure, `loadSubscriptions`,
+  `/dashboard/umsaetze/abos`, `SubscriptionTile` under the month list):
+  derived on the fly, nothing stored. Monthly = 3 charges in a row 24–38
+  days apart, yearly = 2 charges 340–390 days apart, similar amount
+  (±max(1 €, 20/25 %)), still running (45/400 days). Shows next date and
+  the latest price change. Outgoing EUR only, transfers (ignored) left out.
+
 **Reconciliation (session 9, `src/lib/reconcile.ts` pure,
 `src/lib/transaction-reconcile.ts` DB)** — runs inside `insertTransactions`,
 so CSV import and bank sync both get it.
@@ -679,6 +701,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, CSV-Import, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
+| `/dashboard/umsaetze/suche` | Suche über alle Monate (`?q=&typ=&kat=&zeit=`) |
+| `/dashboard/umsaetze/abos` | Abos & Verträge (erkannt aus den Umsätzen) |
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |

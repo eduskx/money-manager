@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { ColumnOption, ManualChoice } from "@/lib/transactions";
+import type { ColumnOption, ManualChoice, SplitPartView } from "@/lib/transactions";
 import { Button, Chip, SegmentedControl, Sheet } from "@/components/ui";
 
 import { formatDay, formatMonth, formatSigned } from "./labels";
@@ -19,6 +19,8 @@ export type AssignTarget = {
   columns: ColumnOption[] | null;
   /** Assigned already: offers "back to the inbox". */
   assigned: boolean;
+  /** Parts, when it is split (the list then opens the split sheet). */
+  split?: SplitPartView[] | null;
 };
 
 function nextMonth(year: number, month: number) {
@@ -35,12 +37,15 @@ export function AssignSheet({
   onClose,
   onChoose,
   onUnassign,
+  onSplit,
   busy,
 }: {
   target: AssignTarget | null;
   onClose: () => void;
   onChoose: (choice: ManualChoice, month: { year: number; month: number }) => void;
   onUnassign: () => void;
+  /** Opens the split sheet for this transaction in this month. */
+  onSplit: (month: { year: number; month: number }, columns: ColumnOption[] | null) => void;
   busy: boolean;
 }) {
   const [shift, setShift] = useState<"same" | "next">("same");
@@ -82,7 +87,7 @@ export function AssignSheet({
               </div>
             ) : (
               <p className="mx-1 mt-2 text-callout text-muted">
-                {formatMonth(month.year, month.month)} hat keine Ausgaben-Spalten.
+                {formatMonth(month.year, month.month)} hat keine Kategorien.
               </p>
             )}
           </fieldset>
@@ -93,6 +98,7 @@ export function AssignSheet({
               <Chip onClick={() => onChoose({ kind: "section", section: "INCOME" }, month)}>Einnahme</Chip>
               <Chip onClick={() => onChoose({ kind: "section", section: "RUECKLAGE" }, month)}>Rücklage</Chip>
               <Chip onClick={() => onChoose({ kind: "ignore" }, month)}>Ignorieren</Chip>
+              <Chip onClick={() => onSplit(month, columns)}>Aufteilen …</Chip>
             </div>
           </fieldset>
 

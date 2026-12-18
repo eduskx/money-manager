@@ -10,6 +10,7 @@ export const SOURCE_LABEL: Record<TransactionSource, string> = {
   DKB_CARD: "DKB Kreditkarte",
   PAYPAL: "PayPal",
   BANK_SYNC: "Bank",
+  SPLIT: "Aufgeteilt",
 };
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -48,4 +49,11 @@ export function formatSigned(amount: number, currency: string): string {
   const abs = new Intl.NumberFormat("de-DE", { style: "currency", currency }).format(Math.abs(amount));
   if (amount === 0) return abs;
   return amount > 0 ? `+${abs}` : `−${abs}`;
+}
+
+const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+
+/** Cents → "13,99 €". */
+export function formatCents(cents: number): string {
+  return euro.format(cents / 100);
 }
