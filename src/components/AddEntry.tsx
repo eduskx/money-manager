@@ -1,16 +1,18 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, useTransition, type KeyboardEvent } from "react";
 import type { Section } from "@prisma/client";
 import { addEntry } from "@/lib/actions";
-import { IconPlus } from "@/components/icons";
+import { isNewEntryReady } from "@/lib/new-entry";
+import { IconCheck } from "@/components/icons";
 
-// Formular zum Anlegen einer neuen Zeile in einem Abschnitt. Nach dem Speichern
-// wird das Formular geleert – der Fokus wandert aber bewusst NICHT ins nächste
-// Feld: Der Cursor soll nach dem Anlegen nichts Neues anvisieren.
+// Row for a new entry at the end of a sheet (Edu's pick A, 2026-12-18): two
+// visible fields "Name" and "Betrag", no plus button. The round confirm check
+// only appears once both are filled, because an always-visible "+" next to an
+// empty row was tapped first and then again (seen in a real test).
+// Enter saves too; with a field still empty it moves there instead.
 //
-// `columnId` wird nur bei Ausgaben gesetzt – dort gehört jede Zeile in eine
-// konkrete (frei benannte) Spalte.
+// `columnId` is only set for expenses: each such entry belongs to one column.
 export function AddEntry({
   monthId,
   section,
@@ -20,44 +22,81 @@ export function AddEntry({
   section: Section;
   columnId?: string | null;
 }) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const focusSurface = "focus:bg-surface";
+  const [label, setLabel] = useState("");
+  const [amount, setAmount] = useState("");
+  const [pending, startTransition] = useTransition();
+  const labelRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const ready = isNewEntryReady(label, amount);
 
-  async function action(formData: FormData) {
-    await addEntry(formData);
-    formRef.current?.reset();
+  function save() {
+    if (!ready || pending) return;
+    const data = new FormData();
+    data.set("monthId", monthId);
+    data.set("section", section);
+    if (columnId) data.set("columnId", columnId);
+    data.set("label", label.trim());
+    data.set("amount", amount);
+    startTransition(async () => {
+      await addEntry(data);
+      // Fields are controlled, so they are cleared here. Focus deliberately
+      // stays where it is: on a phone the keyboard should not jump back up.
+      setLabel("");
+      setAmount("");
+    });
   }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (ready) return save();
+    if (!label.trim()) labelRef.current?.focus();
+    else amountRef.current?.focus();
+  }
+
+  const field =
+    "min-w-0 rounded-field border border-transparent bg-sunken px-3 py-2.5 text-body text-ink outline-none transition-colors duration-(--motion-fast) placeholder:text-faint focus:border-accent focus:bg-surface";
 
   return (
     <form
-      ref={formRef}
-      action={action}
-      className="mt-1 flex min-w-0 items-center gap-1 border-t border-dashed border-line pt-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+      aria-label="Neuer Eintrag"
+      className="mt-2 flex min-w-0 items-center gap-2 border-t border-dashed border-line pt-3"
     >
-      <input type="hidden" name="monthId" value={monthId} />
-      <input type="hidden" name="section" value={section} />
-      {columnId && <input type="hidden" name="columnId" value={columnId} />}
       <input
-        name="label"
-        required
-        placeholder="Neuer Eintrag"
-        aria-label="Bezeichnung der neuen Zeile"
-        className={`min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent ${focusSurface}`}
+        ref={labelRef}
+        value={label}
+        onChange={(event) => setLabel(event.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder="Name"
+        aria-label="Name des neuen Eintrags"
+        enterKeyHint="next"
+        className={`${field} flex-1`}
       />
       <input
-        name="amount"
+        ref={amountRef}
+        value={amount}
+        onChange={(event) => setAmount(event.target.value)}
+        onKeyDown={onKeyDown}
         inputMode="text"
-        placeholder="0,00"
-        aria-label="Betrag der neuen Zeile (Rechenformeln wie =60+30 erlaubt)"
-        className={`w-20 shrink-0 rounded-md border border-transparent bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none placeholder:text-faint focus:border-accent ${focusSurface}`}
+        placeholder="Betrag"
+        aria-label="Betrag des neuen Eintrags (Rechenformeln wie =60+30 erlaubt)"
+        enterKeyHint="done"
+        className={`${field} w-24 shrink-0 text-right tabular-nums`}
       />
-      <button
-        type="submit"
-        aria-label="Zeile hinzufügen"
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-accent transition hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      >
-        <IconPlus />
-      </button>
+      {ready && (
+        <button
+          type="submit"
+          disabled={pending}
+          aria-label="Eintrag anlegen"
+          className="inline-flex h-11 w-11 shrink-0 animate-fade-in items-center justify-center rounded-full bg-accent text-on-accent shadow-float transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+        >
+          <IconCheck className="h-5 w-5" />
+        </button>
+      )}
     </form>
   );
 }

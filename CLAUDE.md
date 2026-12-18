@@ -590,6 +590,10 @@ so CSV import and bank sync both get it.
     Neue umbenennbare Namen IMMER darüber lösen, nicht neu bauen.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
   Konto", „Neuer Block"), benannt wird danach per Stift. Kein Namensfeld vorab.
+- **Neuer Eintrag** (`AddEntry`, Edu's pick A 2026-12-18): two visible
+  fields „Name" + „Betrag", no plus button; the round check appears only
+  once both are filled (`isNewEntryReady` in `new-entry.ts`), Enter saves or
+  jumps to the empty field.
 - **Nichts klappt mehr:** Budget und Sparkonten bestehen aus Kacheln mit
   Sheets. Der frühere Klapp-Hook `useCollapse` (localStorage `collapse:…`) ist
   seit Session 7 entfernt; alte Schlüssel im Browser sind harmlos.
