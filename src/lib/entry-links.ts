@@ -5,11 +5,12 @@
 // of times: it only links what is unlinked and drops links that no longer
 // fit (the transaction moved to another month or column).
 
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma, Section, type PrismaClient } from "@prisma/client";
 
 import {
   addMonths,
   earlyEntry,
+  isEarlyIncome,
   nextMonth,
   pickEntry,
   type EntryCandidate,
@@ -46,62 +47,116 @@ function candidate(e: EntryRow): EntryCandidate {
   return { ...e, amount: Number(e.amount) };
 }
 
-export type CountingTx = TxFacts & { bookingDate: Date };
+export type CountingTx = TxFacts & { bookingDate: Date; /** Left out of its own month's income. */ id?: string };
+
+/** What a month offers to decide where a booking counts. */
+export type CountingPlan = {
+  /** Entries of the month after the booking (or the Vorlage): due-day entries and income. */
+  next: readonly EntryCandidate[];
+  /** Income entries of the booking month; empty when that month does not exist. */
+  bookingIncome: readonly EntryCandidate[];
+  /** Income already counted in the booking month. */
+  otherIncome: readonly (TxFacts & { id: string })[];
+};
 
 /**
- * Builds a function that names the month a booking counts for: the month
- * after the booking when it pays an entry of that month early (see
- * EARLY_DAYS), else the booking month. A next month that does not exist
- * yet is judged by the Vorlage, so January's rent booked on 30.12 waits in
- * the inbox for January instead of landing in December.
+ * The month a booking counts for, from its plan context: the next month
+ * when it pays a due-day entry of that month early (rent on 30.12) or is
+ * month-end income that month plans (salary on the 30th), else the booking
+ * month. Pure: recountIncome feeds it its own running state.
+ */
+export function countsFor(tx: CountingTx, plan: CountingPlan): YearMonth {
+  const booked = bookingMonth(tx.bookingDate);
+  if (earlyEntry(tx, plan.next)) return nextMonth(booked);
+  const others = plan.otherIncome.filter((o) => o.id !== tx.id);
+  return isEarlyIncome(tx, plan.next, plan.bookingIncome, others) ? nextMonth(booked) : booked;
+}
+
+const countingEntryWhere = {
+  OR: [{ dueDay: { not: null } }, { section: Section.INCOME }],
+} satisfies Prisma.EntryWhereInput;
+
+/**
+ * Builds a function that names the month a booking counts for (countsFor).
+ * A next month that does not exist yet is judged by the Vorlage, so
+ * January's rent booked on 30.12 waits in the inbox for January instead of
+ * landing in December.
  */
 export async function loadCountingMonth(
   db: Db,
   householdId: string,
   bookingDates: readonly Date[],
 ): Promise<(tx: CountingTx) => YearMonth> {
-  const next = new Map(bookingDates.map((d) => {
-    const ym = nextMonth(bookingMonth(d));
-    return [ymKey(ym), ym];
-  }));
+  const wanted = new Map<string, YearMonth>();
+  for (const d of bookingDates) {
+    for (const ym of [bookingMonth(d), nextMonth(bookingMonth(d))]) wanted.set(ymKey(ym), ym);
+  }
   const months =
-    next.size === 0
+    wanted.size === 0
       ? []
       : await db.month.findMany({
-          where: { householdId, OR: [{ isTemplate: true }, ...next.values()] },
-          select: { isTemplate: true, year: true, month: true, entries: { where: { dueDay: { not: null } }, select: entrySelect } },
+          where: { householdId, OR: [{ isTemplate: true }, ...wanted.values()] },
+          select: {
+            id: true,
+            isTemplate: true,
+            year: true,
+            month: true,
+            entries: { where: countingEntryWhere, select: entrySelect },
+          },
+        });
+  const real = months.filter((m) => !m.isTemplate);
+  const income =
+    real.length === 0
+      ? []
+      : await db.transaction.findMany({
+          where: { householdId, ignored: false, section: Section.INCOME, monthId: { in: real.map((m) => m.id) } },
+          select: { id: true, monthId: true, counterparty: true, purpose: true, amount: true },
         });
   const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
-  const byKey = new Map(
-    months.filter((m) => !m.isTemplate).map((m) => [`${m.year}-${m.month}`, m.entries.map(candidate)]),
-  );
+  const byKey = new Map(real.map((m) => [`${m.year}-${m.month}`, m]));
 
   return (tx) => {
-    const booked = bookingMonth(tx.bookingDate);
-    const following = nextMonth(booked);
-    const entries = byKey.get(ymKey(following)) ?? template;
-    return earlyEntry(tx, entries) ? following : booked;
+    const booked = byKey.get(ymKey(bookingMonth(tx.bookingDate)));
+    const following = byKey.get(ymKey(nextMonth(bookingMonth(tx.bookingDate))));
+    return countsFor(tx, {
+      next: following ? following.entries.map(candidate) : template,
+      bookingIncome: booked ? booked.entries.filter((e) => e.section === Section.INCOME).map(candidate) : [],
+      otherIncome: booked ? income.filter((t) => t.monthId === booked.id).map(incomeFacts) : [],
+    });
   };
+}
+
+function incomeFacts(t: { id: string; counterparty: string | null; purpose: string | null; amount: Prisma.Decimal }) {
+  return { id: t.id, key: merchantKey(t.counterparty, t.purpose), counterparty: t.counterparty, purpose: t.purpose, amount: Number(t.amount) };
 }
 
 /**
  * The month a rule puts a booking in: the rule's offset (salary for the
- * next month, only from the 15th on), else the counting month.
+ * next month, only from the 15th on; −1 = always the booking month, learned
+ * when someone kept month-end income in its month), else the counting month.
  */
 export function ruleMonth(
   monthOffset: number,
   tx: CountingTx,
   countingMonth: (tx: CountingTx) => YearMonth,
 ): YearMonth {
+  if (monthOffset < 0) return bookingMonth(tx.bookingDate);
   if (monthOffset > 0 && tx.bookingDate.getUTCDate() >= OFFSET_FROM_DAY) {
     return addMonths(bookingMonth(tx.bookingDate), monthOffset);
   }
   return countingMonth(tx);
 }
 
-/** Offset to learn from a manual income assignment: 1 for "next month", else 0. */
-export function learnedOffset(bookingDate: Date, chosen: YearMonth): number {
-  return ymKey(nextMonth(bookingMonth(bookingDate))) === ymKey(chosen) ? 1 : 0;
+/**
+ * Offset to learn from a manual income assignment: 1 for "next month", −1
+ * for keeping it in its booking month although it would count for the next
+ * (paid on the 28th for the same month), else 0.
+ */
+export function learnedOffset(bookingDate: Date, chosen: YearMonth, counting: YearMonth): number {
+  const booked = bookingMonth(bookingDate);
+  if (ymKey(nextMonth(booked)) === ymKey(chosen)) return 1;
+  if (ymKey(booked) === ymKey(chosen) && ymKey(counting) !== ymKey(booked)) return -1;
+  return 0;
 }
 
 /**

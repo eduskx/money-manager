@@ -374,6 +374,15 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - `CategoryRule.monthOffset`: income assigned by hand to the next month
   learns offset 1; the rule applies it only from the 15th on (a late payment
   on the 3rd stays in its month).
+- **Month-end income counts for the next month** (Edu, 2026-12-18,
+  `isEarlyIncome`): money in during the last `EARLY_DAYS` days that the
+  next month plans (key/label, or amount ±10 % from 300 €) counts there,
+  unless the booking month still waits for it (a fitting income entry not
+  yet covered by its other income). Keeping such income in its month by
+  hand learns `monthOffset = -1` (always the booking month).
+  `recountIncome` (`income-month.ts`, first step of `categorizeInbox`)
+  re-places rule/automatic income oldest first and frees "before the plan"
+  income that now counts for a plan month; manual decisions never move.
 - `entryStatus` (paid / partial / open / overdue; overdue only with a due
   day) and `openAmount`. `EntryView.paid` = linked money (`loadMonthView`).
 - **UI (session A2, Edu chose variant C, 2026-12-17):** `EntryStatusPill`
