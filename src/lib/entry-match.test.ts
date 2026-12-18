@@ -5,6 +5,8 @@ import {
   dueDate,
   earlyEntry,
   isEarlyIncome,
+  isEarlyReserve,
+  namedMonth,
   entryStatus,
   isEarlyFor,
   openAmount,
@@ -88,6 +90,24 @@ describe("pickEntry", () => {
     expect(pickEntry(tx, [a, b], new Map([["a", 850]]))?.entry.id).toBe("b");
   });
 
+  it("gives a second booking of a paid merchant to the open entry that fits it", () => {
+    const income = (over: Partial<EntryCandidate> & { id: string }) => entry({ section: "INCOME", columnId: null, ...over });
+    const salary = income({ id: "s", label: "Gehalt", amount: 2145.64, matchKey: "factory innovations" });
+    const expenses = income({ id: "e", label: "Edenred Ersatz", amount: 50 });
+    const refund = { key: "factory innovations", counterparty: "Factory Innovations GmbH", purpose: "Private Auslage / Rewe", amount: 50 };
+    // Salary not there yet: the employer's money pays the salary entry.
+    expect(pickEntry(refund, [salary, expenses], none)?.entry.id).toBe("s");
+    // Salary paid: the 50 € go to the open entry with that amount.
+    expect(pickEntry(refund, [salary, expenses], new Map([["s", 2145.64]]))).toEqual({ entry: expenses, by: "amount" });
+
+    const buffer = income({ id: "p", label: "Puffer", amount: 100, matchKey: "eduard lisovskij" });
+    const xmas = income({ id: "x", label: "Für Weihnachten", amount: 700 });
+    const back = { key: "eduard lisovskij", counterparty: "Eduard Lisovskij", purpose: null, amount: 700 };
+    expect(pickEntry(back, [buffer, xmas], new Map([["p", 100]]))?.entry.id).toBe("x");
+    // Nothing else fits: the merchant's entry takes it after all.
+    expect(pickEntry({ ...back, amount: 40 }, [buffer, xmas], new Map([["p", 100]]))?.entry.id).toBe("p");
+  });
+
   it("matches income only with income entries", () => {
     const salary = entry({ id: "s", section: "INCOME", columnId: null, label: "Gehalt", amount: 2800 });
     const tx = { key: "firma", counterparty: "Firma", purpose: "Gehalt", amount: 2812 };
@@ -154,5 +174,40 @@ describe("isEarlyIncome", () => {
     // Small amounts move only by label or key, never by amount.
     const small = { key: "x", counterparty: "X", purpose: null, amount: 50 };
     expect(isEarlyIncome({ ...small, bookingDate: d("2026-11-30") }, [gehalt("dec", 50)], [], [])).toBe(false);
+  });
+});
+
+describe("namedMonth", () => {
+  it("keeps a transfer in the month its purpose names", () => {
+    expect(namedMonth("Puffer 2 Oktober", d("2026-10-29"))).toEqual({ year: 2026, month: 10 });
+    expect(namedMonth("Puffer November", d("2026-11-17"))).toEqual({ year: 2026, month: 11 });
+  });
+
+  it("names the next month only in the last days of a month", () => {
+    expect(namedMonth("Miete Januar", d("2026-12-29"))).toEqual({ year: 2027, month: 1 });
+    expect(namedMonth("Miete Januar", d("2026-12-10"))).toBeNull();
+  });
+
+  it("ignores numbers, other months and several names", () => {
+    expect(namedMonth("Lohn - Gehalt Abrechnung 10/2026", d("2026-10-30"))).toBeNull();
+    expect(namedMonth("Urlaub August", d("2026-10-29"))).toBeNull();
+    expect(namedMonth("Oktober und November", d("2026-10-29"))).toBeNull();
+    expect(namedMonth(null, d("2026-10-29"))).toBeNull();
+  });
+});
+
+describe("isEarlyReserve", () => {
+  const reserve = entry({ id: "r", section: "RUECKLAGE", columnId: null, label: "Weihnachten", amount: 850 });
+  const tx = { key: "eduard lisovskij", counterparty: "Eduard Lisovskij", purpose: "Weihnachten", amount: -700 };
+
+  it("counts a month-end transfer for next month's reserve", () => {
+    expect(isEarlyReserve({ ...tx, bookingDate: d("2026-10-30") }, [reserve], [])).toBe(true);
+  });
+
+  it("not mid-month, not money in, not when the booking month plans it too", () => {
+    expect(isEarlyReserve({ ...tx, bookingDate: d("2026-10-20") }, [reserve], [])).toBe(false);
+    expect(isEarlyReserve({ ...tx, amount: 700, bookingDate: d("2026-10-30") }, [reserve], [])).toBe(false);
+    expect(isEarlyReserve({ ...tx, bookingDate: d("2026-10-30") }, [reserve], [reserve])).toBe(false);
+    expect(isEarlyReserve({ ...tx, purpose: "Urlaub", bookingDate: d("2026-10-30") }, [reserve], [])).toBe(false);
   });
 });

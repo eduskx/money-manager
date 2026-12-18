@@ -16,7 +16,7 @@ type Category = {
   columns: readonly string[];
 };
 
-// Order matters where merchants overlap: "amazon prime" before "amazon".
+// Order matters where merchants overlap: the first list that names a key wins.
 const CATEGORIES: readonly Category[] = [
   {
     merchants: ["amazon prime", "netflix", "spotify", "disney", "dazn", "audible", "youtube", "apple com", "icloud", "wow", "rtl", "joyn", "chatgpt", "openai", "adobe"],
@@ -62,8 +62,11 @@ const CATEGORIES: readonly Category[] = [
     merchants: ["zalando", "h m", "hm", "primark", "about you", "c a", "uniqlo", "deichmann", "zara", "tk maxx"],
     columns: ["kleidung", "shopping", "einkauf"],
   },
+  // Marketplaces (Amazon, eBay, Otto, Temu, AliExpress) are left out on
+  // purpose: they sell everything, from a Prime subscription to a gift, so
+  // their name says nothing about the category (Edu's November, 2026-12-18).
   {
-    merchants: ["amazon", "ikea", "otto", "mediamarkt", "saturn", "ebay", "temu", "aliexpress", "obi", "hornbach", "bauhaus", "toom", "thalia"],
+    merchants: ["ikea", "mediamarkt", "saturn", "obi", "hornbach", "bauhaus", "toom", "thalia"],
     columns: ["shopping", "einkauf", "haushalt"],
   },
 ];

@@ -36,6 +36,11 @@ async function ibansByRole(db: Db, householdId: string) {
   return { budget: of(BankAccountRole.BUDGET), savings: of(BankAccountRole.SAVINGS), unused: of(BankAccountRole.UNUSED) };
 }
 
+/** Normalized IBANs of the household's own savings accounts. */
+export async function ownSavingsIbans(db: Db, householdId: string): Promise<Set<string>> {
+  return new Set((await ibansByRole(db, householdId)).savings);
+}
+
 /**
  * Applies the account roles to the household's transactions. Safe to run
  * any number of times (first step of categorizeInbox):
@@ -101,13 +106,27 @@ export async function applyAccountRoles(db: Db, householdId: string): Promise<nu
         {
           OR: [
             INBOX_WHERE,
-            { autoReason: { in: [AutoReason.PLAN, AutoReason.MERCHANT_LIST, AutoReason.BEFORE_PLAN] } },
+            // TRANSFER too: a transfer follows the current counting rules.
+            {
+              autoReason: {
+                in: [AutoReason.PLAN, AutoReason.MERCHANT_LIST, AutoReason.BEFORE_PLAN, AutoReason.TRANSFER],
+              },
+            },
             { ruleId: { not: null } },
           ],
         },
       ],
     },
-    select: { id: true, bookingDate: true, amount: true, counterparty: true, purpose: true, section: true, monthId: true },
+    select: {
+      id: true,
+      bookingDate: true,
+      amount: true,
+      counterparty: true,
+      purpose: true,
+      section: true,
+      monthId: true,
+      autoReason: true,
+    },
   });
   if (transfers.length === 0) return changed;
 
@@ -118,13 +137,28 @@ export async function applyAccountRoles(db: Db, householdId: string): Promise<nu
   });
   const monthIdOf = new Map(months.map((m) => [`${m.year}-${m.month}`, m.id]));
   const start = await loadBudgetStart(db, householdId);
+  const planMonthIds = new Set(
+    months.filter((m) => !isBeforeStart({ year: m.year!, month: m.month! }, start)).map((m) => m.id),
+  );
   for (const t of transfers) {
     const amount = Number(t.amount);
     const section = amount < 0 ? Section.RUECKLAGE : Section.INCOME;
-    const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount });
-    // Before the start point: history stays as it is, the inbox handles the rest.
-    if (isBeforeStart(counts, start)) continue;
+    const counts = countingMonth({ ...t, key: merchantKey(t.counterparty, t.purpose), amount, ownTransfer: true });
+    if (isBeforeStart(counts, start)) {
+      // History stays as it is; a transfer that now counts before the start
+      // leaves its plan month, the inbox handles the rest.
+      // (Only rows found above: inbox, automatic or rule-placed, never a person's choice.)
+      if (t.autoReason !== AutoReason.BEFORE_PLAN && (t.monthId === null || planMonthIds.has(t.monthId))) {
+        const res = await db.transaction.updateMany({
+          where: { id: t.id, householdId },
+          data: { ignored: true, monthId: null, section: null, columnId: null, ruleId: null, entryId: null, autoReason: AutoReason.BEFORE_PLAN },
+        });
+        changed += res.count;
+      }
+      continue;
+    }
     const monthId = monthIdOf.get(`${counts.year}-${counts.month}`) ?? null;
+    if (t.autoReason === AutoReason.TRANSFER && t.monthId === monthId && t.section === section) continue;
     const res = await db.transaction.updateMany({
       where: { id: t.id, householdId },
       data: monthId

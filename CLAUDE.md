@@ -331,14 +331,25 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   A rule names the column by **name** (columns are per month) and is learned
   from a manual assignment (`learn`, replaces an older rule), then applied to
   the rest of the inbox. Rules only ever touch inbox rows, never a manual
-  decision. Month missing or column renamed → stays in the inbox.
+  decision. Month missing or column renamed → stays in the inbox. An
+  INCOME rule never applies to money out (a rule learned from an Amazon
+  refund must not turn purchases into negative income).
+- **Refunds** (`refunds.ts` pure, `transaction-refunds.ts` DB, step of
+  `categorizeInbox` before the rules): money in that shares an order or
+  invoice number (8+ chars, 6+ digits) with an assigned purchase up to
+  120 days earlier goes to that purchase's month + column
+  (`autoReason = REFUND`). Takes inbox rows and rule/plan-placed income,
+  never a manual decision.
 - **Automatic categorization** (`categorizeInbox` = rules, then
   `autoCategorize` in `transaction-autocat.ts`, pure logic in
   `auto-categorize.ts` + `merchant-categories.ts`): plan entry of the
   booking month (label in counterparty/purpose, else a unique exact amount
   from 10 €; income by label or ±10 % from 300 €), then a built-in list of
   well-known merchants mapped to column-name stems ("rewe" → a column
-  named Essen/Lebensmittel/…, only if exactly one fits). Bookings before
+  named Essen/Lebensmittel/…, only if exactly one fits). Marketplaces
+  (Amazon, eBay, Otto, Temu, AliExpress) are deliberately NOT in the list
+  (they sell every category); `revokeStaleMerchantGuesses` sends guesses
+  the list no longer backs back to the inbox. Bookings before
   the first budget month are ignored as reviewed. Marked in
   `Transaction.autoReason` (PLAN | MERCHANT_LIST | BEFORE_PLAN), shown as
   automatic, cleared by any manual decision. Never learns a rule. Runs
@@ -375,10 +386,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 `src/lib/entry-links.ts` DB)**
 - `Transaction.entryId` = the plan entry it pays (same month, section and
   column). `linkEntries` runs after `categorizeInbox`, PayPal pairing, every
-  manual assignment and the "+" button: drops links that no longer fit, then
-  links by learned key (`Entry.matchKey`), label, else the one entry with
-  this exact amount (from 10 €; income ±10 %). The first still-open entry
-  wins. An entry learns the merchant key from a label match or a manual/rule
+  manual assignment and the "+" button: links EVERY assigned booking afresh,
+  oldest first, by learned key (`Entry.matchKey`), label, else the one entry
+  with this exact amount (from 10 €; income ±10 %). The first still-open
+  entry wins; when every entry of the key is paid, an open entry that names
+  or fits the booking wins (employer's expense refund next to the salary). An entry learns the merchant key from a label match or a manual/rule
   assignment (never from a plan amount guess), and so does the Vorlage entry
   of the same name. `buildCopy` copies `dueDay` + `matchKey`.
 - `Entry.dueDay` (1..31, clamped): a booking 1–`EARLY_DAYS` (5) days before
@@ -386,6 +398,13 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   30.12 → January), by key or label only. A missing next month is judged by
   the Vorlage, so the booking waits in the inbox. Used by rules, autocat,
   manual assignment without a month and the inbox view (`loadCountingMonth`).
+- **Own transfers** (to/from a SAVINGS account): a German month name in the
+  purpose wins ("Puffer 2 Oktober" on 29.10 = October; next month only in
+  the last `EARLY_DAYS`), and money sent in the last `EARLY_DAYS` days for a
+  Rücklage the next month plans (key/label) counts there, unless the
+  booking month plans it too (`namedMonth`, `isEarlyReserve`). TRANSFER rows
+  are re-placed on every run; one that now counts before the start point
+  becomes BEFORE_PLAN.
 - `CategoryRule.monthOffset`: income assigned by hand to the next month
   learns offset 1; the rule applies it only from the 15th on (a late payment
   on the 3rd stays in its month).

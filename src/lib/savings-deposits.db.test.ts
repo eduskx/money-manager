@@ -34,6 +34,8 @@ async function bankTransfer(entry: { id: string; monthId: string }, date: string
       bookingDate: new Date(`${date}T00:00:00Z`),
       amount: new Prisma.Decimal(amount),
       counterparty: "Eigenes Tagesgeld",
+      // Names the reserve, so linkEntries (which links afresh) keeps the link.
+      purpose: "Notgroschen",
       monthId: entry.monthId,
       section: Section.RUECKLAGE,
       entryId: entry.id,

@@ -202,6 +202,7 @@ enum AutoReason {
   BEFORE_PLAN // booked before the first budget month: marked as reviewed
   OWN_ACCOUNT // booked on a bank account that is not part of the budget (savings, unused)
   TRANSFER // a transfer to or from the household's own savings account
+  REFUND // money back that shares an order or invoice number with a purchase: its category
 }
 
 // What a linked bank account is for (Edu, 2026-12-18).
