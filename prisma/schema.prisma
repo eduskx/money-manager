@@ -147,6 +147,7 @@ model Household {
   transactions    Transaction[]
   categoryRules   CategoryRule[]
   merchantGuesses MerchantGuess[]
+  merchantNames   MerchantName[]
   bankConnections BankConnection[]
 }
 
@@ -437,6 +438,23 @@ model MerchantGuess {
   key        String
   columnName String?
   createdAt  DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, key])
+}
+
+// The household's own name for a merchant ("Rewe" instead of "REWE SAGT
+// DANKE 4711"). Display only: rules, matching and the stored bank data keep
+// using the original text. Keyed like the subscriptions, see
+// merchantNameKey() in src/lib/transaction-rules.ts.
+model MerchantName {
+  id        String   @id @default(cuid())
+  key       String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   householdId String
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)

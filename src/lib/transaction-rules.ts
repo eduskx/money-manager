@@ -109,6 +109,47 @@ export function displayName(
 }
 
 /**
+ * Key a household's own merchant name is stored under: the rule key, else
+ * the counterparty alone, so a PayPal debit without a named shop can still
+ * be called "PayPal". The subscriptions group charges by the same key.
+ */
+export function merchantNameKey(
+  counterparty: string | null | undefined,
+  purpose: string | null | undefined,
+): string | null {
+  return merchantKey(counterparty, purpose) ?? normalizeMerchant(counterparty);
+}
+
+/** Own merchant names of a household, by `merchantNameKey`. */
+export type MerchantNames = ReadonlyMap<string, string>;
+
+/** Longest own merchant name. */
+export const MAX_MERCHANT_NAME = 40;
+
+/**
+ * Cleans a typed merchant name: trimmed, inner whitespace collapsed. Null
+ * when nothing is left or it is too long; an empty name means "use the
+ * bank's name again".
+ */
+export function cleanMerchantName(input: string): string | null {
+  const name = input.replace(/\s+/g, " ").trim();
+  return name.length > 0 && name.length <= MAX_MERCHANT_NAME ? name : null;
+}
+
+/**
+ * Title of a transaction: the household's own name for the merchant, else
+ * `displayName`, else the purpose or booking text.
+ */
+export function transactionTitle(
+  t: { counterparty: string | null; purpose: string | null; bookingText: string | null },
+  names: MerchantNames,
+): string {
+  const key = merchantNameKey(t.counterparty, t.purpose);
+  const own = key ? names.get(key) : undefined;
+  return own ?? displayName(t.counterparty, t.purpose) ?? t.purpose ?? t.bookingText ?? "Unbekannt";
+}
+
+/**
  * The column whose typical amount is closest to `amount` (median, compared
  * on a log scale: 5 € vs 50 € is as far as 50 € vs 500 €). Used for the
  * inbox suggestion when the merchant is new: a 4,80 € bakery lands next to

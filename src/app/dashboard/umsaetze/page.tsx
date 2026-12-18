@@ -8,12 +8,13 @@ import { getMonth, isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/li
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { prisma } from "@/lib/prisma";
 import { countRules } from "@/lib/category-rules";
+import { countMerchantNames } from "@/lib/merchant-names";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
 import { loadSubscriptions } from "@/lib/transaction-search";
 import { subscriptionTotals } from "@/lib/subscriptions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSync } from "@/components/bank/BankSync";
-import { IconBank, IconChevronRight, IconList, IconSearch } from "@/components/icons";
+import { IconBank, IconChevronRight, IconList, IconPencil, IconSearch } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { AddTransactionButton } from "@/components/transactions/AddTransactionButton";
@@ -29,7 +30,7 @@ const PREVIEW_ROWS = 4;
 
 // Umsätze tab (layout A, chosen by Edu): the search field, the inbox as one
 // card on a stack, the month's newest transactions with "Alle anzeigen",
-// the subscriptions tile, then bank and rules as rows.
+// the subscriptions tile, then bank, rules and merchant names as rows.
 export default async function UmsaetzePage({
   searchParams,
 }: {
@@ -45,7 +46,7 @@ export default async function UmsaetzePage({
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount, subs] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount, subs, ownNames] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
@@ -56,6 +57,7 @@ export default async function UmsaetzePage({
     canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
     countRules(household.id),
     loadSubscriptions(household.id),
+    countMerchantNames(household.id),
   ]);
   const columns = budgetMonth
     ? await prisma.expenseColumn.findMany({
@@ -195,6 +197,9 @@ export default async function UmsaetzePage({
               ))}
             <LinkRow href="/dashboard/umsaetze/regeln" icon={<IconList className="h-5 w-5" />}>
               Regeln · {ruleCount}
+            </LinkRow>
+            <LinkRow href="/dashboard/umsaetze/haendler" icon={<IconPencil className="h-5 w-5" />}>
+              Händlernamen{ownNames > 0 ? ` · ${ownNames}` : ""}
             </LinkRow>
           </LinkRows>
         </>
