@@ -65,6 +65,9 @@ export default async function ProfilPage() {
         <div className="mt-2">
           <PatternPicker />
         </div>
+        <div className="mt-2">
+          <PatternPicker target="card" />
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <span className="text-body">Frei verfügbar anzeigen</span>
           <FreeAmountPeriodToggle period={user.freeAmountPeriod} />

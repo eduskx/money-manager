@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, Section } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
+import { daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
 
 // ---------------------------------------------------------------------------
 // Beträge parsen
@@ -107,6 +108,11 @@ export type ColumnView = {
   position: number;
   /** Optional limit; when set it replaces the sum of the entries as the plan. */
   budgetLimit: number | null;
+  /** Richtwert per week (budgetLimit then = its month plan). */
+  estimateWeekly: number | null;
+  /** The Richtwert follows the last weeks' average. */
+  estimateAuto: boolean;
+  emoji: string | null;
   entries: EntryView[];
 };
 
@@ -160,6 +166,9 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       name: c.name,
       position: c.position,
       budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit),
+      estimateWeekly: c.estimateWeekly === null ? null : Number(c.estimateWeekly),
+      estimateAuto: c.estimateAuto,
+      emoji: c.emoji,
       entries: [],
     })),
   };
@@ -287,6 +296,9 @@ type TemplateColumn = {
   name: string;
   position: number;
   budgetLimit: Prisma.Decimal | null;
+  estimateWeekly: Prisma.Decimal | null;
+  estimateAuto: boolean;
+  emoji: string | null;
 };
 type TemplateEntry = {
   section: Section;
@@ -308,6 +320,7 @@ type TemplateEntry = {
  */
 function buildCopy(
   targetMonthId: string,
+  targetDays: number,
   templateColumns: TemplateColumn[],
   templateEntries: TemplateEntry[],
 ) {
@@ -316,7 +329,14 @@ function buildCopy(
     monthId: targetMonthId,
     name: c.name,
     position: c.position,
-    budgetLimit: c.budgetLimit,
+    // A weekly Richtwert gets the month plan of the target month's days.
+    budgetLimit:
+      c.estimateWeekly !== null
+        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.estimateWeekly), targetDays).toFixed(2))
+        : c.budgetLimit,
+    estimateWeekly: c.estimateWeekly,
+    estimateAuto: c.estimateAuto,
+    emoji: c.emoji,
   }));
 
   const newIdByPosition = new Map(columns.map((c) => [c.position, c.id]));
@@ -407,7 +427,7 @@ export async function createMonth(
       const created = await tx.month.create({
         data: { householdId, userId, year, month },
       });
-      const copy = buildCopy(created.id, sourceColumns, sourceEntries);
+      const copy = buildCopy(created.id, daysInMonth(year, month), sourceColumns, sourceEntries);
 
       if (copy.columns.length > 0) {
         await tx.expenseColumn.createMany({ data: copy.columns });

@@ -287,6 +287,23 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (Stift), Art,
   Löschen.
 
+**Richtwerte (`src/lib/estimate.ts` pure, `estimate-db.ts`, Edu 2026-12-18)**
+- A category is "Feste Beträge" (entries) or a "Richtwert" (`budgetLimit`
+  set): about X € per month, or per week (`estimateWeekly`; `budgetLimit`
+  then = weekly × days / 7 of that month, recomputed by `buildCopy`). Saldo
+  and chain only ever see `budgetLimit`.
+- Running month forecast: spent so far + Richtwert per day × days left
+  (today included), never below spent (`expectedSpend`). Past months: spent.
+- `estimateAuto`: `refreshAutoEstimates` (last step of `categorizeInbox`,
+  and when switched on) sets the Richtwert of the running month, later months
+  and the Standardplan to the average of the category's last 8 complete
+  Monday weeks (by column NAME across months, from the first booking on,
+  at least 4 weeks). Typing an amount turns auto off.
+- Sheet (`EstimatePanel`): amount + "pro Woche | pro Monat", auto switch,
+  month projection, last weeks as bars (`loadColumnInsights`), "Erkannt an"
+  = rule labels of the category. `ExpenseColumn.emoji` (`EmojiPicker`,
+  `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
+
 **`src/lib/calc.ts`** (client-sicher, **kein** Prisma-Import!)
 - Betragsfelder verstehen **Excel-Formeln**: `=60+30`, `100/4`, `(60+40)*2`.
   `parseAmount` + `isFormulaInput` + eigener Ausdrucks-Parser — **kein `eval`**.
@@ -433,13 +450,16 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   „Kein fester Termin", „Erkannt an <matchKey>"); `setEntryDueDay` sets the
   day on the entry, the Vorlage and every LATER month's entry of the same
   section + label, then re-runs `categorizeInbox`.
-- **Start with bank data** (mock S): the ring is `monthForecast`
-  (`forecast.ts`): carry + max(plan, actual) income − Σ per column
-  max(plan, actual) − max(plan, actual) Rücklagen ("nach allen noch
-  offenen Posten"). Tiles Eingegangen · Ausgegeben · Noch offen; „Demnächst
-  fällig" (`dueItems`: unpaid items with a due day, overdue first, 3 rows +
-  „Alle N"). Without any transactions Start stays plan-only (Einnahmen ·
-  Ausgegeben · Verplant). The guest seed sets due days on its Fixkosten.
+- **Start = "Wirklich übrig"** (Edu, 2026-12-18, replaced ring + tiles +
+  "Demnächst fällig"): `MoneyLeftHero` (accent card `.hero-card` with the
+  device's card pattern, `data-card-pattern` / localStorage `cardPattern`,
+  Profil > "Muster der Karte"; per day/week, one bar Fix · Richtwerte ·
+  Rücklagen · frei, "x % übrig"), the inbox row, then `MoneyLeftRows`: one row
+  per category + Rücklagen (`start-rows.ts`). Fixed = max(plan, actual),
+  "x € offen · Internet überfällig"; Richtwert = `expectedSpend`. Hero number
+  = `monthForecast` with `expected` per Richtwert column. Without bank data
+  everything is the plan ("Laut Plan übrig"). A row links to
+  `/dashboard/budget#spalte-<id>`, which opens that category's sheet.
 
 **Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
 - **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,
@@ -710,11 +730,11 @@ kein `bg-gray-50`, kein `emerald`.
 - **Budget-Limit je Spalte** (Edu, 2026-12-17): `ExpenseColumn.budgetLimit`
   (nullbar). Gesetzt ersetzt es die Summe der Posten als Plan der Spalte
   (`columnPlan`, `totalsOfView`, `computeTotals(entries, limits)`), also auch
-  im Saldo und in der Übertrags-Kette. Monat importieren kopiert es. UI =
-  Variante B: Umschalter „Summe der Posten | Eigenes Limit" im Spalten-Sheet;
-  unter „Eigenes Limit" stehen nur Feld, „Diesen Monat ausgegeben" und
-  Balken, keine Posten. Zurück auf „Summe" löscht das Limit
-  (`setColumnLimit` mit leerem Wert).
+  im Saldo und in der Übertrags-Kette. Monat importieren kopiert es. UI
+  seit 2026-12-18: Umschalter „Feste Beträge | Richtwert" im Spalten-Sheet
+  (siehe Richtwerte), unter „Richtwert" keine Einträge. Zurück auf „Feste
+  Beträge" löscht Limit, Wochenwert und Auto (`setColumnLimit` mit leerem
+  Wert).
 - **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
   Hintergrund), „Vormonat übertragen" (`CarryOverSwitch`) und „Vorlage
   leeren" als Chips (beide auf Edus Wunsch behalten).

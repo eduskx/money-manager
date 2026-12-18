@@ -14,7 +14,12 @@ export type ForecastInput = {
   /** Planned income without the carry. */
   planIncome: number;
   actualIncome: number;
-  columns: readonly { plan: number; actual: number }[];
+  /**
+   * `expected` = what the column will cost this month, for Richtwerte
+   * (spent so far + the Richtwert for the days left, `expectedSpend`).
+   * Without it the larger of plan and actual counts.
+   */
+  columns: readonly { plan: number; actual: number; expected?: number }[];
   planRuecklagen: number;
   actualRuecklagen: number;
 };
@@ -39,10 +44,12 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export function monthForecast(input: ForecastInput): Forecast {
   const expectedIncome = input.carry + Math.max(input.planIncome, input.actualIncome);
   const spent = input.columns.reduce((sum, c) => sum + c.actual, 0);
-  const openColumns = input.columns.reduce((sum, c) => sum + Math.max(c.plan - c.actual, 0), 0);
+  const cost = (c: ForecastInput["columns"][number]) =>
+    c.expected !== undefined ? Math.max(c.expected, c.actual) : Math.max(c.plan, c.actual);
+  const openColumns = input.columns.reduce((sum, c) => sum + cost(c) - c.actual, 0);
   const openRuecklagen = Math.max(input.planRuecklagen - input.actualRuecklagen, 0);
   const committed =
-    input.columns.reduce((sum, c) => sum + Math.max(c.plan, c.actual), 0) +
+    input.columns.reduce((sum, c) => sum + cost(c), 0) +
     Math.max(input.planRuecklagen, input.actualRuecklagen);
   return {
     received: round(input.carry + input.actualIncome),
