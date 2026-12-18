@@ -735,7 +735,7 @@ kein `bg-gray-50`, kein `emerald`.
   ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
   Stift, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
   `<a role=button>`: `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für
-  VIEWER klickbar. „Neue Spalte" ist die gestrichelte Kachel am Ende des Rasters.
+  VIEWER klickbar. „Neue Spalte" ist die getönte Kachel am Ende des Rasters.
 - **Budget-Kopf = Variante B** (Edu, 2026-12-17): `SaldoSummary` (schlanker
   Saldo ohne gefüllte Kachel, Pille „bleibt frei"/„über Plan", ein
   Aufteilungs-Balken Ausgaben · Rücklagen · frei) und zwei `SectionTile`s
@@ -771,9 +771,9 @@ kein `bg-gray-50`, kein `emerald`.
   nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
   Hintergrund-Scroll; das Sheet fokussiert sich selbst, nie das erste Feld,
   damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`;
-  mindestens 40 % hoch). `outline`-Knöpfe und die gestrichelten „Neu"-Kacheln
-  haben einen `ink`-Rand, nicht `line` (auf Mustern unsichtbar, Edu 2026-12-17), `TabBar`
-  (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
+  mindestens 40 % hoch). `outline`-Knöpfe und die „Neu"-Kacheln sind
+  seit 2026-12-18 gefüllt (`bg-ink/7`, kein Rand; Edu: dünne Ränder wirkten altmodisch), `TabBar`
+  (schwebend). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
   `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|
   section|body|callout|caption|micro`, Radien `rounded-field|tile|card|sheet`,
