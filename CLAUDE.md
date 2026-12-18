@@ -461,6 +461,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   everything is the plan ("Laut Plan übrig"). A row links to
   `/dashboard/budget#spalte-<id>`, which opens that category's sheet.
 
+**Own merchant names** (Edu 2026-12-18, pick B: own page,
+`MerchantName`, `merchant-names.ts`, actions `merchant-name-actions.ts`,
+UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
+- Per household, keyed by `merchantNameKey` (= rule key, else the
+  normalized counterparty, so "PayPal Europe …" without a shop can be
+  "PayPal"; same key the subscriptions use). Display only: rules,
+  matching, autocat and the stored bank data keep the original text.
+  `transactionTitle` applies it in every `TransactionView` (pass the map to
+  `toView`), the subscriptions and the rules page. Search finds a merchant
+  by its own name (every word of the key in counterparty/purpose). Empty
+  name or the bank's name removes it; the action only accepts keys of the
+  household's own bookings.
+
 **Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
 - **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,
   filters in `search-filters.ts`, UI `SearchControls`): text in
@@ -789,6 +802,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
 | `/dashboard/umsaetze/suche` | Suche über alle Monate (`?q=&typ=&kat=&zeit=`) |
 | `/dashboard/umsaetze/abos` | Abos & Verträge (erkannt aus den Umsätzen) |
+| `/dashboard/umsaetze/haendler` | Händlernamen: eigene Namen für Händler (gelten überall, auch künftig) |
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |

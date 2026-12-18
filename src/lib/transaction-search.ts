@@ -6,7 +6,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { periodRange, searchAmount, type SearchFilters } from "@/lib/search-filters";
 import { detectSubscriptions, type Charge, type Subscription } from "@/lib/subscriptions";
-import { displayName, merchantKey, normalizeMerchant } from "@/lib/transaction-rules";
+import { loadMerchantNames } from "@/lib/merchant-names";
+import { displayName, merchantNameKey, type MerchantNames } from "@/lib/transaction-rules";
 import { toView, VIEW_SELECT, type TransactionView } from "@/lib/transactions";
 
 /** Most rows one search shows; the summary says when there are more. */
@@ -36,9 +37,30 @@ function categoryWhere(category: string): Prisma.TransactionWhereInput {
   return { OR: [own, { splitParts: { some: own } }] };
 }
 
-function textWhere(q: string): Prisma.TransactionWhereInput {
+/**
+ * Rows of a merchant key: every word of the key in the counterparty or the
+ * purpose. Keys are normalized (no digits, umlauts folded), so this is a
+ * close match, good enough to find a merchant by its own name.
+ */
+function merchantKeyWhere(key: string): Prisma.TransactionWhereInput {
+  return {
+    AND: key.split(" ").map((word) => ({
+      OR: [
+        { counterparty: { contains: word, mode: "insensitive" as const } },
+        { purpose: { contains: word, mode: "insensitive" as const } },
+      ],
+    })),
+  };
+}
+
+function textWhere(q: string, names: MerchantNames): Prisma.TransactionWhereInput {
   const contains = { contains: q, mode: "insensitive" } as const;
   const or: Prisma.TransactionWhereInput[] = [{ counterparty: contains }, { purpose: contains }, { bookingText: contains }];
+  // "Domino's" finds the merchant the household named so.
+  const wanted = q.toLocaleLowerCase("de-DE");
+  for (const [key, name] of names) {
+    if (name.toLocaleLowerCase("de-DE").includes(wanted)) or.push(merchantKeyWhere(key));
+  }
   const amount = searchAmount(q);
   if (amount !== null) {
     const value = new Prisma.Decimal(amount);
@@ -50,8 +72,9 @@ function textWhere(q: string): Prisma.TransactionWhereInput {
 /** Transactions matching the filters, newest first, grouped by the month they count for. */
 export async function searchTransactions(householdId: string, f: SearchFilters, today = new Date()): Promise<SearchResult> {
   const { from, to } = periodRange(f.period, today);
+  const names = await loadMerchantNames(householdId);
   const and: Prisma.TransactionWhereInput[] = [];
-  if (f.q) and.push(textWhere(f.q));
+  if (f.q) and.push(textWhere(f.q, names));
   if (f.category) and.push(categoryWhere(f.category));
   const where: Prisma.TransactionWhereInput = {
     householdId,
@@ -77,7 +100,7 @@ export async function searchTransactions(householdId: string, f: SearchFilters, 
     const month = r.month?.month ?? r.bookingDate.getUTCMonth() + 1;
     const key = `${year}-${month}`;
     const group = groups.get(key) ?? { year, month, sum: 0, cents: 0, items: [] };
-    const view = toView(r);
+    const view = toView(r, names);
     group.items.push(view);
     if (!view.ignored && view.currency === "EUR") {
       const cents = Math.round(view.amount * 100);
@@ -113,7 +136,8 @@ const SUBSCRIPTION_LOOKBACK_DAYS = 400;
 /** Running subscriptions and contracts found in the household's outgoing payments. */
 export async function loadSubscriptions(householdId: string, today = new Date()): Promise<Subscription[]> {
   const since = new Date(today.getTime() - SUBSCRIPTION_LOOKBACK_DAYS * 86_400_000);
-  const rows = await prisma.transaction.findMany({
+  const [rows, names] = await Promise.all([
+    prisma.transaction.findMany({
     where: {
       householdId,
       ...LISTED,
@@ -124,10 +148,12 @@ export async function loadSubscriptions(householdId: string, today = new Date())
       OR: [{ ignored: false }, { splitParts: { some: {} } }],
     },
     select: { counterparty: true, purpose: true, amount: true, bookingDate: true },
-  });
+    }),
+    loadMerchantNames(householdId),
+  ]);
   const charges = rows.flatMap((r): Charge[] => {
-    const key = merchantKey(r.counterparty, r.purpose) ?? normalizeMerchant(r.counterparty);
-    const name = displayName(r.counterparty, r.purpose);
+    const key = merchantNameKey(r.counterparty, r.purpose);
+    const name = (key ? names.get(key) : undefined) ?? displayName(r.counterparty, r.purpose);
     if (!key || !name) return [];
     return [{ key, name, date: r.bookingDate.toISOString().slice(0, 10), cents: -Math.round(Number(r.amount) * 100) }];
   });

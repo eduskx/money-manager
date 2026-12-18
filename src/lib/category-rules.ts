@@ -9,7 +9,8 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { applyRules, categorizeInbox } from "@/lib/transactions";
-import { findColumnByName, resolveTarget, ruleTarget, type RuleTarget } from "@/lib/transaction-rules";
+import { loadMerchantNames } from "@/lib/merchant-names";
+import { findColumnByName, resolveTarget, ruleTarget, type MerchantNames, type RuleTarget } from "@/lib/transaction-rules";
 
 /** One rule as the page shows it. */
 export type RuleView = {
@@ -57,11 +58,17 @@ const RULE_SELECT = {
 
 type RuleRow = Prisma.CategoryRuleGetPayload<{ select: typeof RULE_SELECT }>;
 
-function toRuleView(r: RuleRow, columnNames: string[], guessByKey: Map<string, string | null>): RuleView {
+function toRuleView(
+  r: RuleRow,
+  columnNames: string[],
+  guessByKey: Map<string, string | null>,
+  names: MerchantNames,
+): RuleView {
   const target = ruleTarget(r);
   return {
     id: r.id,
-    label: r.label,
+    // A rule key is a merchant name key, so an own name applies here too.
+    label: names.get(r.key) ?? r.label,
     target,
     count: r._count.transactions,
     columnMissing:
@@ -82,13 +89,14 @@ async function guessesByKey(householdId: string, key?: string): Promise<Map<stri
 }
 
 export async function loadRules(householdId: string): Promise<RulesPage> {
-  const [rows, columnNames, guessByKey] = await Promise.all([
+  const [rows, columnNames, guessByKey, names] = await Promise.all([
     prisma.categoryRule.findMany({ where: { householdId }, select: RULE_SELECT }),
     currentColumnNames(householdId),
     guessesByKey(householdId),
+    loadMerchantNames(householdId),
   ]);
   const rules = rows
-    .map((r) => toRuleView(r, columnNames, guessByKey))
+    .map((r) => toRuleView(r, columnNames, guessByKey, names))
     .sort((a, b) => a.label.localeCompare(b.label, "de-DE", { sensitivity: "base" }));
   return { rules, columnNames };
 }
@@ -100,11 +108,12 @@ export async function loadRule(
 ): Promise<{ rule: RuleView; columnNames: string[] } | null> {
   const row = await prisma.categoryRule.findFirst({ where: { id: ruleId, householdId }, select: RULE_SELECT });
   if (!row) return null;
-  const [columnNames, guessByKey] = await Promise.all([
+  const [columnNames, guessByKey, names] = await Promise.all([
     currentColumnNames(householdId),
     guessesByKey(householdId, row.key),
+    loadMerchantNames(householdId),
   ]);
-  return { rule: toRuleView(row, columnNames, guessByKey), columnNames };
+  return { rule: toRuleView(row, columnNames, guessByKey, names), columnNames };
 }
 
 export async function countRules(householdId: string): Promise<number> {

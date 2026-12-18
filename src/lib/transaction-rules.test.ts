@@ -148,3 +148,35 @@ describe("closestColumnByAmount", () => {
     expect(closestColumnByAmount(-10, new Map())).toBeNull();
   });
 });
+
+describe("own merchant names", () => {
+  const PAYPAL = "PayPal Europe S.a.r.l. et Cie S.C.A";
+
+  it("keys a PayPal debit without a shop by the counterparty", async () => {
+    const { merchantNameKey } = await import("./transaction-rules");
+    expect(merchantNameKey(PAYPAL, "Abbuchung")).toBe("paypal europe");
+    expect(merchantNameKey(PAYPAL, "Ihr Einkauf bei Beispiel Shop")).toBe("beispiel shop");
+    expect(merchantNameKey("REWE SAGT DANKE 4711", null)).toBe("rewe");
+    expect(merchantNameKey(null, "Bargeld")).toBeNull();
+  });
+
+  it("shows the own name for every spelling of the merchant", async () => {
+    const { transactionTitle } = await import("./transaction-rules");
+    const names = new Map([["rewe", "Rewe"], ["paypal europe", "PayPal"]]);
+    const row = (counterparty: string | null, purpose: string | null = null) => ({ counterparty, purpose, bookingText: "Lastschrift" });
+    expect(transactionTitle(row("REWE SAGT DANKE 4711"), names)).toBe("Rewe");
+    expect(transactionTitle(row("REWE Markt GmbH"), names)).toBe("Rewe");
+    expect(transactionTitle(row(PAYPAL, "Abbuchung"), names)).toBe("PayPal");
+    // The shop behind PayPal keeps its own key.
+    expect(transactionTitle(row(PAYPAL, "Ihr Einkauf bei Beispiel Shop"), names)).toBe("Beispiel Shop");
+    expect(transactionTitle(row("Arbeitgeber GmbH"), names)).toBe("Arbeitgeber GmbH");
+    expect(transactionTitle(row(null), names)).toBe("Lastschrift");
+  });
+
+  it("cleans a typed name and refuses an overlong one", async () => {
+    const { cleanMerchantName, MAX_MERCHANT_NAME } = await import("./transaction-rules");
+    expect(cleanMerchantName("  Domino's   Pizza ")).toBe("Domino's Pizza");
+    expect(cleanMerchantName("   ")).toBeNull();
+    expect(cleanMerchantName("x".repeat(MAX_MERCHANT_NAME + 1))).toBeNull();
+  });
+});

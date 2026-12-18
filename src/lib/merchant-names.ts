@@ -1,0 +1,93 @@
+// The household's own merchant names ("Rewe" instead of "REWE SAGT DANKE
+// 4711"). Display only: rules, matching and the stored bank data keep the
+// original text. Pure helpers live in transaction-rules.ts. Callers pass a
+// householdId they have verified.
+
+import { prisma } from "@/lib/prisma";
+import { NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
+import {
+  cleanMerchantName,
+  merchantNameKey,
+  transactionTitle,
+  type MerchantNames,
+} from "@/lib/transaction-rules";
+
+/** Own merchant names of a household, by `merchantNameKey`. */
+export async function loadMerchantNames(householdId: string): Promise<MerchantNames> {
+  const rows = await prisma.merchantName.findMany({ where: { householdId }, select: { key: true, name: true } });
+  return new Map(rows.map((r) => [r.key, r.name]));
+}
+
+export async function countMerchantNames(householdId: string): Promise<number> {
+  return prisma.merchantName.count({ where: { householdId } });
+}
+
+/** One merchant on the "Händlernamen" page. */
+export type MerchantView = {
+  key: string;
+  /** The name the app shows: the own one, else the bank's. */
+  name: string;
+  /** The bank's name, as on the newest booking. */
+  bankName: string;
+  own: boolean;
+  /** Bookings of this merchant in the Umsätze lists. */
+  count: number;
+};
+
+/**
+ * Every merchant of the household's listed transactions (no bank half of a
+ * PayPal pair, no split part, no savings account booking), most bookings
+ * first.
+ */
+export async function loadMerchants(householdId: string): Promise<MerchantView[]> {
+  const [rows, names] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { householdId, matchedToId: null, splitFromId: null, AND: [NOT_OWN_ACCOUNT] },
+      orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
+      select: { counterparty: true, purpose: true, bookingText: true },
+    }),
+    loadMerchantNames(householdId),
+  ]);
+  const byKey = new Map<string, MerchantView>();
+  for (const r of rows) {
+    const key = merchantNameKey(r.counterparty, r.purpose);
+    if (!key) continue;
+    const known = byKey.get(key);
+    if (known) {
+      known.count += 1;
+      continue;
+    }
+    const own = names.get(key);
+    const bankName = transactionTitle(r, new Map());
+    byKey.set(key, { key, name: own ?? bankName, bankName, own: own !== undefined, count: 1 });
+  }
+  return Array.from(byKey.values()).sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, "de-DE", { sensitivity: "base" }),
+  );
+}
+
+export type RenameResult = { ok: true; name: string; own: boolean } | { ok: false };
+
+/**
+ * Names a merchant of the household, for every booking of it, also future
+ * ones. An empty name, or the bank's own name, removes the own name again.
+ * Only keys of the household's own bookings are accepted.
+ */
+export async function renameMerchant(householdId: string, key: string, input: string): Promise<RenameResult> {
+  const merchant = (await loadMerchants(householdId)).find((m) => m.key === key);
+  if (!merchant) return { ok: false };
+
+  const name = cleanMerchantName(input);
+  if (input.trim().length > 0 && name === null) return { ok: false };
+
+  if (name === null || name === merchant.bankName) {
+    await prisma.merchantName.deleteMany({ where: { householdId, key } });
+    return { ok: true, name: merchant.bankName, own: false };
+  }
+  await prisma.merchantName.upsert({
+    where: { householdId_key: { householdId, key } },
+    create: { householdId, key, name },
+    update: { name },
+  });
+  return { ok: true, name, own: true };
+}
