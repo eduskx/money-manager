@@ -77,12 +77,12 @@ const DEFAULT_ICON: Record<StartRow["kind"], string> = { fixed: "🔒", estimate
 /** One row per category plus the Rücklagen: what each takes from the month. */
 export function MoneyLeftRows({ rows, href }: { rows: StartRow[]; href: (row: StartRow) => string }) {
   return (
-    <ul className="mt-4 rounded-[28px] bg-surface px-5 py-1">
+    <ul className="rounded-[28px] bg-surface px-5 py-1.5">
       {rows.map((row) => (
         <li key={row.id} className="border-line not-first:border-t">
           <Link
             href={href(row)}
-            className={cx("-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-3.5 hover:bg-sunken/60", focusRing)}
+            className={cx("-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-5 hover:bg-sunken/60", focusRing)}
           >
             <span
               aria-hidden

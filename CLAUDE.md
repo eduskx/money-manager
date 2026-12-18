@@ -304,6 +304,21 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   = rule labels of the category. `ExpenseColumn.emoji` (`EmojiPicker`,
   `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
 
+**Verlauf (`src/lib/analytics.ts` pure, `analytics-db.ts`, Edu 2026-12-18,
+pick A + C)**
+- Tab `/dashboard/verlauf` (`?zeit=wochen`, months default with `?y=&m=`):
+  spending per category over 6 months (by the month a booking counts for)
+  or 8 Monday weeks (by booking day), stacked accent-step bars with the
+  average (previous 3 months / 4 weeks since the history started) as a
+  dashed line, a highlight for the category furthest above its average
+  (≥ 15 % and ≥ 20 €, with its two biggest merchants), category rows with
+  sparkline and ± %, top merchants. A running period shows a change only
+  once it is above the average. Categories = the plan's (latest month up
+  to the selected one), then names only bookings still carry.
+- `/dashboard/verlauf/kategorie?name=` = one category: bars vs. the
+  Richtwert (weekly amount or `budgetLimit`; amber above), merchants with
+  share and Ø per period. Category → merchant only, no subcategories.
+
 **`src/lib/calc.ts`** (client-sicher, **kein** Prisma-Import!)
 - Betragsfelder verstehen **Excel-Formeln**: `=60+30`, `100/4`, `(60+40)*2`.
   `parseAmount` + `isFormulaInput` + eigener Ausdrucks-Parser — **kein `eval`**.
@@ -666,14 +681,16 @@ kein `bg-gray-50`, kein `emerald`.
   einmal unsichtbar geworden. Nicht „aufräumen".
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
-  lesen dieselben vier Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
-  Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
+  lesen dieselben Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
+  Verlauf · Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
-- **Plus-Knopf (FAB, Sidebar „Neuer Umsatz")**: `QuickAddSheet` legt seit
+- **„+ Umsatz" in Umsätze** (replaced the FAB and the sidebar button when
+  Verlauf became the fifth tab, Edu 2026-12-18; „CSV importieren" left the
+  Umsätze header too, it stays in the empty state): `QuickAddSheet` legt seit
   Session 7 einen **manuellen Umsatz** (`source = MANUAL`, Ist) im Monat der
   Seite an (`?y=&m=`, sonst aktueller Monat), schon zugeordnet: Ausgabe in eine
   Spalte oder Einnahme. Der Plan bleibt unberührt. Buchungsdatum über
@@ -722,7 +739,7 @@ kein `bg-gray-50`, kein `emerald`.
   ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
   Stift, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
   `<a role=button>`: `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für
-  VIEWER klickbar. „Neue Spalte" ist die gestrichelte Kachel am Ende des Rasters.
+  VIEWER klickbar. „Neue Spalte" ist die getönte Kachel am Ende des Rasters.
 - **Budget-Kopf = Variante B** (Edu, 2026-12-17): `SaldoSummary` (schlanker
   Saldo ohne gefüllte Kachel, Pille „bleibt frei"/„über Plan", ein
   Aufteilungs-Balken Ausgaben · Rücklagen · frei) und zwei `SectionTile`s
@@ -758,9 +775,9 @@ kein `bg-gray-50`, kein `emerald`.
   nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
   Hintergrund-Scroll; das Sheet fokussiert sich selbst, nie das erste Feld,
   damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`;
-  mindestens 40 % hoch). `outline`-Knöpfe und die gestrichelten „Neu"-Kacheln
-  haben einen `ink`-Rand, nicht `line` (auf Mustern unsichtbar, Edu 2026-12-17), `TabBar`
-  (schwebend + FAB). Neue Screens (ab Session 6) bauen NUR darauf auf.
+  mindestens 40 % hoch). `outline`-Knöpfe und die „Neu"-Kacheln sind
+  seit 2026-12-18 gefüllt (`bg-ink/7`, kein Rand; Edu: dünne Ränder wirkten altmodisch), `TabBar`
+  (schwebend). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via
   `next/font`, Variable `--font-inter`), Typo `text-display|title|headline|
   section|body|callout|caption|micro`, Radien `rounded-field|tile|card|sheet`,
@@ -796,6 +813,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
+| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler (`?zeit=wochen`, `?y=&m=`) |
+| `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Standardplan (the template) — same layout, reached from Profil |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |

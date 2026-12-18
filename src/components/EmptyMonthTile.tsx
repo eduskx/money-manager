@@ -45,7 +45,7 @@ export async function EmptyMonthTile({
   // Nothing to copy at all: the household was never set up (or wiped).
   if (!previous && !standard) {
     return (
-      <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-3 rounded-card border-[1.5px] border-dashed border-ink p-6 text-center">
+      <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-3 rounded-card bg-surface p-6 text-center">
         <p className="text-body font-bold">{title} hat noch keinen Plan.</p>
         <Link href="/dashboard/einrichten" className={buttonClasses({ size: "lg" })}>
           Plan anlegen
@@ -62,7 +62,7 @@ export async function EmptyMonthTile({
   }
 
   return (
-    <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-ink p-6 text-center">
+    <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-2 rounded-card bg-surface p-6 text-center">
       <p className="text-body font-bold">{title} hat noch keinen Plan.</p>
       <form action={createMonthPlan} className="mt-2 flex w-full max-w-sm flex-col items-center gap-2">
         {hidden}

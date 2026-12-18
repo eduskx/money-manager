@@ -8,7 +8,7 @@ import { cx, focusRing, isNavItemActive } from "@/components/ui";
 import { NAV_ITEMS } from "./nav-items";
 import { useMonthHref } from "./useMonthHref";
 
-/** The same four destinations as the tab bar, as a vertical list (desktop). */
+/** The same destinations as the tab bar, as a vertical list (desktop). */
 export function SidebarNav() {
   const pathname = usePathname();
   const monthHref = useMonthHref();

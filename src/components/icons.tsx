@@ -139,6 +139,15 @@ export function IconPie({ className = "h-6 w-6" }: IconProps) {
   );
 }
 
+export function IconChart({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...base} strokeWidth={2} className={className}>
+      <path d="M4 20h16" />
+      <path d="M7 16v-5M12 16V6M17 16v-8" />
+    </svg>
+  );
+}
+
 export function IconPiggy({ className = "h-6 w-6" }: IconProps) {
   return (
     <svg {...base} strokeWidth={2} className={className}>

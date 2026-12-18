@@ -24,8 +24,8 @@ export function NewAccountTile() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         className={cx(
-          "flex h-full min-h-40 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-tile border-[1.5px] border-dashed border-ink p-4 text-ink",
-          "transition duration-(--motion-fast) ease-standard hover:border-accent/60 hover:text-accent",
+          "flex h-full min-h-40 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-tile bg-ink/7 p-4 text-ink",
+          "transition duration-(--motion-fast) ease-standard hover:bg-ink/12",
           focusRing,
         )}
       >
