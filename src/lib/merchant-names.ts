@@ -36,8 +36,8 @@ export type MerchantView = {
 
 /**
  * Every merchant of the household's listed transactions (no bank half of a
- * PayPal pair, no split part, no savings account booking), most bookings
- * first.
+ * PayPal pair, no split part, no savings account booking). The page orders
+ * them with `groupMerchants`.
  */
 export async function loadMerchants(householdId: string): Promise<MerchantView[]> {
   const [rows, names] = await Promise.all([
@@ -61,9 +61,7 @@ export async function loadMerchants(householdId: string): Promise<MerchantView[]
     const bankName = transactionTitle(r, new Map());
     byKey.set(key, { key, name: own ?? bankName, bankName, own: own !== undefined, count: 1 });
   }
-  return Array.from(byKey.values()).sort(
-    (a, b) => b.count - a.count || a.name.localeCompare(b.name, "de-DE", { sensitivity: "base" }),
-  );
+  return Array.from(byKey.values());
 }
 
 export type RenameResult = { ok: true; name: string; own: boolean } | { ok: false };

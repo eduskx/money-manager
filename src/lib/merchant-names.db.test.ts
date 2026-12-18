@@ -81,14 +81,14 @@ describe("own merchant names", () => {
     session.userId = anna.id;
 
     const merchants = await loadMerchants(home.id);
-    expect(merchants.map((m) => [m.key, m.count, m.own])).toEqual([
-      ["rewe", 2, false],
+    expect(merchants.map((m) => [m.key, m.count, m.own]).sort()).toEqual([
       ["arbeitgeber", 1, false],
+      ["rewe", 2, false],
     ]);
 
     expect(await setMerchantName("rewe", "  Rewe ")).toEqual({ ok: true, name: "Rewe", own: true });
     expect(await titles()).toEqual(["Arbeitgeber GmbH", "Rewe", "Rewe"]);
-    expect((await loadMerchants(home.id))[0]).toMatchObject({ name: "Rewe", own: true, count: 2 });
+    expect((await loadMerchants(home.id)).find((m) => m.key === "rewe")).toMatchObject({ name: "Rewe", own: true, count: 2 });
 
     // A later booking of the merchant gets the name too.
     await tx(home.id, "REWE 0815");

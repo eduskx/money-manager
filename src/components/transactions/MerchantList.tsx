@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { type ReactNode, useMemo, useState, useTransition } from "react";
 
 import { setMerchantName } from "@/lib/merchant-name-actions";
+import { groupMerchants } from "@/lib/merchant-groups";
 import type { MerchantView } from "@/lib/merchant-names";
 import { MAX_MERCHANT_NAME } from "@/lib/transaction-rules";
 import { IconChevronRight, IconSearch } from "@/components/icons";
@@ -23,7 +24,8 @@ function matches(m: MerchantView, query: string): boolean {
 }
 
 /**
- * Every merchant of the household, most bookings first. A tap opens a sheet
+ * Every merchant of the household: without an own name first, then the
+ * renamed ones (`groupMerchants`). A tap opens a sheet
  * to give it an own name; the name shows everywhere in the app, also for
  * future bookings.
  */
@@ -32,6 +34,12 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
   const [open, setOpen] = useState<MerchantView | null>(null);
   const toast = useToast();
   const visible = useMemo(() => merchants.filter((m) => matches(m, query)), [merchants, query]);
+  const { unnamed, named } = useMemo(() => groupMerchants(visible), [visible]);
+  const row = (m: MerchantView) => (
+    <li key={m.key}>
+      <MerchantRow merchant={m} onOpen={readOnly ? null : () => setOpen(m)} />
+    </li>
+  );
 
   return (
     <>
@@ -55,15 +63,14 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
       {visible.length === 0 ? (
         <Card className="mt-4 text-callout text-muted">Kein Händler passt zu „{query.trim()}“.</Card>
       ) : (
-        <Card padding="none" className="mt-4 px-2 py-1.5">
-          <ul>
-            {visible.map((m) => (
-              <li key={m.key}>
-                <MerchantRow merchant={m} onOpen={readOnly ? null : () => setOpen(m)} />
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <>
+          <MerchantSection title="Ohne eigenen Namen" count={unnamed.length}>
+            {unnamed.map(row)}
+          </MerchantSection>
+          <MerchantSection title="Umbenannt" count={named.length} className="mt-8">
+            {named.map(row)}
+          </MerchantSection>
+        </>
       )}
 
       <RenameSheet
@@ -81,6 +88,31 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
   );
 }
 
+function MerchantSection({
+  title,
+  count,
+  className = "mt-4",
+  children,
+}: {
+  title: string;
+  count: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (count === 0) return null;
+  return (
+    <section className={className}>
+      <h2 className="mx-1 mb-2 flex items-baseline justify-between text-callout font-semibold text-muted">
+        <span>{title}</span>
+        <span className="text-caption tabular-nums">{count}</span>
+      </h2>
+      <Card padding="none" className="px-2 py-1.5">
+        <ul>{children}</ul>
+      </Card>
+    </section>
+  );
+}
+
 function MerchantRow({ merchant: m, onOpen }: { merchant: MerchantView; onOpen: (() => void) | null }) {
   const content = (
     <>
@@ -94,11 +126,6 @@ function MerchantRow({ merchant: m, onOpen }: { merchant: MerchantView; onOpen: 
           {m.own && ` · Bank: ${m.bankName}`}
         </span>
       </span>
-      {m.own && (
-        <span className="shrink-0 rounded-full bg-sunken px-2 py-0.5 text-micro font-semibold text-muted">
-          eigener Name
-        </span>
-      )}
     </>
   );
   if (!onOpen) return <div className="flex min-h-14 items-center gap-3 px-2 py-2">{content}</div>;
