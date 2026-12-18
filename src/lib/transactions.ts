@@ -28,6 +28,7 @@ import { autoCategorize, autoCategorizedCount } from "@/lib/transaction-autocat"
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import { learnedOffset, linkEntries, loadCountingMonth, ruleMonth } from "@/lib/entry-links";
+import { recountIncome } from "@/lib/income-month";
 import type { SplitTarget } from "@/lib/split";
 import {
   closestColumnByAmount,
@@ -198,6 +199,8 @@ export async function insertTransactions(
  * inbox. Run after imports, syncs and month imports.
  */
 export async function categorizeInbox(db: Db, householdId: string): Promise<number> {
+  // Income already placed automatically follows the current counting rules.
+  await recountIncome(db, householdId);
   const byRule = await applyRules(db, householdId);
   const total = byRule + autoCategorizedCount(await autoCategorize(db, householdId));
   await linkEntries(db, householdId);
@@ -342,9 +345,12 @@ export async function assignTransaction(args: {
     const key = merchantKey(t.counterparty, t.purpose);
     // Without an explicit month: where the booking counts (rent paid early
     // belongs to the month it is due in).
-    const counting =
-      args.month ??
-      (await loadCountingMonth(db, householdId, [t.bookingDate]))({ ...t, key, amount: Number(t.amount) });
+    const automatic = (await loadCountingMonth(db, householdId, [t.bookingDate]))({
+      ...t,
+      key,
+      amount: Number(t.amount),
+    });
+    const counting = args.month ?? automatic;
     let monthOffset = 0;
 
     let target: RuleTarget;
@@ -373,7 +379,7 @@ export async function assignTransaction(args: {
         assignment = { ignored: false, section: choice.section, columnId: null };
         target = { ignore: false, section: choice.section };
         // "Zählt für Folgemonat" on income becomes part of the rule.
-        if (choice.section === "INCOME" && args.month) monthOffset = learnedOffset(t.bookingDate, args.month);
+        if (choice.section === "INCOME" && args.month) monthOffset = learnedOffset(t.bookingDate, args.month, automatic);
       }
       await db.transaction.update({
         where: { id: t.id },

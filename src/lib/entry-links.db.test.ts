@@ -148,6 +148,43 @@ describe("salary for the next month", () => {
   });
 });
 
+describe("month-end salary", () => {
+  it("counts for the next month once this month's salary is in, also when placed before", async () => {
+    const oct = await prisma.month.create({ data: { householdId, year: 2026, month: 10 } });
+    const nov = await seedMonth(2026, 11);
+    const dec = await seedMonth(2026, 12);
+    // Placed by the old rules: each salary in its booking month.
+    const octSalary = await tx("2026-10-30", 2750, "Arbeitgeber Beispiel", "Lohn Oktober");
+    const novSalary = await tx("2026-11-30", 2810, "Arbeitgeber Beispiel", "Lohn November");
+    await prisma.transaction.update({ where: { id: octSalary.id }, data: { monthId: oct.id, section: Section.INCOME, autoReason: "PLAN" } });
+    await prisma.transaction.update({ where: { id: novSalary.id }, data: { monthId: nov.month.id, section: Section.INCOME, autoReason: "PLAN" } });
+
+    await categorizeInbox(prisma, householdId);
+    // October plans no salary: the one of 30.10. pays November, so the one
+    // of 30.11. pays December.
+    expect(await reload(octSalary.id)).toMatchObject({ monthId: nov.month.id, entryId: nov.salary.id });
+    expect(await reload(novSalary.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.salary.id });
+  });
+
+  it("never moves a manual decision and learns to keep it in its month", async () => {
+    const nov = await seedMonth(2026, 11);
+    await seedMonth(2026, 12);
+    await tx("2026-11-03", 2800, "Arbeitgeber Beispiel", "Lohn");
+    const late = await tx("2026-11-29", 2800, "Arbeitgeber Beispiel", "Lohn");
+    await categorizeInbox(prisma, householdId);
+    await assignTransaction({
+      householdId,
+      transactionId: late.id,
+      choice: { kind: "section", section: "INCOME" },
+      month: { year: 2026, month: 11 },
+      learn: true,
+    });
+    await categorizeInbox(prisma, householdId);
+    expect((await reload(late.id)).monthId).toBe(nov.month.id);
+    expect((await prisma.categoryRule.findFirstOrThrow({ where: { householdId } })).monthOffset).toBe(-1);
+  });
+});
+
 describe("carry-over from actuals", () => {
   it("uses the actual rest of closed months with bank data only", async () => {
     const nov = await seedMonth(2026, 11); // plan rest 2800 - 850 = 1950

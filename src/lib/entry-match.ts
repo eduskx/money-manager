@@ -19,6 +19,8 @@ export const EARLY_DAYS = 5;
 const MIN_AMOUNT_LINK = 10;
 /** Income amounts vary a little (salary): ±10 % of the planned income. */
 const INCOME_TOLERANCE = 0.1;
+/** Income below this is too common to move into another month by amount alone. */
+const MIN_INCOME_MOVE = 300;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -107,6 +109,54 @@ export function earlyEntry(
     (e) => e.dueDay !== null && sameDirection(e, tx) && describes(e, tx) && isEarlyFor(tx.bookingDate, e.dueDay),
   );
   return hits[0] ?? null;
+}
+
+/** Days from a booking to the 1st of the next month: 1 on the last day. */
+export function daysToNextMonth(bookingDate: Date): number {
+  const first = Date.UTC(bookingDate.getUTCFullYear(), bookingDate.getUTCMonth() + 1, 1);
+  return (first - utcDay(bookingDate)) / DAY_MS;
+}
+
+/**
+ * Is this money in what an income entry plans? By learned key or label, else
+ * by amount (±10 %, from 300 €): a salary rarely names itself "Gehalt".
+ */
+export function incomeFits(entry: EntryCandidate, tx: TxFacts): boolean {
+  if (entry.section !== "INCOME" || tx.amount <= 0) return false;
+  if (describes(entry, tx)) return true;
+  return (
+    !entry.matchKey &&
+    tx.amount >= MIN_INCOME_MOVE &&
+    Math.abs(entry.amount - tx.amount) <= entry.amount * INCOME_TOLERANCE
+  );
+}
+
+/**
+ * Income in the last EARLY_DAYS days of a month that the NEXT month plans
+ * counts for the next month: a salary paid on the 30th pays next month's
+ * life (Edu, 2026-12-18). Not when the booking month still waits for it,
+ * i.e. it has a fitting income entry that the other money in of that month
+ * does not cover yet (someone paid on the 28th for the same month).
+ *
+ * `otherIncome` = the income already counted in the booking month, without
+ * this booking.
+ */
+export function isEarlyIncome(
+  tx: TxFacts & { bookingDate: Date },
+  nextMonthEntries: readonly EntryCandidate[],
+  bookingMonthEntries: readonly EntryCandidate[],
+  otherIncome: readonly TxFacts[],
+): boolean {
+  if (tx.amount <= 0) return false;
+  const days = daysToNextMonth(tx.bookingDate);
+  if (days < 1 || days > EARLY_DAYS) return false;
+  if (!nextMonthEntries.some((e) => incomeFits(e, tx))) return false;
+  return bookingMonthEntries
+    .filter((e) => incomeFits(e, tx))
+    .every((e) => {
+      const covered = otherIncome.filter((o) => incomeFits(e, o)).reduce((sum, o) => sum + o.amount, 0);
+      return covered >= e.amount * (1 - INCOME_TOLERANCE);
+    });
 }
 
 const cents = (n: number) => Math.round(Math.abs(n) * 100);
