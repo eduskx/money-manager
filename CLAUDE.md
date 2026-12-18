@@ -215,13 +215,12 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   "Startguthaben"); earlier months still chain among themselves but carry
   nothing over (`beforeStart`, Budget shows a "Vor deinem Start" note).
   Bookings that count for a month before the start become BEFORE_PLAN
-  (rules, autocat, transfers and `recountIncome` skip such months; a
-  month before the start waits for no income, so the salary of the 30th
-  moves into the start month). History already assigned stays. Nothing is
+  (rules, autocat and transfers skip such months; the salary of the 30.10.
+  is October's, so before a November start). History already assigned stays. Nothing is
   deleted; removing the start point sends BEFORE_PLAN rows back to the
   inbox. The sheet suggests the opening balance from the budget accounts'
   bank balance (fetched on every sync now): balance − bookings since the
-  start − bookings before it that count for the start or later.
+  start (the old "counted later" part is always 0 now).
 - **New months copy the previous month's plan** (simplify S3, Edu
   2026-12-17). An empty month shows `EmptyMonthTile`: "Plan von ‹Vormonat›
   übernehmen" (`createMonth`, source = latest EARLIER month, gaps skipped,
@@ -425,30 +424,19 @@ pick A + C)**
   or fits the booking wins (employer's expense refund next to the salary). An entry learns the merchant key from a label match or a manual/rule
   assignment (never from a plan amount guess), and so does the Vorlage entry
   of the same name. `buildCopy` copies `dueDay` + `matchKey`.
-- `Entry.dueDay` (1..31, clamped): a booking 1–`EARLY_DAYS` (5) days before
-  an entry's due date in the NEXT month counts for that month (rent on
-  30.12 → January), by key or label only. A missing next month is judged by
-  the Vorlage, so the booking waits in the inbox. Used by rules, autocat,
-  manual assignment without a month and the inbox view (`loadCountingMonth`).
-- **Own transfers** (to/from a SAVINGS account): a German month name in the
-  purpose wins ("Puffer 2 Oktober" on 29.10 = October; next month only in
-  the last `EARLY_DAYS`), and money sent in the last `EARLY_DAYS` days for a
-  Rücklage the next month plans (key/label) counts there, unless the
-  booking month plans it too (`namedMonth`, `isEarlyReserve`). TRANSFER rows
-  are re-placed on every run; one that now counts before the start point
-  becomes BEFORE_PLAN.
-- `CategoryRule.monthOffset`: income assigned by hand to the next month
-  learns offset 1; the rule applies it only from the 15th on (a late payment
-  on the 3rd stays in its month).
-- **Month-end income counts for the next month** (Edu, 2026-12-18,
-  `isEarlyIncome`): money in during the last `EARLY_DAYS` days that the
-  next month plans (key/label, or amount ±10 % from 300 €) counts there,
-  unless the booking month still waits for it (a fitting income entry not
-  yet covered by its other income). Keeping such income in its month by
-  hand learns `monthOffset = -1` (always the booking month).
-  `recountIncome` (`income-month.ts`, first step of `categorizeInbox`)
-  re-places rule/automatic income oldest first and frees "before the plan"
-  income that now counts for a plan month; manual decisions never move.
+- `Entry.dueDay` (1..31, clamped) only drives the status (overdue, "fällig am").
+- **Strict calendar month** (Edu, 2026-12-18, replaced the earlier month-end
+  shifts): every booking counts for the month it is DATED in (1st..last day),
+  income, expenses and own transfers alike; the rest carries on. Planned
+  salary counts for its own month from the plan until the booking arrives.
+  No early-rent window, no month-end-income shift, no "Puffer 2 Oktober"
+  naming, no `CategoryRule.monthOffset` (column kept, always 0, legacy).
+  Only a manual assignment may pick another month. `moveStrayBookings`
+  (`income-month.ts`, step 2 of `categorizeInbox`) sends rule/automatic rows
+  that sit in another month than their booking month back to the inbox
+  (refunds, split parts and TRANSFER rows keep their own logic, manual
+  decisions never move) and frees BEFORE_PLAN rows that fall into a plan
+  month.
 - `entryStatus` (paid / partial / open / overdue; overdue only with a due
   day) and `openAmount`. `EntryView.paid` = linked money (`loadMonthView`).
 - **UI (Edu, 2026-12-18, replaced the A2 pill):** each entry in the

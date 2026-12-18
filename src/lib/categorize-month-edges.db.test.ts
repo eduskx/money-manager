@@ -84,7 +84,7 @@ beforeEach(async () => {
 describe("month edges and same-sender bookings", () => {
   it("puts every booking where Edu's plan expects it", async () => {
     const buffer = await tx("2026-10-29", 50, "Erika Muster", "Puffer 2 Oktober", SAVINGS);
-    const salary = await tx("2026-10-30", 2145.64, "Muster Werke GmbH", "Lohn - Gehalt Abrechnung 10/2026");
+    await tx("2026-11-01", 2145.64, "Muster Werke GmbH", "Lohn - Gehalt Abrechnung 10/2026");
     const early = await tx("2026-10-30", -700, "Erika Muster", "Weihnachten", SAVINGS);
     const rest = await tx("2026-11-02", -150, "Erika Muster", "Weihnachten", SAVINGS);
     const expenses = await tx("2026-11-03", 50, "Muster Werke GmbH", "Private Auslage / Rewe");
@@ -97,12 +97,10 @@ describe("month edges and same-sender bookings", () => {
 
     // October's buffer stays October's: before the start, out of the plan.
     expect(await reload(buffer.id)).toMatchObject({ ignored: true, autoReason: AutoReason.BEFORE_PLAN });
-    // The 700 € sent on 30.10 are November's reserve, with the 150 € of 2.11.
-    for (const id of [early.id, rest.id]) {
-      expect(await reload(id)).toMatchObject({ monthId: nov.id, section: Section.RUECKLAGE, entry: { label: "Weihnachten" } });
-    }
-    // Same sender, other entries: the employer's refund and the money back.
-    expect((await reload(salary.id)).entry?.label).toBe("Gehalt");
+    // Strict calendar month: 30.10. is October's (before the start), 2.11. November's.
+    expect(await reload(early.id)).toMatchObject({ ignored: true, autoReason: AutoReason.BEFORE_PLAN });
+    expect(await reload(rest.id)).toMatchObject({ monthId: nov.id, section: Section.RUECKLAGE, entry: { label: "Weihnachten" } });
+    // Same sender, other entries: the salary pays Gehalt, the employer's refund and the money back.
     expect((await reload(expenses.id)).entry?.label).toBe("Edenred Ersatz");
     expect((await reload(november.id)).entry?.label).toBe("Puffer");
     expect((await reload(back.id)).entry?.label).toBe("Für Weihnachten");

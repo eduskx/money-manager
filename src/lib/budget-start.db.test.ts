@@ -59,9 +59,8 @@ beforeEach(async () => {
 });
 
 describe("budget start point", () => {
-  it("sets bookings before the start aside, keeps the salary for the start month", async () => {
+  it("sets bookings before the start aside, salary included", async () => {
     const oct = await prisma.month.findFirstOrThrow({ where: { month: 10 } });
-    const nov = await prisma.month.findFirstOrThrow({ where: { month: 11 } });
     const coffee = await tx("2026-10-15", -4.5, "Café Muster", "Kaffee");
     const salary = await tx("2026-10-30", 2000, "Muster GmbH", "Gehalt Oktober");
     const rent = await tx("2026-11-03", -800, "Hausverwaltung Muster", "Miete");
@@ -76,7 +75,8 @@ describe("budget start point", () => {
     await categorizeInbox(prisma, householdId);
 
     expect(await reload(coffee.id)).toMatchObject({ ignored: true, autoReason: "BEFORE_PLAN", monthId: null });
-    expect(await reload(salary.id)).toMatchObject({ ignored: false, monthId: nov.id, section: "INCOME" });
+    // Strict calendar month: the salary of 30.10. is October's, so before the start.
+    expect(await reload(salary.id)).toMatchObject({ ignored: true, autoReason: "BEFORE_PLAN", monthId: null });
     expect((await reload(rent.id)).ignored).toBe(false);
     expect(await reload(old.id)).toMatchObject({ monthId: oct.id });
 
@@ -85,10 +85,9 @@ describe("budget start point", () => {
     expect(chain.get(monthKey(2026, 11))).toMatchObject({ carry: 100, carryIsOpening: true });
     expect(chain.get(monthKey(2026, 10))).toMatchObject({ beforeStart: true });
 
-    // Suggestion: 1.000 € today, −800 € since 1.11., 2.000 € booked
-    // before but counted for November.
+    // Suggestion: 1.000 € today, −800 € since 1.11.
     const settings = await loadStartSettings(prisma, householdId);
     const novOption = settings.options.find((o) => o.month === 11);
-    expect(novOption?.suggestion).toEqual({ atStart: 1800, countedLater: 2000, amount: -200 });
+    expect(novOption?.suggestion).toEqual({ atStart: 1800, countedLater: 0, amount: 1800 });
   });
 });
