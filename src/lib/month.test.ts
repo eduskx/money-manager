@@ -108,7 +108,7 @@ describe("computeChain", () => {
     });
   });
 
-  it("starts at the start point with the opening balance, earlier months are history", () => {
+  it("starts clean at the start point, earlier months and the opening balance do not count", () => {
     const months = [
       simpleMonth(2026, 9, 2000, 1000),
       simpleMonth(2026, 10, 2000, 1000),
@@ -120,14 +120,14 @@ describe("computeChain", () => {
     expect(chain.get(monthKey(2026, 10))).toMatchObject({ carry: 1000, beforeStart: true });
     // October's 2000 € do not reach November.
     expect(chain.get(monthKey(2026, 11))).toMatchObject({
-      carry: 412.3,
-      hasPrev: true,
+      carry: 0,
+      hasPrev: false,
       carryFrom: null,
       carryIsOpening: true,
       beforeStart: false,
     });
-    expect(chain.get(monthKey(2026, 11))?.restbetrag).toBeCloseTo(612.3);
-    expect(chain.get(monthKey(2026, 12))?.carry).toBeCloseTo(612.3);
+    expect(chain.get(monthKey(2026, 11))?.restbetrag).toBeCloseTo(200);
+    expect(chain.get(monthKey(2026, 12))?.carry).toBeCloseTo(200);
     expect(chain.get(monthKey(2026, 12))?.carryIsOpening).toBe(false);
   });
 
@@ -137,7 +137,7 @@ describe("computeChain", () => {
       true,
       { year: 2026, month: 11, opening: 50 },
     );
-    expect(chain.get(monthKey(2026, 12))).toMatchObject({ carry: 50, carryIsOpening: true });
+    expect(chain.get(monthKey(2026, 12))).toMatchObject({ carry: 0, carryIsOpening: true });
   });
 
   it("passes on what really happened in a closed month with bank data", () => {

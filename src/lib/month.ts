@@ -524,13 +524,13 @@ export function computeChain(
   for (const m of sorted) {
     const base = computeTotals(m.entries, m.limits);
     const beforeStart = isBeforeStart(m, start);
-    // The first month from the start point on begins with the opening
-    // balance instead of a carry: earlier months are history.
+    // The first month from the start point on begins clean (Edu, 2026-12-18):
+    // no carry and no opening balance count as income, earlier months are history.
     const isOpening = start !== null && !beforeStart && !opened;
     if (isOpening) opened = true;
     const previous = isOpening ? null : prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
-    const hasPrev: boolean = isOpening || (carryOver && previous !== null);
-    const carry: number = isOpening ? (start?.opening ?? 0) : hasPrev && previous !== null ? previous.carryOut : 0;
+    const hasPrev: boolean = !isOpening && carryOver && previous !== null;
+    const carry: number = hasPrev && previous !== null ? previous.carryOut : 0;
 
     const income = base.income + carry;
     const restbetrag = income - base.ausgaben - base.ruecklagen;
