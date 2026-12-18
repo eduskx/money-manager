@@ -18,6 +18,8 @@ import {
   type YearMonth,
 } from "@/lib/entry-match";
 import { actualAmount, merchantKey } from "@/lib/transaction-rules";
+import { isBeforeStart } from "@/lib/budget-start";
+import { loadBudgetStart } from "@/lib/budget-start-db";
 import { bookLinkedDeposits } from "@/lib/savings-deposits";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -114,9 +116,12 @@ export async function loadCountingMonth(
         });
   const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
   const byKey = new Map(real.map((m) => [`${m.year}-${m.month}`, m]));
+  const start = await loadBudgetStart(db, householdId);
 
   return (tx) => {
-    const booked = byKey.get(ymKey(bookingMonth(tx.bookingDate)));
+    // A month before the start point is history: it waits for nothing.
+    const bookedIn = bookingMonth(tx.bookingDate);
+    const booked = isBeforeStart(bookedIn, start) ? undefined : byKey.get(ymKey(bookedIn));
     const following = byKey.get(ymKey(nextMonth(bookingMonth(tx.bookingDate))));
     return countsFor(tx, {
       next: following ? following.entries.map(candidate) : template,

@@ -94,6 +94,8 @@ export default async function BudgetPage({
           hasPrev: false,
           carryFrom: null,
           carryIsActual: false,
+          carryIsOpening: false,
+          beforeStart: false,
         }
       : null);
 
@@ -142,14 +144,27 @@ export default async function BudgetPage({
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
         {/* Entweder das Budget – oder, wenn der Monat noch nicht erzeugt
             wurde, die gestrichelte Import-Kachel. */}
-        <div className="mt-6">
+        {comp?.beforeStart && (
+          <p className="mt-5 rounded-card bg-sunken px-4 py-3 text-callout">
+            <b>Vor deinem Start.</b> {monthYear.format(new Date(year, month - 1)).split(" ")[0]} zählt nicht mehr mit,
+            nichts davon geht in die Monate danach. Du kannst ihn ansehen oder löschen. Den Startpunkt änderst du
+            unter Profil › Budget.
+          </p>
+        )}
+        <div className={comp?.beforeStart ? "mt-6 opacity-75" : "mt-6"}>
           {budgetMonth && view && comp ? (
             <BudgetBoard
               monthId={budgetMonth.id}
               view={view}
               totals={comp}
               carry={comp.hasPrev ? comp.carry : null}
-              carryLabel={comp.carryIsActual ? `${carryLabel ?? "Vormonat"} (Ist)` : carryLabel}
+              carryLabel={
+                comp.carryIsOpening
+                  ? "Startguthaben"
+                  : comp.carryIsActual
+                    ? `${carryLabel ?? "Vormonat"} (Ist)`
+                    : carryLabel
+              }
               actuals={actuals ?? undefined}
               tracking={{ month: { year, month }, today: berlinToday(now), active }}
               savingsAccounts={savingsAccounts}

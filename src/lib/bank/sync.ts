@@ -304,7 +304,7 @@ async function csvCoverage(householdId: string): Promise<{ account: string; thro
   );
 }
 
-/** Stores a savings account's balance. A failure only keeps the old one. */
+/** Stores an account's balance. A failure only keeps the old one. */
 async function refreshBalance(api: BankApi, accountId: string, uid: string, psu: PsuContext): Promise<void> {
   try {
     const balance = pickBalance(await api.listBalances(uid, psu));
@@ -337,7 +337,9 @@ async function syncConnection(
     for (const account of accounts) {
       if (account.role === BankAccountRole.UNUSED) continue;
       const uid = unseal(account.uidSealed, key, accountContext(connection.id));
-      if (account.role === BankAccountRole.SAVINGS) await refreshBalance(api, account.id, uid, psu);
+      // Savings accounts show it under Sparen; budget accounts suggest the
+      // opening balance of a start point.
+      await refreshBalance(api, account.id, uid, psu);
       const dateFrom = fetchStart({
         syncedThrough: account.syncedThrough,
         csvThrough: csv.find((c) => sameIban(c.account, account.iban))?.through ?? null,
