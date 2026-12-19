@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entryStatusView, groupByStatus } from "./entry-pill";
+import { entryStatusView, openTotal } from "./entry-pill";
 
 const dec = { month: { year: 2026, month: 12 }, today: "2026-12-17", active: true };
 const rent = { section: "EXPENSE", amount: 850, dueDay: 1, paid: 0 };
@@ -26,33 +26,24 @@ describe("entryStatusView", () => {
   });
 });
 
-describe("groupByStatus", () => {
+describe("openTotal", () => {
   const items = [
-    { id: "miete", ...rent, paid: 850 },
-    { id: "handy", ...rent, amount: 20, dueDay: 20 },
-    { id: "gym", ...rent, amount: 30, dueDay: 10 },
-    { id: "rundfunk", ...rent, amount: 55, dueDay: null },
-    { id: "strom", ...rent, amount: 65, dueDay: 28, paid: 40 },
+    { ...rent, paid: 850 },
+    { ...rent, amount: 20, dueDay: 20 },
+    { ...rent, amount: 55, dueDay: null },
+    { ...rent, amount: 65, dueDay: 28, paid: 40 },
   ];
 
-  it("puts open items first, overdue on top, then by due day", () => {
-    const groups = groupByStatus(items, dec, "EXPENSE");
-    expect(groups.map((g) => g.title)).toEqual(["Noch offen", "Bezahlt"]);
-    expect(groups[0].entries.map((e) => e.id)).toEqual(["gym", "handy", "strom", "rundfunk"]);
-    expect(groups[0].total).toBe(30 + 20 + 25 + 55);
-    expect(groups[1].entries.map((e) => e.id)).toEqual(["miete"]);
-    expect(groups[1].total).toBe(850);
+  it("adds the open amounts of everything not paid yet", () => {
+    expect(openTotal(items, dec)).toBe(20 + 55 + 25);
   });
 
-  it("leaves empty groups out and names paid income 'Eingegangen'", () => {
-    const groups = groupByStatus([{ ...rent, section: "INCOME", paid: 850 }], dec, "INCOME");
-    expect(groups.map((g) => g.title)).toEqual(["Eingegangen"]);
+  it("is zero when everything is paid", () => {
+    expect(openTotal([{ ...rent, paid: 850 }], dec)).toBe(0);
   });
 
-  it("keeps one untitled group in plan order without bank data", () => {
-    const groups = groupByStatus(items, null, "EXPENSE");
-    expect(groups).toHaveLength(1);
-    expect(groups[0].title).toBe("");
-    expect(groups[0].entries).toBe(items);
+  it("is null without bank data and in the Vorlage", () => {
+    expect(openTotal(items, null)).toBeNull();
+    expect(openTotal(items, { ...dec, active: false })).toBeNull();
   });
 });

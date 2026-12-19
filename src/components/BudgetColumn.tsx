@@ -27,7 +27,6 @@ export function BudgetColumn({
     <div className="flex min-w-0 flex-col">
       <EntryList
         entries={entries}
-        section={section}
         tracking={tracking}
         extra={
           savingsAccounts

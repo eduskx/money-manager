@@ -446,10 +446,11 @@ pick A + C)**
   `entryStatusView` (`entry-pill.ts`): paid = filled check, overdue = „!"
   („fällig am 15. · überfällig" / „noch nicht da"), partial = half circle
   („x € offen"), open = empty ring („fällig am 20." / „kein Termin"). With
-  bank data (`tracking.active`) `groupByStatus` groups „Noch offen · open
-  sum" (overdue first, then by due day) above „Bezahlt"/„Eingegangen";
-  the Vorlage and households without bank data show one ungrouped list
-  with a calendar icon. A tap on the icon opens the due-day sheet (1–31,
+  entries always keep their own order, never regrouped by status (Edu,
+  2026-12-19, replaced the „Noch offen"/„Bezahlt" groups); with bank data
+  (`tracking.active`) one line „Noch offen · x €" (`openTotal`) sits above
+  the list while something is open. The Vorlage and households without
+  bank data show a calendar icon instead. A tap on the icon opens the due-day sheet (1–31,
   „Kein fester Termin", „Erkannt an <matchKey>"); `setEntryDueDay` sets the
   day on the entry, the Vorlage and every LATER month's entry of the same
   section + label, then re-runs `categorizeInbox`.
