@@ -3,16 +3,29 @@ import { describe, expect, it } from "vitest";
 import { groupMerchants } from "./merchant-groups";
 
 describe("groupMerchants", () => {
-  it("puts unchecked merchants first by bookings, checked ones below by name", () => {
-    const m = (name: string, checked: boolean, count: number) => ({ name, checked, count });
-    const { open, checked } = groupMerchants([
-      m("Spotify AB", false, 2),
-      m("Rewe", true, 9),
-      m("EDEKA Beispiel", false, 5),
-      m("Domino's", true, 1),
-      m("Bäckerei Beispiel", false, 2),
+  const m = (name: string, count: number, monthCount: number) => ({ name, count, monthCount });
+
+  it("puts merchants of the selected month first, by that month's bookings", () => {
+    const { inMonth, other } = groupMerchants([
+      m("Spotify AB", 2, 0),
+      m("Rewe", 9, 1),
+      m("EDEKA Beispiel", 5, 3),
+      m("Domino's", 1, 0),
+      m("Bäckerei Beispiel", 7, 0),
     ]);
-    expect(open.map((x) => x.name)).toEqual(["EDEKA Beispiel", "Bäckerei Beispiel", "Spotify AB"]);
-    expect(checked.map((x) => x.name)).toEqual(["Domino's", "Rewe"]);
+    expect(inMonth.map((x) => x.name)).toEqual(["EDEKA Beispiel", "Rewe"]);
+    expect(other.map((x) => x.name)).toEqual(["Bäckerei Beispiel", "Spotify AB", "Domino's"]);
+  });
+
+  it("breaks ties by all bookings, then by name", () => {
+    const { inMonth, other } = groupMerchants([
+      m("Zeta", 4, 2),
+      m("Alpha", 4, 2),
+      m("Beta", 6, 2),
+      m("öko", 3, 0),
+      m("Obst", 3, 0),
+    ]);
+    expect(inMonth.map((x) => x.name)).toEqual(["Beta", "Alpha", "Zeta"]);
+    expect(other.map((x) => x.name)).toEqual(["Obst", "öko"]);
   });
 });

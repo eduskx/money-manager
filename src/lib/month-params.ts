@@ -55,6 +55,9 @@ const MONTH_PAGES: ReadonlyArray<string> = [
   "/dashboard",
   "/dashboard/umsaetze",
   "/dashboard/umsaetze/alle",
+  // Groups merchants by the month (Edu, 2026-12-19); the merchant page's
+  // back link keeps it this way.
+  "/dashboard/umsaetze/haendler",
   "/dashboard/budget",
   "/dashboard/verlauf",
 ];

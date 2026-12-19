@@ -565,8 +565,11 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
 - "Passt so" (L4, Edu's pick B, 2026-12-19): the rename sheet offers it
   next to Speichern; it stores a `MerchantName` row with `name = null`
   (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
-  checked without an own name. The list shows "Noch nicht geprüft" (most
-  bookings first) and "Geprüft" (A-Z); resetting a name unchecks it.
+  checked without an own name; checked merchants carry a tick on the
+  avatar, resetting a name unchecks it. The list (Edu, 2026-12-19) groups
+  "Im ‹Monat Jahr›" (bookings counting for the month selected in Umsätze,
+  `?y=&m=`, passed by its LinkRow) before "Andere Monate", each by bookings,
+  most first (`groupMerchants`, `MerchantView.monthCount`).
   Holding an unchecked merchant (or "Auswählen") starts a selection: tick
   circles left, "Alle", a bar in place of the tab bar (portaled to
   `<body>`) with „Passt so“ for all (`confirmMerchantNames`, `createMany` +

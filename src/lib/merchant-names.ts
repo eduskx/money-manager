@@ -38,6 +38,8 @@ export type MerchantView = {
   checked: boolean;
   /** Bookings of this merchant in the Umsätze lists. */
   count: number;
+  /** Of those, the bookings that count for the selected month. */
+  monthCount: number;
 };
 
 /**
@@ -45,12 +47,22 @@ export type MerchantView = {
  * PayPal pair, no split part, no savings account booking). The page orders
  * them with `groupMerchants`.
  */
-export async function loadMerchants(householdId: string): Promise<MerchantView[]> {
+export async function loadMerchants(
+  householdId: string,
+  /** The month for `monthCount`; null leaves it 0 (lookups by key). */
+  selected: { year: number; month: number } | null = null,
+): Promise<MerchantView[]> {
   const [rows, saved] = await Promise.all([
     prisma.transaction.findMany({
       where: { householdId, matchedToId: null, splitFromId: null, AND: [NOT_OWN_ACCOUNT] },
       orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
-      select: { counterparty: true, purpose: true, bookingText: true },
+      select: {
+        counterparty: true,
+        purpose: true,
+        bookingText: true,
+        bookingDate: true,
+        month: { select: { year: true, month: true } },
+      },
     }),
     prisma.merchantName.findMany({ where: { householdId }, select: { key: true, name: true } }),
   ]);
@@ -59,9 +71,15 @@ export async function loadMerchants(householdId: string): Promise<MerchantView[]
   for (const r of rows) {
     const key = merchantNameKey(r.counterparty, r.purpose);
     if (!key) continue;
+    // The month a booking counts for: its assigned month, else its booking
+    // month (same rule as the search and the merchant page).
+    const year = r.month?.year ?? r.bookingDate.getUTCFullYear();
+    const month = r.month?.month ?? r.bookingDate.getUTCMonth() + 1;
+    const inMonth = selected && year === selected.year && month === selected.month ? 1 : 0;
     const known = byKey.get(key);
     if (known) {
       known.count += 1;
+      known.monthCount += inMonth;
       continue;
     }
     const own = names.get(key) ?? undefined;
@@ -73,6 +91,7 @@ export async function loadMerchants(householdId: string): Promise<MerchantView[]
       own: own !== undefined,
       checked: names.has(key),
       count: 1,
+      monthCount: inMonth,
     });
   }
   return Array.from(byKey.values());
@@ -105,8 +124,8 @@ export async function renameMerchant(householdId: string, key: string, input: st
 }
 
 /**
- * "Passt so" (L4, Edu's pick B): the bank's name is fine, the merchant moves
- * to "Geprüft". Drops an own name. Only keys of the household's own bookings.
+ * "Passt so" (L4, Edu's pick B): the bank's name is fine, the merchant counts
+ * as checked. Drops an own name. Only keys of the household's own bookings.
  */
 export async function keepMerchantName(householdId: string, key: string): Promise<boolean> {
   const merchant = (await loadMerchants(householdId)).find((m) => m.key === key);

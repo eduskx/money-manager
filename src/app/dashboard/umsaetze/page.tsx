@@ -198,7 +198,7 @@ export default async function UmsaetzePage({
             <LinkRow href="/dashboard/umsaetze/regeln" icon={<IconList className="h-5 w-5" />}>
               Regeln · {ruleCount}
             </LinkRow>
-            <LinkRow href="/dashboard/umsaetze/haendler" icon={<IconPencil className="h-5 w-5" />}>
+            <LinkRow href={`/dashboard/umsaetze/haendler${monthQuery({ year, month })}`} icon={<IconPencil className="h-5 w-5" />}>
               Händlernamen{ownNames > 0 ? ` · ${ownNames}` : ""}
             </LinkRow>
           </LinkRows>
