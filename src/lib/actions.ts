@@ -30,7 +30,7 @@ import {
   type SavingsAccountType,
 } from "@/lib/savings-types";
 import { categorizeInbox } from "@/lib/transactions";
-import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly, switchEstimateMode } from "@/lib/estimate";
 import { refreshAutoEstimates } from "@/lib/estimate-db";
 import { isSingleEmoji } from "@/lib/emoji";
 import { linkEntries } from "@/lib/entry-links";
@@ -373,13 +373,10 @@ export async function renameExpenseColumn(formData: FormData) {
 const MAX_COLUMN_LIMIT = 9_999_999_999.99;
 
 /**
- * Sets or clears a column's budget limit. Empty input clears it (the sum of
- * the entries is the plan again). Negative or unreadable amounts are ignored;
- * the limit is rounded to cents like every amount.
- */
-/**
  * A category's Richtwert (or the end of it). Fields:
- * - `limit`: the amount; empty = back to fixed entries (clears everything).
+ * - `mode`: "sum" | "limit", the "Feste Beträge | Richtwert" switch. "sum"
+ *   parks the Richtwert, "limit" brings it back (`switchEstimateMode`).
+ * - `limit`: the amount; empty = remove the Richtwert (parked one too).
  *   Typing an amount turns "Automatisch anpassen" off: the person decided.
  * - `period`: "week" | "month". With `limit` the amount is per that period;
  *   alone it converts the current Richtwert (90 €/Woche ⇄ its month plan).
@@ -395,7 +392,9 @@ export async function setColumnLimit(formData: FormData) {
   const rawLimit = formData.get("limit");
   const period = formData.get("period");
   const auto = formData.get("auto");
+  const mode = formData.get("mode");
   if (period !== null && period !== "week" && period !== "month") return;
+  if (mode !== null && mode !== "sum" && mode !== "limit") return;
 
   const column = await prisma.expenseColumn.findFirst({
     where: { id, month: { household: memberOf(userId, "EDITOR") } },
@@ -403,6 +402,10 @@ export async function setColumnLimit(formData: FormData) {
       id: true,
       budgetLimit: true,
       estimateWeekly: true,
+      estimateAuto: true,
+      parkedLimit: true,
+      parkedWeekly: true,
+      parkedAuto: true,
       fixed: true,
       month: { select: { year: true, month: true, householdId: true } },
     },
@@ -415,18 +418,45 @@ export async function setColumnLimit(formData: FormData) {
       : AVERAGE_DAYS_IN_MONTH;
   const dec = (n: number) => new Prisma.Decimal(n.toFixed(2));
 
+  const num = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));
+  const decOrNull = (n: number | null) => (n === null ? null : dec(n));
+  // A typed or removed Richtwert replaces a parked one.
+  const unpark = { parkedLimit: null, parkedWeekly: null, parkedAuto: false };
+
   let data: Prisma.ExpenseColumnUpdateInput;
-  if (rawLimit !== null) {
+  if (mode !== null) {
+    const next = switchEstimateMode(
+      {
+        budgetLimit: num(column.budgetLimit),
+        estimateWeekly: num(column.estimateWeekly),
+        estimateAuto: column.estimateAuto,
+        parkedLimit: num(column.parkedLimit),
+        parkedWeekly: num(column.parkedWeekly),
+        parkedAuto: column.parkedAuto,
+      },
+      mode,
+      days,
+    );
+    if (!next) return;
+    data = {
+      ...next,
+      budgetLimit: decOrNull(next.budgetLimit),
+      estimateWeekly: decOrNull(next.estimateWeekly),
+      parkedLimit: decOrNull(next.parkedLimit),
+      parkedWeekly: decOrNull(next.parkedWeekly),
+    };
+  } else if (rawLimit !== null) {
     const raw = String(rawLimit).trim();
     if (!raw) {
-      data = { budgetLimit: null, estimateWeekly: null, estimateAuto: false };
+      // Removed by hand: the only way a Richtwert is forgotten.
+      data = { budgetLimit: null, estimateWeekly: null, estimateAuto: false, ...unpark };
     } else {
       const amount = parseAmount(raw);
       if (amount === null || amount < 0 || amount > MAX_COLUMN_LIMIT) return;
       const weekly = period === "week" || (period === null && column.estimateWeekly !== null);
       data = weekly
-        ? { estimateWeekly: dec(amount), budgetLimit: dec(monthlyFromWeekly(amount, days)), estimateAuto: false }
-        : { estimateWeekly: null, budgetLimit: dec(amount), estimateAuto: false };
+        ? { estimateWeekly: dec(amount), budgetLimit: dec(monthlyFromWeekly(amount, days)), estimateAuto: false, ...unpark }
+        : { estimateWeekly: null, budgetLimit: dec(amount), estimateAuto: false, ...unpark };
     }
   } else if (period !== null) {
     if (column.budgetLimit === null) return;
@@ -443,7 +473,7 @@ export async function setColumnLimit(formData: FormData) {
   } else return;
 
   await prisma.expenseColumn.update({ where: { id: column.id }, data });
-  if (auto === "1") await refreshAutoEstimates(prisma, column.month.householdId);
+  if (auto === "1" || data.estimateAuto === true) await refreshAutoEstimates(prisma, column.month.householdId);
 
   revalidateBudget();
 }

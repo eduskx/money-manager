@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { daysLeftOf, expectedSpend, learnedEstimate, monthlyFromWeekly, weekStart, weeklyHistory } from "./estimate";
+import {
+  daysLeftOf,
+  expectedSpend,
+  learnedEstimate,
+  monthlyFromWeekly,
+  switchEstimateMode,
+  weekStart,
+  weeklyHistory,
+} from "./estimate";
 
 describe("monthlyFromWeekly", () => {
   it("scales a weekly amount to the month's days", () => {
@@ -105,5 +113,46 @@ describe("daysLeftOf", () => {
     expect(daysLeftOf({ year: 2026, month: 12 }, "2026-12-18")).toBe(14);
     expect(daysLeftOf({ year: 2027, month: 2 }, "2026-12-18")).toBe(28);
     expect(daysLeftOf({ year: 2026, month: 11 }, "2026-12-18")).toBeNull();
+  });
+});
+
+describe("switchEstimateMode", () => {
+  const none = { parkedLimit: null, parkedWeekly: null, parkedAuto: false };
+
+  it("parks the Richtwert under Feste Beträge", () => {
+    const active = { budgetLimit: 400, estimateWeekly: null, estimateAuto: true, ...none };
+    expect(switchEstimateMode(active, "sum", 31)).toEqual({
+      budgetLimit: null,
+      estimateWeekly: null,
+      estimateAuto: false,
+      parkedLimit: 400,
+      parkedWeekly: null,
+      parkedAuto: true,
+    });
+  });
+
+  it("brings a weekly one back with this month's plan", () => {
+    const parked = {
+      budgetLimit: null,
+      estimateWeekly: null,
+      estimateAuto: false,
+      parkedLimit: 385.71,
+      parkedWeekly: 90,
+      parkedAuto: false,
+    };
+    expect(switchEstimateMode(parked, "limit", 28)).toEqual({
+      budgetLimit: 360,
+      estimateWeekly: 90,
+      estimateAuto: false,
+      ...none,
+    });
+  });
+
+  it("changes nothing when already in that mode or nothing is parked", () => {
+    const empty = { budgetLimit: null, estimateWeekly: null, estimateAuto: false, ...none };
+    expect(switchEstimateMode(empty, "sum", 31)).toBeNull();
+    expect(switchEstimateMode(empty, "limit", 31)).toBeNull();
+    const active = { budgetLimit: 400, estimateWeekly: null, estimateAuto: false, ...none };
+    expect(switchEstimateMode(active, "limit", 31)).toBeNull();
   });
 });

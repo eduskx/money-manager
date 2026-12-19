@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { memberOf } from "@/lib/household";
 import { prisma } from "@/lib/prisma";
 import { loadWeeklyHistory } from "@/lib/estimate-db";
+import { loadMerchantNames } from "@/lib/merchant-names";
 import type { WeeklyHistory } from "@/lib/estimate";
 
 export type ColumnInsights = WeeklyHistory & {
@@ -27,14 +28,16 @@ export async function loadColumnInsights(columnId: string): Promise<ColumnInsigh
   if (!column) return null;
   const householdId = column.month.householdId;
 
-  const [history, rules] = await Promise.all([
+  const [history, rules, names] = await Promise.all([
     loadWeeklyHistory(prisma, householdId, column.name),
     prisma.categoryRule.findMany({
       where: { householdId, ignore: false, columnName: { equals: column.name, mode: "insensitive" } },
-      select: { label: true },
+      select: { key: true, label: true },
       orderBy: { updatedAt: "desc" },
       take: 8,
     }),
+    loadMerchantNames(householdId),
   ]);
-  return { ...history, merchants: rules.map((r) => r.label) };
+  // The household's own merchant name, like the rules page.
+  return { ...history, merchants: rules.map((r) => names.get(r.key) ?? r.label) };
 }

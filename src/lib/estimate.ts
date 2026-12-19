@@ -151,3 +151,44 @@ export function daysLeftOf(month: { year: number; month: number }, today: string
   if (month.year === y && month.month === m) return days - d + 1;
   return month.year > y || (month.year === y && month.month > m) ? days : null;
 }
+
+/** The Richtwert fields of a category: the active ones and the parked ones. */
+export type EstimateFields = {
+  budgetLimit: number | null;
+  estimateWeekly: number | null;
+  estimateAuto: boolean;
+  parkedLimit: number | null;
+  parkedWeekly: number | null;
+  parkedAuto: boolean;
+};
+
+/**
+ * Switching a category between "Feste Beträge" (`sum`) and "Richtwert"
+ * (`limit`) keeps the Richtwert (Edu, 2026-12-19): `sum` parks it, so only
+ * the entries count, and `limit` brings it back, a weekly one with the
+ * month plan of this month's days. Null when nothing changes (already in
+ * that mode, or nothing parked). Only removing the Richtwert by hand
+ * forgets it.
+ */
+export function switchEstimateMode(column: EstimateFields, mode: "sum" | "limit", days: number): EstimateFields | null {
+  if (mode === "sum") {
+    if (column.budgetLimit === null) return null;
+    return {
+      budgetLimit: null,
+      estimateWeekly: null,
+      estimateAuto: false,
+      parkedLimit: column.budgetLimit,
+      parkedWeekly: column.estimateWeekly,
+      parkedAuto: column.estimateAuto,
+    };
+  }
+  if (column.budgetLimit !== null || column.parkedLimit === null) return null;
+  return {
+    budgetLimit: column.parkedWeekly !== null ? monthlyFromWeekly(column.parkedWeekly, days) : column.parkedLimit,
+    estimateWeekly: column.parkedWeekly,
+    estimateAuto: column.parkedAuto,
+    parkedLimit: null,
+    parkedWeekly: null,
+    parkedAuto: false,
+  };
+}

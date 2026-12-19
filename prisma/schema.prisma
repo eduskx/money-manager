@@ -318,6 +318,13 @@ model ExpenseColumn {
   // The Richtwert follows the average of the last 8 complete weeks
   // (refreshAutoEstimates, current and later months + Standardplan).
   estimateAuto   Boolean  @default(false)
+  // The Richtwert kept while the category is on "Feste Beträge": switching
+  // there parks budgetLimit, estimateWeekly and estimateAuto here (the
+  // active fields become empty, so only the active mode counts), switching
+  // back restores them. Cleared only when the Richtwert is removed by hand.
+  parkedLimit    Decimal? @db.Decimal(12, 2)
+  parkedWeekly   Decimal? @db.Decimal(12, 2)
+  parkedAuto     Boolean  @default(false)
   // Emoji shown for the category on Start and in Budget. null = default icon.
   emoji          String?
   // The locked Fixkosten category: always "Feste Beträge" (entries, never a

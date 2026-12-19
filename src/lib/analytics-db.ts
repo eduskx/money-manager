@@ -5,7 +5,8 @@ import { Section } from "@prisma/client";
 import { categoryKey, HISTORY_MONTHS, HISTORY_WEEKS, type CategoryInfo, type SpendRow } from "@/lib/analytics";
 import { weekStart } from "@/lib/estimate";
 import { prisma } from "@/lib/prisma";
-import { displayName, merchantKey } from "@/lib/transaction-rules";
+import { loadMerchantNames } from "@/lib/merchant-names";
+import { displayName, merchantKey, merchantNameKey } from "@/lib/transaction-rules";
 
 /**
  * Expense bookings the history views can show for `selected`: they count
@@ -23,38 +24,42 @@ export async function loadSpendRows(
   const weekFrom = new Date(`${weekStart(today)}T00:00:00Z`);
   weekFrom.setUTCDate(weekFrom.getUTCDate() - 7 * (HISTORY_WEEKS - 1));
 
-  const rows = await prisma.transaction.findMany({
-    where: {
-      householdId,
-      ignored: false,
-      currency: "EUR",
-      section: Section.EXPENSE,
-      columnId: { not: null },
-      OR: [
-        { bookingDate: { gte: weekFrom } },
-        {
-          month: {
-            isTemplate: false,
-            OR: [
-              { year: { gt: firstMonth.year } },
-              { year: firstMonth.year, month: { gte: firstMonth.month } },
-            ],
+  const [rows, names] = await Promise.all([
+    prisma.transaction.findMany({
+      where: {
+        householdId,
+        ignored: false,
+        currency: "EUR",
+        section: Section.EXPENSE,
+        columnId: { not: null },
+        OR: [
+          { bookingDate: { gte: weekFrom } },
+          {
+            month: {
+              isTemplate: false,
+              OR: [
+                { year: { gt: firstMonth.year } },
+                { year: firstMonth.year, month: { gte: firstMonth.month } },
+              ],
+            },
           },
-        },
-      ],
-    },
-    select: {
-      bookingDate: true,
-      amount: true,
-      counterparty: true,
-      purpose: true,
-      column: { select: { name: true } },
-      month: { select: { year: true, month: true } },
-    },
-  });
+        ],
+      },
+      select: {
+        bookingDate: true,
+        amount: true,
+        counterparty: true,
+        purpose: true,
+        column: { select: { name: true } },
+        month: { select: { year: true, month: true } },
+      },
+    }),
+    loadMerchantNames(householdId),
+  ]);
 
   return rows.flatMap((r) => {
     if (!r.column || !r.month || r.month.year === null || r.month.month === null) return [];
+    const nameKey = merchantNameKey(r.counterparty, r.purpose);
     return [
       {
         date: r.bookingDate.toISOString().slice(0, 10),
@@ -62,7 +67,8 @@ export async function loadSpendRows(
         month: r.month.month,
         category: r.column.name,
         amount: -Number(r.amount),
-        merchant: displayName(r.counterparty, r.purpose),
+        // The household's own merchant name wins (display only).
+        merchant: (nameKey ? names.get(nameKey) : undefined) ?? displayName(r.counterparty, r.purpose),
         merchantKey: merchantKey(r.counterparty, r.purpose),
       },
     ];
