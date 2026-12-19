@@ -304,6 +304,16 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   month projection, last weeks as bars (`loadColumnInsights`), "Erkannt an"
   = rule labels of the category. `ExpenseColumn.emoji` (`EmojiPicker`,
   `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
+- **Bookings in a Richtwert category** (L3, Edu's pick C, 2026-12-19,
+  `category-bookings.ts` pure, `category-transactions.ts` DB, actions
+  `category-transaction-actions.ts`, UI `CategoryBookings`): in a real month
+  the sheet lists the category's counting bookings by date (loaded when the
+  sheet opens). A booking can carry an own title (`Transaction.customTitle`,
+  only shown there, max 60) and move to another category via
+  `assignTransaction`; the switch "‹Händler› immer hierhin" learns the rule.
+  Typed entries of such a category no longer count (the Richtwert is the
+  plan), so a banner offers to remove them (`clearColumnEntries`, plan
+  entries only, bookings stay). Fixed categories keep their entries.
 
 **Verlauf (`src/lib/analytics.ts` pure, `analytics-db.ts`, Edu 2026-12-18,
 pick A + C)**
