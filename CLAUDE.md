@@ -169,7 +169,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   konkrete Spalte in **`columnId`** (die Spalten sind KEIN Enum mehr).
   `amount Decimal(12,2)`, optional **`formula`** (siehe unten).
 - **`ExpenseColumn`** `{ name, position, monthId, budgetLimit? }` — frei benennbar,
-  max. **`MAX_EXPENSE_COLUMNS = 5`** (in `month.ts`). Neue Vorlage startet mit
+  für Nutzer unbegrenzt; **`MAX_EXPENSE_COLUMNS = 100`** (in `month.ts`)
+  ist nur ein Missbrauchs-Deckel (wie bei Sparkonten, Edu 2026-12-19). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
 - **`SavingsAccount`** `{ name, type, targetAmount?, position, userId }` — für Nutzer unbegrenzt;
   **`MAX_SAVINGS_ACCOUNTS = 100`** (in `tagesgeld.ts`) ist nur ein
