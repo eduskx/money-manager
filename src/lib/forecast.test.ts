@@ -48,6 +48,21 @@ describe("moneyLeft", () => {
     });
     expect(m.income).toBe(2415.77);
   });
+
+  it("keeps the same number when the missing salary is ticked by hand", () => {
+    // Edu's December: ticking "Gehalt" must not drop the income by 2.422 €.
+    const input = {
+      carry: 0,
+      actualIncome: 0,
+      planRuecklagen: 0,
+      actualRuecklagen: 0,
+      columns: [{ plan: 2000, actual: 1500 }],
+    };
+    const open = moneyLeft({ ...input, incomeEntries: [{ amount: 2422, paid: 0, linked: 0 }] });
+    const ticked = moneyLeft({ ...input, incomeEntries: [{ amount: 2422, paid: 2422, linked: 0 }] });
+    expect(ticked).toEqual(open);
+    expect(ticked.income).toBe(2422);
+  });
 });
 
 describe("dueItems", () => {

@@ -106,6 +106,8 @@ export type EntryView = {
   paid: number;
   /** Ticked as paid by hand: `paid` is then at least the amount. */
   markedPaid: boolean;
+  /** The money really linked (bank or deposit), without the tick by hand. */
+  linked: number;
   /** Rücklagen only: the savings account this reserve goes to. */
   savingsAccountId: string | null;
 };
@@ -198,6 +200,10 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
   const byColumn = new Map(view.columns.map((c) => [c.id, c]));
 
   for (const r of rows) {
+    // Bank bookings or the deposit on the savings account, whichever is
+    // more: both can describe the same transfer, so they never add up.
+    const linked =
+      Math.round(Math.max(paid.get(r.id) ?? 0, Number(r.savingsDeposit?.amount ?? 0)) * 100) / 100;
     const entry: EntryView = {
       id: r.id,
       section: r.section,
@@ -210,15 +216,10 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       dueMonth: r.dueMonth,
       matchKey: r.matchKey,
       savingsAccountId: r.savingsAccountId,
-      // Bank bookings or the deposit on the savings account, whichever is
-      // more: both can describe the same transfer, so they never add up.
       // A tick by hand counts as the full amount.
-      paid: effectivePaid(
-        Number(r.amount),
-        Math.round(Math.max(paid.get(r.id) ?? 0, Number(r.savingsDeposit?.amount ?? 0)) * 100) / 100,
-        r.markedPaid,
-      ),
+      paid: effectivePaid(Number(r.amount), linked, r.markedPaid),
       markedPaid: r.markedPaid,
+      linked,
     };
     if (r.section === Section.INCOME) view.income.push(entry);
     else if (r.section === Section.RUECKLAGE) view.ruecklagen.push(entry);

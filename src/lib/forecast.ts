@@ -9,8 +9,12 @@
 
 import { entryStatus, openAmount, type EntryStatus, type YearMonth } from "@/lib/entry-match";
 
-/** An income entry as far as counting it needs: planned amount and linked money. */
-export type IncomeEntry = { amount: number; paid: number };
+/**
+ * An income entry as far as counting it needs: planned amount, what counts as
+ * paid (`paid`, a tick by hand makes it the full amount) and the money really
+ * linked to it (`linked`, defaults to `paid`).
+ */
+export type IncomeEntry = { amount: number; paid: number; linked?: number };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -20,15 +24,20 @@ const round = (n: number) => Math.round(n * 100) / 100;
  * of plan and actual counts, so a side income that came in early never hides
  * a salary still missing. Money in without a plan entry counts as it is.
  *
- * `actualIncome` = all assigned money in (linked or not). Adding the open
- * amount of each entry gives Σ max(plan, paid) + unlinked income.
+ * `actualIncome` = all assigned money in (linked or not). Adding the part of
+ * each entry no booking covers gives Σ max(plan, linked) + unlinked income.
+ *
+ * A tick by hand only says the money is there (no "noch nicht da"), it never
+ * lowers the income: the ticked entry still counts with max(plan, linked),
+ * even when no booking is linked to it (Edu, 2026-12-19).
  */
 export function countedIncome(
   entries: readonly IncomeEntry[],
   actualIncome: number,
 ): { counted: number; missing: number } {
+  const uncovered = entries.reduce((sum, e) => sum + openAmount(e, e.linked ?? e.paid), 0);
   const missing = entries.reduce((sum, e) => sum + openAmount(e, e.paid), 0);
-  return { counted: round(actualIncome + missing), missing: round(missing) };
+  return { counted: round(actualIncome + uncovered), missing: round(missing) };
 }
 
 export type MoneyLeftInput = {
