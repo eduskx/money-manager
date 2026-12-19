@@ -19,7 +19,7 @@ import { ProgressBar, SegmentedControl, Sheet } from "@/components/ui";
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
-import { EntryList } from "./EntryList";
+import { EntryList, NotDueList } from "./EntryList";
 import { columnStatus } from "./column-status";
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", {
@@ -39,7 +39,11 @@ export type ColumnSheetColumn = {
   estimateWeekly: number | null;
   estimateAuto: boolean;
   emoji: string | null;
+  /** The locked Fixkosten category: always fixed amounts, can't be deleted. */
+  fixed: boolean;
   entries: EntryView[];
+  /** Fixkosten items not due this month (count 0 here). */
+  notDue: EntryView[];
 };
 
 /**
@@ -83,6 +87,9 @@ export function ColumnSheet({
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : plan;
   const fallbackIcon = mode === "limit" ? "≈" : "🔒";
+  const monthName = tracking
+    ? MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))
+    : null;
 
   function chooseMode(next: "sum" | "limit") {
     setMode(next);
@@ -117,13 +124,32 @@ export function ColumnSheet({
           />
         </div>
 
-        <SegmentedControl
-          label="Wie die Kategorie geplant wird"
-          options={MODE_OPTIONS}
-          value={mode}
-          onChange={chooseMode}
-          className="mt-3"
-        />
+        {column.fixed ? (
+          // Fixkosten are always fixed amounts (R3): no Richtwert switch.
+          <>
+            <p className="mx-1 mt-1 text-callout text-muted">
+              Feste Beträge · bleibt jeden Monat
+            </p>
+            <p className="mx-1 mt-3 text-headline font-extrabold tabular-nums">
+              {formatEuro(plan)} {monthName ? `im ${monthName}` : "pro Monat"}
+            </p>
+            {column.notDue.length > 0 && (
+              <p className="mx-1 text-callout text-muted">
+                {monthName
+                  ? "Nur was diesen Monat fällig ist"
+                  : "Nur was jeden Monat fällig ist"}
+              </p>
+            )}
+          </>
+        ) : (
+          <SegmentedControl
+            label="Wie die Kategorie geplant wird"
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={chooseMode}
+            className="mt-3"
+          />
+        )}
 
         {mode === "limit" && (
           <EstimatePanel
@@ -169,9 +195,7 @@ export function ColumnSheet({
             icon={column.emoji ?? fallbackIcon}
             columns={columns}
             entryCount={column.entries.length}
-            monthName={MONTH_NAME.format(
-              new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)),
-            )}
+            monthName={monthName ?? ""}
           />
         )}
 
@@ -180,16 +204,36 @@ export function ColumnSheet({
         {mode === "sum" && (
           <>
             <div className="mt-3">
-              <EntryList entries={column.entries} tracking={tracking} />
+              {column.notDue.length > 0 && (
+                <GroupHeading
+                  label={tracking ? "Diesen Monat fällig" : "Jeden Monat"}
+                  count={column.entries.length}
+                />
+              )}
+              <EntryList
+                entries={column.entries}
+                tracking={tracking}
+                recurring={column.fixed}
+              />
             </div>
             <AddEntry
               monthId={monthId}
               section="EXPENSE"
               columnId={column.id}
             />
+            {column.notDue.length > 0 && (
+              <div className="mt-5">
+                <GroupHeading
+                  label={tracking ? "Diesen Monat nicht fällig" : "Nicht jeden Monat"}
+                  count={column.notDue.length}
+                />
+                <NotDueList entries={column.notDue} tracking={tracking} />
+              </div>
+            )}
           </>
         )}
 
+        {!column.fixed && (
         <form
           action={deleteExpenseColumn}
           className="mt-6 border-t border-line pt-3"
@@ -203,6 +247,17 @@ export function ColumnSheet({
             Kategorie löschen
           </ConfirmSubmit>
         </form>
+        )}
       </Sheet>
+  );
+}
+
+/** "DIESEN MONAT FÄLLIG · 5" above a group of Fixkosten items. */
+function GroupHeading({ label, count }: { label: string; count: number }) {
+  return (
+    <h3 className="mx-1 mb-1 flex justify-between text-micro font-bold tracking-[0.12em] text-muted uppercase">
+      <span>{label}</span>
+      <span className="tabular-nums">{count}</span>
+    </h3>
   );
 }

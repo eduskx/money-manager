@@ -4,6 +4,7 @@
 
 import { entryStatus, openAmount, type YearMonth } from "@/lib/entry-match";
 import { formatEuro } from "@/lib/format";
+import { isMonthly, SHORT_MONTHS } from "@/lib/recurrence";
 
 /** Where an entry is shown: a real month with or without bank data, or the Vorlage. */
 export type EntryTracking = {
@@ -19,11 +20,23 @@ export type StatusKind = "paid" | "overdue" | "partial" | "open" | "plan";
 export type StatusTone = "positive" | "warning" | "muted";
 export type EntryStatusView = { kind: StatusKind; text: string; tone: StatusTone };
 
-type StatusEntry = { section: string; amount: number; dueDay: number | null; paid: number };
+type StatusEntry = {
+  section: string;
+  amount: number;
+  dueDay: number | null;
+  paid: number;
+  repeatMonths?: number | null;
+  dueMonth?: number | null;
+};
 
 export function entryStatusView(entry: StatusEntry, tracking: EntryTracking): EntryStatusView {
   const income = entry.section === "INCOME";
-  const due = entry.dueDay !== null ? `fällig am ${entry.dueDay}.` : null;
+  // A quarterly or yearly item names the month: "fällig am 20. Dez".
+  const rare =
+    tracking && !isMonthly({ repeatMonths: entry.repeatMonths ?? null, dueMonth: entry.dueMonth ?? null })
+      ? ` ${SHORT_MONTHS[tracking.month.month - 1]}`
+      : "";
+  const due = entry.dueDay !== null ? `fällig am ${entry.dueDay}.${rare}` : null;
   if (!tracking || !tracking.active) return { kind: "plan", text: due ?? "kein Termin", tone: "muted" };
 
   const today = new Date(`${tracking.today}T00:00:00Z`);

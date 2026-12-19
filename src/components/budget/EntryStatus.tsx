@@ -1,14 +1,25 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 
-import { setEntryDueDay } from "@/lib/actions";
+import { setEntryDueDay, setEntryRecurrence } from "@/lib/actions";
 import {
   entryStatusView,
   type EntryTracking,
   type StatusKind,
   type StatusTone,
 } from "@/lib/entry-pill";
+import { formatEuro } from "@/lib/format";
+import {
+  dueMonths,
+  isDueIn,
+  isMonthly,
+  LONG_MONTHS,
+  REPEAT_LABEL,
+  REPEAT_OPTIONS,
+  SHORT_MONTHS,
+  type RepeatMonths,
+} from "@/lib/recurrence";
 import { IconCalendar, IconCheck } from "@/components/icons";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
@@ -26,6 +37,8 @@ export type StatusEntry = {
   section: string;
   amount: number;
   dueDay: number | null;
+  repeatMonths: number | null;
+  dueMonth: number | null;
   matchKey: string | null;
   paid: number;
 };
@@ -72,13 +85,21 @@ function StatusMark({ kind }: { kind: StatusKind }) {
 export function EntryStatusIcon({
   entry,
   tracking,
+  recurring = false,
+  notDue = false,
 }: {
   entry: StatusEntry;
   tracking: EntryTracking;
+  /** A Fixkosten item: the sheet asks "Wie oft?" (interval, month, day). */
+  recurring?: boolean;
+  /** Not due this month: an empty ring, no paid / open status. */
+  notDue?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
-  const view = entryStatusView(entry, tracking);
+  const view = notDue
+    ? { kind: "open" as const, text: "diesen Monat nicht fällig" }
+    : entryStatusView(entry, tracking);
 
   function choose(day: number | null) {
     const fd = new FormData();
@@ -104,6 +125,14 @@ export function EntryStatusIcon({
         <StatusMark kind={view.kind} />
       </button>
 
+      {recurring ? (
+        <RecurrenceSheet
+          open={open}
+          onClose={() => setOpen(false)}
+          entry={entry}
+          month={tracking?.month.month ?? null}
+        />
+      ) : (
       <Sheet open={open} onClose={() => setOpen(false)} title={entry.label}>
         <p className="mx-1 text-callout text-muted">
           An welchem Tag wird der Eintrag jeden Monat fällig?
@@ -136,9 +165,7 @@ export function EntryStatusIcon({
           })}
         </div>
         <p className="mx-1 mt-3 text-caption text-muted">
-          Gilt auch für den Standardplan und spätere Monate. Kommt die Buchung
-          bis zu 5 Tage früher, zählt sie trotzdem für den Monat, in dem sie
-          fällig ist.
+          Gilt auch für den Standardplan und spätere Monate.
         </p>
         {entry.matchKey && (
           <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
@@ -160,7 +187,201 @@ export function EntryStatusIcon({
           </Button>
         )}
       </Sheet>
+      )}
     </>
+  );
+}
+
+const QUICK_DAYS = [1, 15] as const;
+
+/** A round choice chip of the "Wie oft?" sheet. */
+function Choice({
+  on,
+  onClick,
+  children,
+  className,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        "min-h-11 rounded-full px-4 text-callout font-semibold transition-colors duration-(--motion-fast)",
+        on ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
+        focusRing,
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * "Wie oft?" of a Fixkosten item (Edu's pick A, 2026-12-19): every month,
+ * every 3 or 6 months or yearly, the due month and the day. An item counts
+ * only in its due months and 0 in the others. Saved with "Fertig" for this
+ * month, the Standardplan and every later month.
+ */
+function RecurrenceSheet({
+  open,
+  onClose,
+  entry,
+  month,
+}: {
+  open: boolean;
+  onClose: () => void;
+  entry: StatusEntry;
+  /** The calendar month of the sheet; null in the Standardplan. */
+  month: number | null;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [repeat, setRepeat] = useState<RepeatMonths>(
+    isMonthly(entry) ? 1 : (entry.repeatMonths as RepeatMonths),
+  );
+  const [dueMonth, setDueMonth] = useState<number>(entry.dueMonth ?? month ?? 1);
+  const [day, setDay] = useState<number | null>(entry.dueDay);
+  const [otherDay, setOtherDay] = useState(
+    entry.dueDay !== null && !QUICK_DAYS.includes(entry.dueDay as 1 | 15),
+  );
+
+  const monthly = repeat === 1;
+  const months = dueMonths({ repeatMonths: repeat, dueMonth });
+  const named =
+    months.length === 1 ? LONG_MONTHS[months[0] - 1] : months.map((m) => SHORT_MONTHS[m - 1]).join(", ");
+  const others = monthly
+    ? null
+    : `Zählt nur im ${named} und zieht dann ${formatEuro(entry.amount)} von „übrig“ ab. In den anderen Monaten zählt er mit 0 €.`;
+
+  function save() {
+    const fd = new FormData();
+    fd.set("id", entry.id);
+    fd.set("repeat", String(repeat));
+    fd.set("month", monthly ? "" : String(dueMonth));
+    fd.set("day", day === null ? "" : String(day));
+    startTransition(async () => {
+      await setEntryRecurrence(fd);
+      onClose();
+    });
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title={entry.label}>
+      <p className="mx-1 -mt-1 text-callout text-muted tabular-nums">{formatEuro(entry.amount)}</p>
+
+      <p className="mx-1 mt-4 text-callout font-semibold text-muted">Wie oft?</p>
+      <div role="group" aria-label="Wie oft" className="mt-2 flex flex-wrap gap-2">
+        {REPEAT_OPTIONS.map((r) => (
+          <Choice key={r} on={repeat === r} onClick={() => setRepeat(r)}>
+            {REPEAT_LABEL[r]}
+          </Choice>
+        ))}
+      </div>
+
+      {!monthly && (
+        <>
+          <p className="mx-1 mt-4 text-callout font-semibold text-muted">
+            {repeat === 12 ? "In welchem Monat?" : "Einer der Monate"}
+          </p>
+          <div role="group" aria-label="Monat" className="mt-2 grid grid-cols-6 gap-1.5">
+            {SHORT_MONTHS.map((name, i) => {
+              const m = i + 1;
+              const on = dueMonth === m;
+              const also = !on && isDueIn({ repeatMonths: repeat, dueMonth }, m);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={on || also}
+                  aria-label={LONG_MONTHS[i]}
+                  onClick={() => setDueMonth(m)}
+                  className={cx(
+                    "h-11 rounded-field text-callout font-semibold transition-colors duration-(--motion-fast)",
+                    on
+                      ? "bg-accent text-on-accent"
+                      : also
+                        ? "bg-accent/20 text-ink"
+                        : "bg-sunken text-ink hover:bg-line",
+                    focusRing,
+                  )}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <p className="mx-1 mt-4 text-callout font-semibold text-muted">Am</p>
+      <div role="group" aria-label="Tag" className="mt-2 flex flex-wrap gap-2">
+        {QUICK_DAYS.map((d) => (
+          <Choice
+            key={d}
+            on={!otherDay && day === d}
+            onClick={() => {
+              setOtherDay(false);
+              setDay(d);
+            }}
+            className="tabular-nums"
+          >
+            {d}.
+          </Choice>
+        ))}
+        <Choice on={otherDay} onClick={() => setOtherDay(true)}>
+          {otherDay && day !== null ? `Am ${day}.` : "Anderer Tag"}
+        </Choice>
+        <Choice
+          on={!otherDay && day === null}
+          onClick={() => {
+            setOtherDay(false);
+            setDay(null);
+          }}
+        >
+          Kein Termin
+        </Choice>
+      </div>
+      {otherDay && (
+        <div role="group" aria-label="Tag im Monat" className="mt-3 grid grid-cols-7 gap-1.5">
+          {DAYS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={day === d}
+              onClick={() => setDay(d)}
+              className={cx(
+                "h-11 rounded-field text-callout font-semibold tabular-nums transition-colors duration-(--motion-fast)",
+                day === d ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
+                focusRing,
+              )}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {others && (
+        <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">{others}</p>
+      )}
+      {entry.matchKey && (
+        <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
+          <div className="text-caption text-muted">Erkannt an</div>
+          <div className="text-body font-bold break-words uppercase">{entry.matchKey}</div>
+        </div>
+      )}
+      <p className="mx-1 mt-3 text-caption text-muted">Gilt auch für den Standardplan und spätere Monate.</p>
+
+      <Button block className="mt-4" disabled={pending} onClick={save}>
+        Fertig
+      </Button>
+    </Sheet>
   );
 }
 

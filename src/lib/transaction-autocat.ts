@@ -21,6 +21,7 @@ import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-r
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
 import { bookingMonth } from "@/lib/entry-links";
 import { laterDate, monthStartDate } from "@/lib/budget-start";
+import { countsIn } from "@/lib/recurrence";
 import { loadBudgetStart } from "@/lib/budget-start-db";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -77,7 +78,16 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
         year: true,
         month: true,
         columns: { select: { id: true, name: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
-        entries: { select: { label: true, amount: true, section: true, column: { select: { name: true } } } },
+        entries: {
+          select: {
+            label: true,
+            amount: true,
+            section: true,
+            repeatMonths: true,
+            dueMonth: true,
+            column: { select: { name: true } },
+          },
+        },
       },
     }),
   ]);
@@ -96,7 +106,8 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
       {
         id: m.id,
         columns: m.columns,
-        plan: m.entries.map(
+        // A fixed cost not due this month is no plan for its bookings.
+        plan: m.entries.filter((e) => e.section !== "EXPENSE" || countsIn(e, m.month)).map(
           (e): PlanEntry => ({
             label: e.label,
             amount: Number(e.amount),

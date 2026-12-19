@@ -11,6 +11,7 @@ import { Prisma, Section } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
 import { daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { countsIn } from "@/lib/recurrence";
 
 // ---------------------------------------------------------------------------
 // Beträge parsen
@@ -94,6 +95,10 @@ export type EntryView = {
   formula: string | null;
   /** Day of the month it is due, if set. */
   dueDay: number | null;
+  /** Due every N months (null = monthly), see recurrence.ts. */
+  repeatMonths: number | null;
+  /** A calendar month (1..12) it is due in, with repeatMonths. */
+  dueMonth: number | null;
   /** Learned merchant key of the booking that pays it. */
   matchKey: string | null;
   /** Money already linked to it this month (positive). 0 in the Vorlage. */
@@ -113,7 +118,15 @@ export type ColumnView = {
   /** The Richtwert follows the last weeks' average. */
   estimateAuto: boolean;
   emoji: string | null;
+  /** The locked Fixkosten category (always fixed amounts). */
+  fixed: boolean;
+  /** Entries that count in this month. */
   entries: EntryView[];
+  /**
+   * Entries not due this month (quarterly, yearly …): they count 0 here and
+   * stay out of every total. In the Standardplan: every non-monthly entry.
+   */
+  notDue: EntryView[];
 };
 
 // Ein Monat (oder die Vorlage) fürs UI: zwei feste Blöcke plus die frei
@@ -135,7 +148,8 @@ export const MAX_EXPENSE_COLUMNS = 100;
  * Ansicht. Beträge werden dabei von Prisma-Decimal in `number` gewandelt.
  */
 export async function loadMonthView(monthId: string): Promise<MonthView> {
-  const [rows, columns, linked] = await Promise.all([
+  const [month, rows, columns, linked] = await Promise.all([
+    prisma.month.findUnique({ where: { id: monthId }, select: { month: true } }),
     prisma.entry.findMany({
       where: { monthId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -172,7 +186,9 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       estimateWeekly: c.estimateWeekly === null ? null : Number(c.estimateWeekly),
       estimateAuto: c.estimateAuto,
       emoji: c.emoji,
+      fixed: c.fixed,
       entries: [],
+      notDue: [],
     })),
   };
 
@@ -187,6 +203,8 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       amount: Number(r.amount),
       formula: r.formula,
       dueDay: r.dueDay,
+      repeatMonths: r.repeatMonths,
+      dueMonth: r.dueMonth,
       matchKey: r.matchKey,
       savingsAccountId: r.savingsAccountId,
       // Bank bookings or the deposit on the savings account, whichever is
@@ -195,7 +213,12 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     };
     if (r.section === Section.INCOME) view.income.push(entry);
     else if (r.section === Section.RUECKLAGE) view.ruecklagen.push(entry);
-    else if (r.columnId) byColumn.get(r.columnId)?.entries.push(entry);
+    else if (r.columnId) {
+      const column = byColumn.get(r.columnId);
+      if (!column) continue;
+      if (countsIn(r, month?.month ?? null)) column.entries.push(entry);
+      else column.notDue.push(entry);
+    }
   }
 
   return view;
@@ -251,7 +274,7 @@ export async function getOrCreateTemplate({ householdId, userId }: HouseholdScop
       householdId,
       userId,
       isTemplate: true,
-      columns: { create: [{ name: "Fixkosten", position: 0 }] },
+      columns: { create: [{ name: "Fixkosten", position: 0, fixed: true }] },
     },
   });
 }
@@ -302,6 +325,7 @@ type TemplateColumn = {
   estimateWeekly: Prisma.Decimal | null;
   estimateAuto: boolean;
   emoji: string | null;
+  fixed: boolean;
 };
 type TemplateEntry = {
   section: Section;
@@ -311,6 +335,8 @@ type TemplateEntry = {
   position: number;
   columnId: string | null;
   dueDay: number | null;
+  repeatMonths: number | null;
+  dueMonth: number | null;
   matchKey: string | null;
   savingsAccountId: string | null;
 };
@@ -340,6 +366,7 @@ function buildCopy(
     estimateWeekly: c.estimateWeekly,
     estimateAuto: c.estimateAuto,
     emoji: c.emoji,
+    fixed: c.fixed,
   }));
 
   const newIdByPosition = new Map(columns.map((c) => [c.position, c.id]));
@@ -357,6 +384,8 @@ function buildCopy(
       formula: e.formula,
       position: e.position,
       dueDay: e.dueDay,
+      repeatMonths: e.repeatMonths,
+      dueMonth: e.dueMonth,
       matchKey: e.matchKey,
       savingsAccountId: e.savingsAccountId,
       columnId: pos != null ? (newIdByPosition.get(pos) ?? null) : null,
@@ -593,11 +622,14 @@ export async function loadMonthChain(
     months.map((m) => ({
       year: m.year as number,
       month: m.month as number,
-      entries: m.entries.map((e) => ({
-        section: e.section,
-        amount: Number(e.amount),
-        columnId: e.columnId,
-      })),
+      // Fixed costs not due this month count 0 (Edu's pick A, 2026-12-19).
+      entries: m.entries
+        .filter((e) => e.section !== Section.EXPENSE || countsIn(e, m.month))
+        .map((e) => ({
+          section: e.section,
+          amount: Number(e.amount),
+          columnId: e.columnId,
+        })),
       limits: limitsOf(
         m.columns.map((c) => ({ id: c.id, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) })),
       ),
@@ -692,6 +724,7 @@ export async function createFirstPlan(
         name: c.name,
         position,
         budgetLimit: c.budgetLimit,
+        fixed: c.name === "Fixkosten" && c.budgetLimit === null,
       })),
     });
     await tx.entry.create({

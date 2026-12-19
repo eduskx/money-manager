@@ -273,6 +273,11 @@ model Entry {
   // day). A booking up to EARLY_DAYS before the due date of the NEXT month
   // counts for that month (rent paid on 30.12 for January).
   dueDay       Int?
+  // How often the item is due: every 1 (null = monthly), 3, 6 or 12 months.
+  repeatMonths Int?
+  // One calendar month (1..12) the item is due in; with repeatMonths it gives
+  // every due month (repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov).
+  dueMonth     Int?
   // Merchant key (merchantKey()) of the booking that pays this item,
   // learned from the first linked transaction and copied from the Vorlage.
   matchKey     String?
@@ -311,6 +316,9 @@ model ExpenseColumn {
   estimateAuto   Boolean  @default(false)
   // Emoji shown for the category on Start and in Budget. null = default icon.
   emoji          String?
+  // The locked Fixkosten category: always "Feste Beträge" (entries, never a
+  // Richtwert). Copied with the plan.
+  fixed          Boolean  @default(false)
 
   monthId      String
   month        Month         @relation(fields: [monthId], references: [id], onDelete: Cascade)
