@@ -68,6 +68,8 @@ beforeEach(async () => {
   await household([[mallory.id, "OWNER"]]);
 });
 
+const MARCH = { year: 2026, month: 3 };
+
 async function titles() {
   const rows = await loadMonthTransactions(home.id, 2026, 3);
   return rows.map((r) => r.title).sort();
@@ -80,15 +82,18 @@ describe("own merchant names", () => {
     await tx(home.id, "Arbeitgeber GmbH");
     session.userId = anna.id;
 
-    const merchants = await loadMerchants(home.id);
+    const merchants = await loadMerchants(home.id, MARCH);
     expect(merchants.map((m) => [m.key, m.count, m.own]).sort()).toEqual([
       ["arbeitgeber", 1, false],
       ["rewe", 2, false],
     ]);
+    // Every booking is from March: all count for March, none for April.
+    expect(merchants.every((m) => m.monthCount === m.count)).toBe(true);
+    expect((await loadMerchants(home.id, { year: 2026, month: 4 })).every((m) => m.monthCount === 0)).toBe(true);
 
     expect(await setMerchantName("rewe", "  Rewe ")).toEqual({ ok: true, name: "Rewe", own: true });
     expect(await titles()).toEqual(["Arbeitgeber GmbH", "Rewe", "Rewe"]);
-    expect((await loadMerchants(home.id)).find((m) => m.key === "rewe")).toMatchObject({ name: "Rewe", own: true, count: 2 });
+    expect((await loadMerchants(home.id, MARCH)).find((m) => m.key === "rewe")).toMatchObject({ name: "Rewe", own: true, count: 2 });
 
     // A later booking of the merchant gets the name too.
     await tx(home.id, "REWE 0815");
@@ -158,13 +163,13 @@ describe("own merchant names", () => {
     session.userId = vera.id; // VIEWER
     expect(await confirmMerchantNames(["rewe"])).toBe(0);
     session.userId = anna.id;
-    const keys = (await loadMerchants(home.id)).map((m) => m.key);
-    const dm = (await loadMerchants(home.id)).find((m) => m.bankName.startsWith("DM"));
+    const keys = (await loadMerchants(home.id, MARCH)).map((m) => m.key);
+    const dm = (await loadMerchants(home.id, MARCH)).find((m) => m.bankName.startsWith("DM"));
     expect((await setMerchantName(dm!.key, "dm")).ok).toBe(true);
 
     // Unknown keys and duplicates are skipped, the own name stays.
     expect(await confirmMerchantNames([...keys, keys[0], "lidl"])).toBe(2);
-    const after = await loadMerchants(home.id);
+    const after = await loadMerchants(home.id, MARCH);
     expect(after.every((m) => m.checked)).toBe(true);
     expect(after.find((m) => m.own)?.name).toBe("dm");
     expect(await confirmMerchantNames([])).toBe(0);
@@ -178,14 +183,14 @@ describe("own merchant names", () => {
     expect(await confirmMerchantName("aldi")).toBe(false); // no such booking
 
     expect(await confirmMerchantName("rewe")).toBe(true);
-    expect((await loadMerchants(home.id))[0]).toMatchObject({ name: "REWE SAGT DANKE 4711", own: false, checked: true });
+    expect((await loadMerchants(home.id, MARCH))[0]).toMatchObject({ name: "REWE SAGT DANKE 4711", own: false, checked: true });
     expect(await titles()).toEqual(["REWE SAGT DANKE 4711"]);
     expect(await countMerchantNames(home.id)).toBe(0);
 
     // An own name later replaces it; removing that sends it back to unchecked.
     await setMerchantName("rewe", "Rewe");
-    expect((await loadMerchants(home.id))[0]).toMatchObject({ name: "Rewe", own: true, checked: true });
+    expect((await loadMerchants(home.id, MARCH))[0]).toMatchObject({ name: "Rewe", own: true, checked: true });
     await setMerchantName("rewe", "");
-    expect((await loadMerchants(home.id))[0]).toMatchObject({ own: false, checked: false });
+    expect((await loadMerchants(home.id, MARCH))[0]).toMatchObject({ own: false, checked: false });
   });
 });

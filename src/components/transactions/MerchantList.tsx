@@ -15,8 +15,20 @@ import { Button, Card, cx, focusRing, Sheet, TextField, Toast, useLongPress, use
 /** Show the search field from this many merchants on. */
 const SEARCH_FROM = 8;
 
+const MONTHS = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember",
+] as const;
+
 function countLabel(count: number): string {
   return count === 1 ? "1 Umsatz" : `${count} Umsätze`;
+}
+
+/** "3 im Dezember · 12 insgesamt"; just "12 Umsätze" outside the month. */
+function bookingsLabel(m: MerchantView, monthName: string): string {
+  if (m.monthCount === 0) return countLabel(m.count);
+  if (m.monthCount === m.count) return `${countLabel(m.count)} im ${monthName}`;
+  return `${m.monthCount} im ${monthName} · ${m.count} insgesamt`;
 }
 
 function matches(m: MerchantView, query: string): boolean {
@@ -31,12 +43,22 @@ export function merchantHref(key: string): string {
 }
 
 /**
- * Every merchant of the household: not checked yet first, then the checked
- * ones (`groupMerchants`). A tap opens the merchant's page with its bookings,
- * renaming, "Passt so" and "immer in Kategorie" (S5, Edu's pick A). Holding an unchecked merchant (or
- * "Auswählen") starts a selection: tick several, then "Passt so" for all.
+ * Every merchant of the household: those with bookings in the selected month
+ * first, then the others, each by number of bookings (`groupMerchants`).
+ * Checked merchants carry a tick on the avatar. A tap opens the merchant's
+ * page with its bookings, renaming, "Passt so" and "immer in Kategorie" (S5,
+ * Edu's pick A). Holding an unchecked merchant (or "Auswählen") starts a
+ * selection: tick several, then "Passt so" for all.
  */
-export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[]; readOnly: boolean }) {
+export function MerchantList({
+  merchants,
+  month,
+  readOnly,
+}: {
+  merchants: MerchantView[];
+  month: { year: number; month: number };
+  readOnly: boolean;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   // null = not selecting; else the keys ticked so far.
@@ -44,7 +66,9 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
   const [busy, startBusy] = useTransition();
   const toast = useToast();
   const visible = useMemo(() => merchants.filter((m) => matches(m, query)), [merchants, query]);
-  const { open: unchecked, checked } = useMemo(() => groupMerchants(visible), [visible]);
+  const { inMonth, other } = useMemo(() => groupMerchants(visible), [visible]);
+  const unchecked = useMemo(() => visible.filter((m) => !m.checked), [visible]);
+  const monthName = MONTHS[month.month - 1];
   const selecting = selected !== null;
 
   useEffect(() => {
@@ -66,6 +90,16 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
   }
 
   const allTicked = selecting && unchecked.length > 0 && unchecked.every((m) => selected.has(m.key));
+  // Only unchecked merchants can be selected: none left, no switch.
+  const selectAction =
+    readOnly || unchecked.length === 0 ? null : selecting ? (
+      <HeaderAction
+        label={allTicked ? "Keine" : "Alle"}
+        onClick={() => setSelected(allTicked ? new Set() : new Set(unchecked.map((m) => m.key)))}
+      />
+    ) : (
+      <HeaderAction label="Auswählen" onClick={() => setSelected(new Set())} />
+    );
 
   function confirmSelected() {
     if (!selected || selected.size === 0) return;
@@ -105,37 +139,41 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
         <Card className="mt-4 text-callout text-muted">Kein Händler passt zu „{query.trim()}“.</Card>
       ) : (
         <>
-          <MerchantSection
-            title="Noch nicht geprüft"
-            count={unchecked.length}
-            action={
-              readOnly ? null : selecting ? (
-                <HeaderAction
-                  label={allTicked ? "Keine" : "Alle"}
-                  onClick={() => setSelected(allTicked ? new Set() : new Set(unchecked.map((m) => m.key)))}
-                />
-              ) : (
-                <HeaderAction label="Auswählen" onClick={() => setSelected(new Set())} />
-              )
-            }
-          >
-            {unchecked.map((m) => (
-              <li key={m.key}>
-                {selecting ? (
-                  <SelectRow merchant={m} ticked={selected.has(m.key)} onToggle={() => toggle(m.key)} />
-                ) : (
-                  <MerchantRow merchant={m} onHold={readOnly ? null : () => setSelected(new Set([m.key]))} />
-                )}
-              </li>
+          {[
+            { title: `Im ${monthName} ${month.year}`, items: inMonth },
+            { title: "Andere Monate", items: other },
+          ]
+            .filter((g) => g.items.length > 0)
+            .map((g, i) => (
+              <MerchantSection
+                key={g.title}
+                title={g.title}
+                count={g.items.length}
+                className={i === 0 ? "mt-4" : "mt-8"}
+                // Selecting is for the whole list: its switch sits on the first header.
+                action={i === 0 ? selectAction : null}
+              >
+                {g.items.map((m) => (
+                  <li key={m.key} className={cx(selecting && m.checked && "opacity-50")}>
+                    {selecting && !m.checked ? (
+                      <SelectRow
+                        merchant={m}
+                        monthName={monthName}
+                        ticked={selected.has(m.key)}
+                        onToggle={() => toggle(m.key)}
+                      />
+                    ) : (
+                      <MerchantRow
+                        merchant={m}
+                        monthName={monthName}
+                        disabled={selecting}
+                        onHold={readOnly || m.checked ? null : () => setSelected(new Set([m.key]))}
+                      />
+                    )}
+                  </li>
+                ))}
+              </MerchantSection>
             ))}
-          </MerchantSection>
-          <MerchantSection title="Geprüft" count={checked.length} className="mt-8">
-            {checked.map((m) => (
-              <li key={m.key} className={cx(selecting && "opacity-50")}>
-                <MerchantRow merchant={m} disabled={selecting} onHold={null} />
-              </li>
-            ))}
-          </MerchantSection>
         </>
       )}
 
@@ -236,24 +274,35 @@ function MerchantSection({
   );
 }
 
+/** Checked merchants (own name or "Passt so") carry a tick on the avatar. */
 function MerchantAvatar({ merchant: m }: { merchant: MerchantView }) {
   return (
-    <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-body font-bold">
+    <span aria-hidden className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-body font-bold">
       {m.name.slice(0, 1).toUpperCase()}
+      {m.checked && (
+        <span className="absolute -right-0.5 -bottom-0.5 grid h-4.5 w-4.5 place-items-center rounded-full bg-accent text-on-accent ring-2 ring-surface">
+          <IconCheck className="h-3 w-3" />
+        </span>
+      )}
     </span>
   );
 }
 
-function MerchantText({ merchant: m }: { merchant: MerchantView }) {
+function MerchantText({ merchant: m, monthName }: { merchant: MerchantView; monthName: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block truncate text-body font-semibold">{m.name}</span>
       <span className="block truncate text-caption text-muted">
-        {countLabel(m.count)}
+        {bookingsLabel(m, monthName)}
         {m.own && ` · Bank: ${m.bankName}`}
       </span>
     </span>
   );
+}
+
+function rowLabel(m: MerchantView, monthName: string): string {
+  const bank = m.own ? ` (bei der Bank ${m.bankName})` : "";
+  return `${m.name}${bank}, ${bookingsLabel(m, monthName)}${m.checked ? ", geprüft" : ""}`;
 }
 
 const rowButton = cx(
@@ -266,10 +315,12 @@ const rowButton = cx(
 
 function MerchantRow({
   merchant: m,
+  monthName,
   disabled = false,
   onHold,
 }: {
   merchant: MerchantView;
+  monthName: string;
   /** While selecting, checked merchants can't be opened. */
   disabled?: boolean;
   onHold: (() => void) | null;
@@ -278,7 +329,7 @@ function MerchantRow({
   const content = (
     <>
       <MerchantAvatar merchant={m} />
-      <MerchantText merchant={m} />
+      <MerchantText merchant={m} monthName={monthName} />
     </>
   );
   if (disabled) return <div className="flex min-h-14 items-center gap-3 px-2 py-2">{content}</div>;
@@ -291,7 +342,7 @@ function MerchantRow({
         // A long press started the selection: don't open the page too.
         if (press.consumeClick()) e.preventDefault();
       }}
-      aria-label={`${m.name}${m.own ? ` (bei der Bank ${m.bankName})` : ""}, ${countLabel(m.count)}`}
+      aria-label={rowLabel(m, monthName)}
       className={rowButton}
     >
       {content}
@@ -301,14 +352,24 @@ function MerchantRow({
 }
 
 /** A row while selecting: the tick circle sits left, a tap toggles it. */
-function SelectRow({ merchant: m, ticked, onToggle }: { merchant: MerchantView; ticked: boolean; onToggle: () => void }) {
+function SelectRow({
+  merchant: m,
+  monthName,
+  ticked,
+  onToggle,
+}: {
+  merchant: MerchantView;
+  monthName: string;
+  ticked: boolean;
+  onToggle: () => void;
+}) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={ticked}
       onClick={onToggle}
-      aria-label={`${m.name}, ${countLabel(m.count)}`}
+      aria-label={rowLabel(m, monthName)}
       className={rowButton}
     >
       <span
@@ -322,7 +383,7 @@ function SelectRow({ merchant: m, ticked, onToggle }: { merchant: MerchantView; 
         {ticked && <IconCheck className="h-4 w-4" />}
       </span>
       <MerchantAvatar merchant={m} />
-      <MerchantText merchant={m} />
+      <MerchantText merchant={m} monthName={monthName} />
     </button>
   );
 }
@@ -332,7 +393,7 @@ export function RenameSheet({
   onClose,
   onDone,
 }: {
-  merchant: MerchantView | null;
+  merchant: Pick<MerchantView, "key" | "name" | "bankName" | "own" | "checked"> | null;
   onClose: () => void;
   onDone: (toast: string) => void;
 }) {
@@ -404,7 +465,7 @@ export function RenameSheet({
           </div>
           {!merchant.checked && (
             <p className="mx-1 mt-2 text-caption text-muted">
-              „Passt so“ behält den Namen der Bank und schiebt den Händler zu „Geprüft“.
+              „Passt so“ behält den Namen der Bank und hakt den Händler als geprüft ab.
             </p>
           )}
           {merchant.own && (

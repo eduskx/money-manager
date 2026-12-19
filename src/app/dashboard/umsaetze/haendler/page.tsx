@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { loadMerchants } from "@/lib/merchant-names";
+import { parseMonthParams } from "@/lib/month-params";
 import { IconPencil } from "@/components/icons";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { MerchantList } from "@/components/transactions/MerchantList";
@@ -15,12 +16,14 @@ export const metadata: Metadata = { title: "Händlernamen" };
 // Own names for merchants ("Rewe" instead of "REWE SAGT DANKE 4711"). Below
 // the Umsätze tab, next to bank and rules (Edu's pick B). A tap opens the
 // merchant's page with its bookings (S5, Edu's pick A).
-export default async function HaendlerPage() {
+// Grouped by the month selected in Umsätze (?y=&m=, else today).
+export default async function HaendlerPage({ searchParams }: { searchParams: Promise<{ y?: string; m?: string }> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
+  const selected = parseMonthParams(await searchParams);
   const household = await getActiveHousehold(session.user.id);
-  const merchants = await loadMerchants(household.id);
+  const merchants = await loadMerchants(household.id, selected);
   const canEdit = hasRole(household.role, "EDITOR");
 
   return (
@@ -49,7 +52,7 @@ export default async function HaendlerPage() {
           </p>
         </Card>
       ) : (
-        <MerchantList merchants={merchants} readOnly={!canEdit} />
+        <MerchantList merchants={merchants} month={selected} readOnly={!canEdit} />
       )}
     </div>
   );

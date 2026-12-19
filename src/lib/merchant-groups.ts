@@ -1,15 +1,21 @@
-// Order of the "Händlernamen" page (Edu, 2026-12-18): merchants not checked
-// yet first, most bookings first (renaming those pays off most), then the
-// checked ones (own name or "Passt so", L4) alphabetically, to find them
-// again. Client-safe.
+// Order of the "Händlernamen" page. Client-safe.
+//
+// Edu, 2026-12-19: grouped by whether the merchant has bookings in the
+// selected month ("Im ‹Monat›" first, then "Andere Monate"), each group by
+// number of bookings, most first. Inside the month group the bookings of that
+// month decide, then all bookings. Checked or not no longer splits the list:
+// a check mark on the row says it (replaced the "Noch nicht geprüft" /
+// "Geprüft" sections of 2026-12-18).
 
-type Merchant = { name: string; checked: boolean; count: number };
+type Merchant = { name: string; count: number; monthCount: number };
 
 const byName = (a: Merchant, b: Merchant) => a.name.localeCompare(b.name, "de-DE", { sensitivity: "base" });
 
-export function groupMerchants<T extends Merchant>(merchants: readonly T[]): { open: T[]; checked: T[] } {
+export function groupMerchants<T extends Merchant>(merchants: readonly T[]): { inMonth: T[]; other: T[] } {
   return {
-    open: merchants.filter((m) => !m.checked).sort((a, b) => b.count - a.count || byName(a, b)),
-    checked: merchants.filter((m) => m.checked).sort(byName),
+    inMonth: merchants
+      .filter((m) => m.monthCount > 0)
+      .sort((a, b) => b.monthCount - a.monthCount || b.count - a.count || byName(a, b)),
+    other: merchants.filter((m) => m.monthCount === 0).sort((a, b) => b.count - a.count || byName(a, b)),
   };
 }
