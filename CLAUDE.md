@@ -525,7 +525,11 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   "PayPal"; same key the subscriptions use). Display only: rules,
   matching, autocat and the stored bank data keep the original text.
   `transactionTitle` applies it in every `TransactionView` (pass the map to
-  `toView`), the subscriptions and the rules page. Search finds a merchant
+  `toView`), the subscriptions and the rules page; since S3 (2026-12-19)
+  also Verlauf merchants (`loadSpendRows`), „Erkannt an" in the Richtwert
+  sheet (rule key) and in the due-day sheet (`EntryView.matchName`), and
+  bank bookings on a linked savings account. New places that show a
+  merchant must use the own name too. Search finds a merchant
   by its own name (every word of the key in counterparty/purpose). Empty
   name or the bank's name removes it; the action only accepts keys of the
   household's own bookings.
@@ -835,8 +839,12 @@ kein `bg-gray-50`, kein `emerald`.
   im Saldo und in der Übertrags-Kette. Monat importieren kopiert es. UI
   seit 2026-12-18: Umschalter „Feste Beträge | Richtwert" im Spalten-Sheet
   (siehe Richtwerte), unter „Richtwert" keine Einträge. Zurück auf „Feste
-  Beträge" löscht Limit, Wochenwert und Auto (`setColumnLimit` mit leerem
-  Wert).
+  Beträge" parkt Limit, Wochenwert und Auto in `parkedLimit/parkedWeekly/
+  parkedAuto` (nur der aktive Modus zählt), zurück auf „Richtwert" holt sie
+  wieder (`switchEstimateMode`, `setColumnLimit` mit `mode`; Edu
+  2026-12-19). Vergessen wird der Richtwert nur, wenn man das Feld leert
+  (gespeichert beim Verlassen des Felds, nicht mitten im Tippen).
+  `buildCopy` kopiert auch den geparkten Wert.
 - **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
   Hintergrund), „Vormonat übertragen" (`CarryOverSwitch`) und „Vorlage
   leeren" als Chips (beide auf Edus Wunsch behalten).

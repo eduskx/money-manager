@@ -41,6 +41,7 @@ export type StatusEntry = {
   repeatMonths: number | null;
   dueMonth: number | null;
   matchKey: string | null;
+  matchName?: string | null;
   paid: number;
   markedPaid: boolean;
 };
@@ -242,9 +243,7 @@ function DueSheet({
       {entry.matchKey && (
         <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
           <div className="text-caption text-muted">Erkannt an</div>
-          <div className="text-body font-bold break-words uppercase">
-            {entry.matchKey}
-          </div>
+          <MatchName entry={entry} />
         </div>
       )}
       {entry.dueDay !== null && (
@@ -443,7 +442,7 @@ function RecurrenceSheet({
       {entry.matchKey && (
         <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
           <div className="text-caption text-muted">Erkannt an</div>
-          <div className="text-body font-bold break-words uppercase">{entry.matchKey}</div>
+          <MatchName entry={entry} />
         </div>
       )}
       <p className="mx-1 mt-3 text-caption text-muted">Gilt auch für den Standardplan und spätere Monate.</p>
@@ -492,5 +491,14 @@ export function OpenTotalLine({ total }: { total: string }) {
     <p className="mx-1 mb-1 text-micro font-bold tracking-[0.12em] text-muted uppercase">
       Noch offen · <span className="tabular-nums">{total}</span>
     </p>
+  );
+}
+
+/** "Erkannt an": the own merchant name, else the learned key in capitals. */
+function MatchName({ entry }: { entry: { matchKey: string | null; matchName?: string | null } }) {
+  return (
+    <div className={cx("text-body font-bold break-words", !entry.matchName && "uppercase")}>
+      {entry.matchName ?? entry.matchKey}
+    </div>
   );
 }

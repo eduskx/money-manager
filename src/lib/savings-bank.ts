@@ -4,7 +4,9 @@
 
 import { AutoReason, BankAccountRole, Section } from "@prisma/client";
 
+import { loadMerchantNames } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
+import { merchantNameKey } from "@/lib/transaction-rules";
 import type { Movement } from "@/lib/savings-movements";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +49,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
   if (linked.length === 0) return null;
   const ibans = linked.map((l) => l.iban!);
 
-  const [rows, budgetAccounts] = await Promise.all([
+  const [rows, budgetAccounts, names] = await Promise.all([
     prisma.transaction.findMany({
       where: { householdId, account: { in: ibans }, autoReason: AutoReason.OWN_ACCOUNT },
       select: { id: true, bookingDate: true, amount: true, counterparty: true, counterpartyIban: true, purpose: true, createdAt: true },
@@ -57,6 +59,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
       where: { connection: { householdId }, role: BankAccountRole.BUDGET, iban: { not: null } },
       select: { iban: true, name: true },
     }),
+    loadMerchantNames(householdId),
   ]);
   const budgetName = new Map(budgetAccounts.map((b) => [b.iban!, b.name ?? "Girokonto"]));
   // The budget legs of these transfers, to say what they counted as.
@@ -67,6 +70,8 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
 
   const movements = rows.map((r): Movement => {
     const amount = Number(r.amount);
+    const nameKey = merchantNameKey(r.counterparty, r.purpose);
+    const own = nameKey ? names.get(nameKey) : undefined;
     const other = r.counterpartyIban ? budgetName.get(r.counterpartyIban) : undefined;
     const leg = other
       ? legs.find(
@@ -78,7 +83,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
       : undefined;
     return {
       id: r.id,
-      label: other ? transferLabel(amount >= 0, other, r.purpose) : (r.counterparty ?? r.purpose ?? "Umsatz"),
+      label: other ? transferLabel(amount >= 0, other, r.purpose) : (own ?? r.counterparty ?? r.purpose ?? "Umsatz"),
       amount,
       formula: null,
       date: day(r.bookingDate),

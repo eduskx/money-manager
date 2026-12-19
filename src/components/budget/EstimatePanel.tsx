@@ -102,9 +102,12 @@ export function EstimatePanel({
     setValue(next);
     const raw = next.trim();
     pending.current =
-      raw && raw !== stored ? { raw, period: weekly ? "week" : "month" } : null;
+      raw !== stored ? { raw, period: weekly ? "week" : "month" } : null;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = pending.current ? setTimeout(flush, SAVE_DELAY_MS) : null;
+    // An emptied field removes the Richtwert, but only once the person is
+    // done (blur, sheet closed), never mid-edit while typing a new one.
+    timer.current =
+      pending.current && raw ? setTimeout(flush, SAVE_DELAY_MS) : null;
   }
 
   // Leaving the page (or the panel) with a value still waiting saves it.

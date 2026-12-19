@@ -76,8 +76,8 @@ export function ColumnSheet({
   columns?: ColumnOption[];
 }) {
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
-  // limit. Local state, so the switch reacts at once; switching back to the
-  // entries clears the stored limit.
+  // limit. Local state, so the switch reacts at once; the server parks the
+  // Richtwert under "Feste Beträge" and brings it back (switchEstimateMode).
   const [mode, setMode] = useState<"sum" | "limit">(
     column.budgetLimit === null ? "sum" : "limit",
   );
@@ -92,13 +92,12 @@ export function ColumnSheet({
     : null;
 
   function chooseMode(next: "sum" | "limit") {
+    if (next === mode) return;
     setMode(next);
-    if (next === "sum" && column.budgetLimit !== null) {
-      const fd = new FormData();
-      fd.set("id", column.id);
-      fd.set("limit", "");
-      startTransition(() => setColumnLimit(fd));
-    }
+    const fd = new FormData();
+    fd.set("id", column.id);
+    fd.set("mode", next);
+    startTransition(() => setColumnLimit(fd));
   }
 
   return (

@@ -102,6 +102,8 @@ export type EntryView = {
   dueMonth: number | null;
   /** Learned merchant key of the booking that pays it. */
   matchKey: string | null;
+  /** The household's own name for that merchant, if it has one. */
+  matchName?: string | null;
   /** Money already linked to it this month (positive). 0 in the Vorlage. */
   paid: number;
   /** Ticked as paid by hand: `paid` is then at least the amount. */
@@ -153,7 +155,7 @@ export const MAX_EXPENSE_COLUMNS = 100;
  * Ansicht. Beträge werden dabei von Prisma-Decimal in `number` gewandelt.
  */
 export async function loadMonthView(monthId: string): Promise<MonthView> {
-  const [month, rows, columns, linked] = await Promise.all([
+  const [month, rows, columns, linked, ownNames] = await Promise.all([
     prisma.month.findUnique({ where: { id: monthId }, select: { month: true } }),
     prisma.entry.findMany({
       where: { monthId },
@@ -171,7 +173,13 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       where: { monthId, entryId: { not: null }, ignored: false, currency: "EUR" },
       _sum: { amount: true },
     }),
+    // Own merchant names, for "Erkannt an" (the match key is a rule key).
+    prisma.merchantName.findMany({
+      where: { name: { not: null }, household: { months: { some: { id: monthId } } } },
+      select: { key: true, name: true },
+    }),
   ]);
+  const merchantNames = new Map(ownNames.map((n) => [n.key, n.name]));
   const paid = new Map<string, number>();
   for (const l of linked) {
     if (!l.entryId || !l.section) continue;
@@ -215,6 +223,7 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       repeatMonths: r.repeatMonths,
       dueMonth: r.dueMonth,
       matchKey: r.matchKey,
+      matchName: r.matchKey ? (merchantNames.get(r.matchKey) ?? null) : null,
       savingsAccountId: r.savingsAccountId,
       // A tick by hand counts as the full amount.
       paid: effectivePaid(Number(r.amount), linked, r.markedPaid),
@@ -334,6 +343,9 @@ type TemplateColumn = {
   budgetLimit: Prisma.Decimal | null;
   estimateWeekly: Prisma.Decimal | null;
   estimateAuto: boolean;
+  parkedLimit: Prisma.Decimal | null;
+  parkedWeekly: Prisma.Decimal | null;
+  parkedAuto: boolean;
   emoji: string | null;
   fixed: boolean;
 };
@@ -375,6 +387,13 @@ function buildCopy(
         : c.budgetLimit,
     estimateWeekly: c.estimateWeekly,
     estimateAuto: c.estimateAuto,
+    // A Richtwert parked under "Feste Beträge" travels with the plan.
+    parkedLimit:
+      c.parkedWeekly !== null
+        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.parkedWeekly), targetDays).toFixed(2))
+        : c.parkedLimit,
+    parkedWeekly: c.parkedWeekly,
+    parkedAuto: c.parkedAuto,
     emoji: c.emoji,
     fixed: c.fixed,
   }));
