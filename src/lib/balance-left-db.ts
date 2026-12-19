@@ -3,7 +3,7 @@
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-import { isMonthEndDay } from "@/lib/forecast";
+import { loadCountingMonth } from "@/lib/entry-links";
 import type { YearMonth } from "@/lib/entry-match";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -13,15 +13,16 @@ export type BalanceBasis = {
   balance: number;
   /** When the oldest of those balances was fetched. */
   balanceAt: Date;
-  /** Income for a plan entry that came in during the last days of the month. */
+  /** Month-end money in that counts for the next month (salary of the 30th). */
   held: number;
 };
 
 /**
  * The account balance behind the running month, or null when the household
  * has no budget bank account with a balance yet (then the plan chain stays).
- * `held` = money in that paid an income entry of this month in its last
- * week: the salary of the 30th, which funds the next month.
+ * `held` = money in during this month's last week that counts for the next
+ * month (countingMonth: the salary of the 30th), placed there or still in
+ * the inbox: it is on the account but funds the next month.
  */
 export async function loadBalanceBasis(
   db: Db,
@@ -42,21 +43,25 @@ export async function loadBalanceBasis(
 
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const from = new Date(Date.UTC(year, month - 1, days - 6));
+  const until = new Date(Date.UTC(year, month, 1));
   const incoming = await db.transaction.findMany({
     where: {
       householdId,
-      monthId,
-      section: "INCOME",
+      // Not counted in this month: placed in the next one, or in the inbox.
+      OR: [{ monthId: null }, { monthId: { not: monthId } }],
       ignored: false,
-      entryId: { not: null },
       source: { not: "MANUAL" },
       amount: { gt: 0 },
-      bookingDate: { gte: from },
+      bookingDate: { gte: from, lt: until },
     },
-    select: { amount: true, bookingDate: true },
+    select: { amount: true, bookingDate: true, counterparty: true, purpose: true, counterpartyIban: true },
   });
+  const countsFor = await loadCountingMonth(db, householdId, incoming.map((t) => t.bookingDate));
   const held = incoming
-    .filter((t) => isMonthEndDay(t.bookingDate.getUTCDate(), days))
+    .filter((t) => {
+      const counts = countsFor(t);
+      return counts.year !== year || counts.month !== month;
+    })
     .reduce((sum, t) => sum + Number(t.amount), 0);
 
   return {

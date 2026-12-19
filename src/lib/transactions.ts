@@ -32,7 +32,7 @@ import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
-import { bookingMonth, linkEntries } from "@/lib/entry-links";
+import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
 import { moveStrayBookings } from "@/lib/income-month";
 import { applyAccountRoles } from "@/lib/bank/account-roles";
 import type { SplitTarget } from "@/lib/split";
@@ -251,7 +251,7 @@ export async function applyRules(
       ...INBOX_WHERE,
       ...(opts.transactionIds ? { id: { in: opts.transactionIds } } : {}),
     },
-    select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true },
+    select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, counterpartyIban: true },
   });
 
   const withRule = candidates.flatMap((t) => {
@@ -264,8 +264,10 @@ export async function applyRules(
     return rule && target ? [{ t, key, rule, target }] : [];
   });
   if (withRule.length === 0) return 0;
-  // A booking counts for the calendar month it is dated in.
-  const matched = withRule.map((m) => ({ ...m, ...bookingMonth(m.t.bookingDate) }));
+  // A booking counts for its calendar month, month-end salary for the next
+  // month that plans it (salary-month.ts).
+  const countsFor = await loadCountingMonth(db, householdId, withRule.map((m) => m.t.bookingDate));
+  const matched = withRule.map((m) => ({ ...m, ...countsFor(m.t) }));
 
   // One query for every month the matches fall into.
   const wanted = new Map(matched.map((m) => [`${m.year}-${m.month}`, m]));
@@ -347,12 +349,13 @@ export async function assignTransaction(args: {
     const t = await db.transaction.findFirst({
       // A split original is edited through its parts (transaction-split.ts).
       where: { id: args.transactionId, householdId, matchedToId: null, splitParts: { none: {} } },
-      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, splitFromId: true },
+      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, splitFromId: true, counterpartyIban: true },
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
     const key = merchantKey(t.counterparty, t.purpose);
-    // Without an explicit month: the booking month.
-    const counting = args.month ?? bookingMonth(t.bookingDate);
+    // Without an explicit month: the month it counts for (month-end salary
+    // for the next month, else the booking month).
+    const counting = args.month ?? (await loadCountingMonth(db, householdId, [t.bookingDate]))(t);
 
     let target: RuleTarget;
     if (choice.kind === "ignore") {
@@ -614,8 +617,9 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
     amountsByColumn.set(name, [...(amountsByColumn.get(name) ?? []), Number(h.amount)]);
   }
 
-  // The month each item counts for: its booking month.
-  const countsFor = new Map(rows.map((r) => [r.id, bookingMonth(r.bookingDate)]));
+  // The month each item counts for (month-end salary: the next month).
+  const counting = await loadCountingMonth(prisma, householdId, rows.map((r) => r.bookingDate));
+  const countsFor = new Map(rows.map((r) => [r.id, counting(r)]));
   const wanted = new Map<string, { year: number; month: number }>();
   for (const m of countsFor.values()) wanted.set(`${m.year}-${m.month}`, m);
   const months = wanted.size

@@ -16,12 +16,11 @@ import {
 import { actualAmount, merchantKey } from "@/lib/transaction-rules";
 import { bookLinkedDeposits } from "@/lib/savings-deposits";
 import { countsIn } from "@/lib/recurrence";
+import { bookingMonth, countingMonth } from "@/lib/salary-month";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export function bookingMonth(date: Date): YearMonth {
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
-}
+export { bookingMonth };
 
 const entrySelect = {
   id: true,
@@ -37,6 +36,66 @@ type EntryRow = Prisma.EntryGetPayload<{ select: typeof entrySelect }>;
 
 function candidate(e: EntryRow): EntryCandidate {
   return { ...e, amount: Number(e.amount) };
+}
+
+/** What countingMonth needs to know about a booking. */
+export type CountingTx = {
+  bookingDate: Date;
+  counterparty: string | null;
+  purpose: string | null;
+  /** Signed, as stored. */
+  amount: number | Prisma.Decimal;
+  /** An own bank account here = own transfer: keeps its calendar month. */
+  counterpartyIban?: string | null;
+};
+
+/**
+ * Builds a function that names the month a booking counts for
+ * (countingMonth in salary-month.ts): month-end money in that the next
+ * month plans as income counts there. A next month that does not exist yet
+ * is judged by the Standardplan, so the salary of 30.12. waits for January
+ * instead of landing in December. Own transfers (from an own bank account)
+ * keep their calendar month: bank/account-roles.ts places them.
+ */
+export async function loadCountingMonth(
+  db: Db,
+  householdId: string,
+  bookingDates: readonly Date[],
+): Promise<(tx: CountingTx) => YearMonth> {
+  const wanted = new Map<string, YearMonth>();
+  for (const d of bookingDates) {
+    const next = bookingMonth(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)));
+    wanted.set(`${next.year}-${next.month}`, next);
+  }
+  const [months, ownAccounts] =
+    wanted.size === 0
+      ? [[], []]
+      : await Promise.all([
+          db.month.findMany({
+            where: { householdId, OR: [{ isTemplate: true }, ...wanted.values()] },
+            select: { isTemplate: true, year: true, month: true, entries: { where: { section: "INCOME" }, select: entrySelect } },
+          }),
+          db.bankAccount.findMany({
+            where: { connection: { householdId }, iban: { not: null } },
+            select: { iban: true },
+          }),
+        ]);
+  const ownIbans = new Set(ownAccounts.map((a) => a.iban));
+  const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
+  const byKey = new Map(
+    months.filter((m) => !m.isTemplate).map((m) => [`${m.year}-${m.month}`, m.entries.map(candidate)]),
+  );
+  return (tx) => {
+    const amount = Number(tx.amount);
+    const booked = bookingMonth(tx.bookingDate);
+    if (amount <= 0 || (tx.counterpartyIban && ownIbans.has(tx.counterpartyIban))) return booked;
+    const next = bookingMonth(new Date(Date.UTC(booked.year, booked.month, 1)));
+    const nextIncome = byKey.get(`${next.year}-${next.month}`) ?? template;
+    return countingMonth(
+      { key: merchantKey(tx.counterparty, tx.purpose), counterparty: tx.counterparty, purpose: tx.purpose, amount, bookingDate: tx.bookingDate },
+      nextIncome,
+    );
+  };
 }
 
 /**

@@ -69,18 +69,31 @@ describe("loadBalanceBasis", () => {
     expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toBeNull();
   });
 
-  it("sums budget accounts only and holds the month-end salary aside", async () => {
+  it("sums budget accounts only and holds the month-end salary for January aside", async () => {
     await account("BUDGET", 600, "a");
     await account("BUDGET", 14.83, "c");
     await account("SAVINGS", 5000, "b");
-    const assigned = { monthId, section: Section.INCOME, entryId: salaryId };
-    await tx("2026-12-30", 2000, assigned);
+    const jan = await prisma.month.create({ data: { householdId, year: 2027, month: 1 } });
+    const janSalary = await prisma.entry.create({ data: { monthId: jan.id, section: Section.INCOME, label: "Gehalt", amount: 2000 } });
+    // Counts for January (salary-month.ts): on the account, but next month's.
+    await tx("2026-12-30", 2000, { monthId: jan.id, section: Section.INCOME, entryId: janSalary.id });
     // Earlier in the month: it pays this month.
-    await tx("2026-12-04", 63.2, assigned);
-    // Not linked to an income entry, or typed by hand: not held.
-    await tx("2026-12-29", 50, { monthId, section: Section.INCOME });
-    await tx("2026-12-28", 80, { ...assigned, source: "MANUAL" });
+    await tx("2026-12-04", 63.2, { monthId, section: Section.INCOME, entryId: salaryId });
+    // Counted in December, or typed by hand: not held.
+    await tx("2026-12-29", 50, { monthId, section: Section.INCOME, counterparty: "Oma", purpose: "Geschenk" });
+    await tx("2026-12-28", 80, { monthId: jan.id, section: Section.INCOME, source: "MANUAL" });
 
     expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toMatchObject({ balance: 614.83, held: 2000 });
+  });
+
+  it("holds month-end salary that waits in the inbox for a January not created yet", async () => {
+    await account("BUDGET", 614.83, "a");
+    const template = await prisma.month.create({ data: { householdId, isTemplate: true } });
+    await prisma.entry.create({ data: { monthId: template.id, section: Section.INCOME, label: "Gehalt", amount: 2000 } });
+    await tx("2026-12-30", 2000);
+    // A small refund in the inbox counts for December once sorted.
+    await tx("2026-12-30", 12.5, { counterparty: "Shop", purpose: "Erstattung" });
+
+    expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toMatchObject({ held: 2000 });
   });
 });

@@ -1,11 +1,13 @@
 // Puts automatic placements back into the calendar month of their booking.
 // Server only (Prisma).
 //
-// A booking counts for the month it is dated in (strict calendar month,
-// Edu 2026-12-18). Older versions moved month-end income, early rent and
-// savings transfers into the next month. This pass sends such rows back to
-// the inbox, where rules and the automatic step place them again in their
-// booking month. A decision someone made by hand (no rule, no autoReason)
+// A booking counts for the month it is dated in, except month-end salary,
+// which counts for the next month that plans it (countingMonth in
+// salary-month.ts, Edu 2026-12-19). Older versions also moved early rent and
+// savings transfers. This pass sends rows that sit in another month than
+// the one they count for back to the inbox, where rules and the automatic
+// step place them again. It also catches a plan change (a salary entry
+// added to next month later). A decision someone made by hand (no rule, no autoReason)
 // is never touched; refunds, split parts and own-account transfers keep
 // their own placement logic.
 
@@ -14,7 +16,7 @@ import { AutoReason, Prisma, TransactionSource, type PrismaClient } from "@prism
 import { planStart } from "@/lib/auto-categorize";
 import { isBeforeStart, laterDate, monthStartDate } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
-import { bookingMonth } from "@/lib/entry-links";
+import { loadCountingMonth } from "@/lib/entry-links";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -29,8 +31,8 @@ const INBOX_DATA = {
 
 /**
  * Sends rule-placed and automatically placed bookings that sit in another
- * month than their booking month back to the inbox, and frees bookings
- * marked "before the plan" that now fall into a plan month. Returns how
+ * month than the one they count for back to the inbox, and frees bookings
+ * marked "before the plan" that now count for a plan month. Returns how
  * many rows moved.
  */
 export async function moveStrayBookings(db: Db, householdId: string): Promise<number> {
@@ -55,12 +57,19 @@ export async function moveStrayBookings(db: Db, householdId: string): Promise<nu
       source: { not: TransactionSource.SPLIT },
       OR: [{ ruleId: { not: null } }, { autoReason: { notIn: [AutoReason.REFUND, AutoReason.TRANSFER] } }],
     },
-    select: { id: true, monthId: true, bookingDate: true },
+    select: { id: true, monthId: true, bookingDate: true, counterparty: true, purpose: true, amount: true, counterpartyIban: true },
   });
+  const beforePlan = start
+    ? await db.transaction.findMany({
+        where: { householdId, ignored: true, autoReason: AutoReason.BEFORE_PLAN },
+        select: { id: true, bookingDate: true, counterparty: true, purpose: true, amount: true, counterpartyIban: true },
+      })
+    : [];
+  const countsFor = await loadCountingMonth(db, householdId, [...placed, ...beforePlan].map((t) => t.bookingDate));
   const stray = placed.filter((t) => {
     const ym = monthOf.get(t.monthId!);
-    const booked = bookingMonth(t.bookingDate);
-    return ym !== undefined && (ym.year !== booked.year || ym.month !== booked.month);
+    const counts = countsFor(t);
+    return ym !== undefined && (ym.year !== counts.year || ym.month !== counts.month);
   });
   let moved = 0;
   if (stray.length > 0) {
@@ -78,12 +87,8 @@ export async function moveStrayBookings(db: Db, householdId: string): Promise<nu
   }
 
   if (start) {
-    const beforePlan = await db.transaction.findMany({
-      where: { householdId, ignored: true, autoReason: AutoReason.BEFORE_PLAN },
-      select: { id: true, bookingDate: true },
-    });
     const free = beforePlan.filter((t) => {
-      const booked = bookingMonth(t.bookingDate);
+      const booked = countsFor(t);
       return !isBeforeStart(booked, budgetStart) && Date.UTC(booked.year, booked.month - 1, 1) >= start.getTime();
     });
     if (free.length > 0) {
