@@ -440,6 +440,18 @@ pick A + C)**
   only for bills (due day) and income (`mayLearnKey`), never from a plan
   amount guess, and so does the Vorlage entry of the same name. `buildCopy` copies `dueDay` + `matchKey`.
 - `Entry.dueDay` (1..31, clamped) only drives the status (overdue, "fällig am").
+- **Fixkosten (R3, Edu's pick A, 2026-12-19, `recurrence.ts` pure):**
+  `ExpenseColumn.fixed` = the locked Fixkosten category (lock icon, always
+  „Feste Beträge“, no Richtwert switch, can't be deleted; set for new plans,
+  the guided first plan, the guest and, by the migration, existing columns
+  named „Fixkosten“ without a limit). Its entries can repeat:
+  `Entry.repeatMonths` (null = monthly, 3, 6, 12) + `Entry.dueMonth` (one due
+  month). Such an entry counts ONLY in its due months, 0 otherwise
+  (`countsIn`; the Standardplan counts only monthly ones): `loadMonthView`
+  puts it into `ColumnView.notDue` (out of every total), `loadMonthChain`,
+  linking and plan guesses skip it. The status icon opens „Wie oft?“
+  (`RecurrenceSheet`, `setEntryRecurrence`: this month, later months and the
+  Standardplan, same label in a Fixkosten category).
 - **Strict calendar month** (Edu, 2026-12-18, replaced the earlier month-end
   shifts): every booking counts for the month it is DATED in (1st..last day),
   income, expenses and own transfers alike; the rest carries on. Planned

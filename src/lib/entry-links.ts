@@ -15,6 +15,7 @@ import {
 } from "@/lib/entry-match";
 import { actualAmount, merchantKey } from "@/lib/transaction-rules";
 import { bookLinkedDeposits } from "@/lib/savings-deposits";
+import { countsIn } from "@/lib/recurrence";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -83,10 +84,15 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
   const entries =
     monthIds.length === 0
       ? []
-      : await db.entry.findMany({ where: { monthId: { in: monthIds } }, select: { ...entrySelect, monthId: true } });
+      : await db.entry.findMany({
+          where: { monthId: { in: monthIds } },
+          select: { ...entrySelect, monthId: true, repeatMonths: true, dueMonth: true, month: { select: { month: true } } },
+        });
   const paid = new Map<string, number>();
   const byPlace = new Map<string, EntryCandidate[]>();
   for (const e of entries) {
+    // A fixed cost not due this month takes no booking (it counts 0 here).
+    if (e.section === "EXPENSE" && !countsIn(e, e.month.month)) continue;
     const place = `${e.monthId}|${e.section}|${e.columnId ?? ""}`;
     byPlace.set(place, [...(byPlace.get(place) ?? []), candidate(e)]);
   }

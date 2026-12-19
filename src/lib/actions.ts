@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, Section, TransactionSource, type FreeAmountPeriod, type Palette } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { normalizeRecurrence } from "@/lib/recurrence";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
@@ -402,10 +403,12 @@ export async function setColumnLimit(formData: FormData) {
       id: true,
       budgetLimit: true,
       estimateWeekly: true,
+      fixed: true,
       month: { select: { year: true, month: true, householdId: true } },
     },
   });
-  if (!column) return;
+  // The locked Fixkosten category is always "Feste Beträge".
+  if (!column || column.fixed) return;
   const days =
     column.month.year !== null && column.month.month !== null
       ? daysInMonth(column.month.year, column.month.month)
@@ -468,8 +471,9 @@ export async function deleteExpenseColumn(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
+  // The locked Fixkosten category can't be deleted (renaming is fine).
   const column = await prisma.expenseColumn.findFirst({
-    where: { id, month: { household: memberOf(userId, "EDITOR") } },
+    where: { id, fixed: false, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true },
   });
   if (!column) return;
@@ -546,6 +550,66 @@ export async function setEntryDueDay(formData: FormData) {
       },
       data: { dueDay },
     });
+    await categorizeInbox(db, householdId);
+  });
+  revalidateBudget();
+}
+
+const recurrenceSchema = z.object({
+  id: z.string().min(1),
+  repeat: z.coerce.number().int(),
+  month: z.union([z.literal(""), z.coerce.number().int().min(1).max(12)]),
+  day: dueDaySchema,
+});
+
+/**
+ * "Wie oft?" of a fixed cost (Fixkosten category only): every 1, 3, 6 or 12
+ * months, the due month and the day. Like the due day it applies to the same
+ * item (same label in a Fixkosten category) in the Standardplan and every
+ * later month. Not due in a month = counts 0 there (Edu's pick A).
+ */
+export async function setEntryRecurrence(formData: FormData) {
+  const userId = await requireUserId();
+  const parsed = recurrenceSchema.safeParse({
+    id: formData.get("id") ?? "",
+    repeat: formData.get("repeat") ?? "",
+    month: formData.get("month") ?? "",
+    day: formData.get("day") ?? "",
+  });
+  if (!parsed.success) return;
+  const { repeatMonths, dueMonth } = normalizeRecurrence(parsed.data.repeat, parsed.data.month);
+  const dueDay = parsed.data.day === "" ? null : parsed.data.day;
+
+  const entry = await prisma.entry.findFirst({
+    where: {
+      id: parsed.data.id,
+      section: Section.EXPENSE,
+      column: { fixed: true },
+      month: { household: memberOf(userId, "EDITOR") },
+    },
+    select: { id: true, label: true, month: { select: { householdId: true, year: true, month: true } } },
+  });
+  if (!entry) return;
+  const { householdId, year, month } = entry.month;
+  const later =
+    year !== null && month !== null
+      ? [{ year: { gt: year } }, { year, month: { gt: month } }]
+      : [];
+  const data = { repeatMonths, dueMonth, dueDay };
+
+  await prisma.$transaction(async (db) => {
+    await db.entry.update({ where: { id: entry.id }, data });
+    await db.entry.updateMany({
+      where: {
+        id: { not: entry.id },
+        section: Section.EXPENSE,
+        column: { fixed: true },
+        label: { equals: entry.label, mode: "insensitive" },
+        month: { householdId, OR: [{ isTemplate: true }, ...later] },
+      },
+      data,
+    });
+    // Links and plan guesses depend on what is due this month.
     await categorizeInbox(db, householdId);
   });
   revalidateBudget();

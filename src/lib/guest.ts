@@ -143,11 +143,21 @@ export async function deleteExpiredGuests(): Promise<number> {
 // Ausgaben-Spalten, ein echter Vormonats-Übertrag, eine gespeicherte Formel,
 // Sparkonten mit Bewegungen und Rücklagen aus dem Plan, die auf sie zeigen.
 
-type SeedEntry = { label: string; amount: number; formula?: string; dueDay?: number };
+type SeedEntry = {
+  label: string;
+  amount: number;
+  formula?: string;
+  dueDay?: number;
+  /** Fixkosten due every N months in `dueMonth` (and N months apart). */
+  repeatMonths?: number;
+  dueMonth?: number;
+};
 type SeedColumn = {
   name: string;
   entries: SeedEntry[];
   emoji?: string;
+  /** The locked Fixkosten category (always fixed amounts). */
+  fixed?: boolean;
   /** Richtwert: per week (`weekly`) or the month amount (`monthly`). */
   estimate?: { weekly: number } | { monthly: number };
 };
@@ -172,6 +182,20 @@ const FIXKOSTEN: SeedEntry[] = [
   { label: "Spotify", amount: 10.99, dueDay: 3 },
 ];
 
+/**
+ * The Fixkosten plus two rare items relative to today (R3): the broadcasting
+ * fee every 3 months, due this month, and a yearly liability insurance due in
+ * four months, so the sheet shows both "fällig" and "nicht fällig".
+ */
+function fixkosten(now: Date): SeedEntry[] {
+  const month = now.getMonth() + 1;
+  return [
+    ...FIXKOSTEN,
+    { label: "Rundfunkbeitrag", amount: 55.08, dueDay: 15, repeatMonths: 3, dueMonth: month },
+    { label: "Haftpflicht", amount: 89.4, dueDay: 20, repeatMonths: 12, dueMonth: ((month + 3) % 12) + 1 },
+  ];
+}
+
 function demoMonths(): SeedMonth[] {
   const now = new Date();
   const prev = previousMonth(now.getFullYear(), now.getMonth() + 1);
@@ -183,7 +207,7 @@ function demoMonths(): SeedMonth[] {
   const templateContent = {
     income: [{ label: "Gehalt", amount: 2450 }],
     columns: [
-      { name: "Fixkosten", entries: FIXKOSTEN },
+      { name: "Fixkosten", fixed: true, entries: fixkosten(now) },
       // Richtwerte: groceries about 90 € a week, fun about 100 € a month.
       { name: "Einkäufe / Essen / Leben", emoji: "🛒", entries: [], estimate: { weekly: 90 } },
       { name: "Luxus", emoji: "✨", entries: [], estimate: { monthly: 100 } },
@@ -222,7 +246,7 @@ function demoMonths(): SeedMonth[] {
       isTemplate: false,
       income: [{ label: "Gehalt", amount: 2450 }],
       columns: [
-        { name: "Fixkosten", entries: FIXKOSTEN },
+        { name: "Fixkosten", fixed: true, entries: fixkosten(now) },
         {
           name: "Einkäufe / Essen / Leben",
           entries: [
@@ -301,6 +325,7 @@ async function createMonth(
         name: column.name,
         position: i,
         emoji: column.emoji ?? null,
+        fixed: column.fixed ?? false,
         ...(est && "weekly" in est
           ? {
               estimateWeekly: new Prisma.Decimal(est.weekly),
@@ -321,6 +346,8 @@ async function createMonth(
         amount: new Prisma.Decimal(e.amount),
         formula: e.formula ?? null,
         dueDay: e.dueDay ?? null,
+        repeatMonths: e.repeatMonths ?? null,
+        dueMonth: e.dueMonth ?? null,
         position: j,
       })),
     });
