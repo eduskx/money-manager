@@ -24,6 +24,8 @@ import {
 import { IconCalendar, IconCheck } from "@/components/icons";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
+import { EntryLinkSection } from "./EntryLink";
+
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 const TEXT_TONE: Record<StatusTone, string> = {
@@ -203,11 +205,12 @@ function DueSheet({
   }
 
   if (recurring) {
-    return <RecurrenceSheet open={open} onClose={onClose} entry={entry} month={tracking?.month.month ?? null} />;
+    return <RecurrenceSheet open={open} onClose={onClose} entry={entry} tracking={tracking} />;
   }
   return (
     <Sheet open={open} onClose={onClose} title={entry.label}>
-      <p className="mx-1 text-callout text-muted">
+      {tracking?.active && <EntryLinkSection entry={entry} open={open} recurring={false} />}
+      <p className={cx("mx-1 text-callout text-muted", tracking?.active && "mt-5")}>
         An welchem Tag wird der Eintrag jeden Monat fällig?
       </p>
       <div
@@ -240,7 +243,7 @@ function DueSheet({
       <p className="mx-1 mt-3 text-caption text-muted">
         Gilt auch für den Standardplan und spätere Monate.
       </p>
-      {entry.matchKey && (
+      {entry.matchKey && !tracking?.active && (
         <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
           <div className="text-caption text-muted">Erkannt an</div>
           <MatchName entry={entry} />
@@ -302,14 +305,15 @@ function RecurrenceSheet({
   open,
   onClose,
   entry,
-  month,
+  tracking,
 }: {
   open: boolean;
   onClose: () => void;
   entry: StatusEntry;
-  /** The calendar month of the sheet; null in the Standardplan. */
-  month: number | null;
+  /** Null in the Standardplan. */
+  tracking: EntryTracking;
 }) {
+  const month = tracking?.month.month ?? null;
   const [pending, startTransition] = useTransition();
   const [repeat, setRepeat] = useState<RepeatMonths>(
     isMonthly(entry) ? 1 : (entry.repeatMonths as RepeatMonths),
@@ -343,6 +347,7 @@ function RecurrenceSheet({
   return (
     <Sheet open={open} onClose={onClose} title={entry.label}>
       <p className="mx-1 -mt-1 text-callout text-muted tabular-nums">{formatEuro(entry.amount)}</p>
+      {tracking?.active && <EntryLinkSection entry={entry} open={open} recurring />}
 
       <p className="mx-1 mt-4 text-callout font-semibold text-muted">Wie oft?</p>
       <div role="group" aria-label="Wie oft" className="mt-2 flex flex-wrap gap-2">
@@ -439,7 +444,7 @@ function RecurrenceSheet({
       {others && (
         <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">{others}</p>
       )}
-      {entry.matchKey && (
+      {entry.matchKey && !tracking?.active && (
         <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
           <div className="text-caption text-muted">Erkannt an</div>
           <MatchName entry={entry} />

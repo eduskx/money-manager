@@ -85,6 +85,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
             section: true,
             repeatMonths: true,
             dueMonth: true,
+            matchKey: true,
             column: { select: { name: true } },
           },
         },
@@ -115,6 +116,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
             amount: Number(e.amount),
             section: e.section,
             columnName: e.column?.name ?? null,
+            matchKey: e.matchKey,
           }),
         ),
       },
@@ -135,7 +137,10 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
     // Amounts in another currency say nothing about the euro plan.
     const planTarget =
       t.currency === "EUR"
-        ? matchPlan({ counterparty: t.counterparty, purpose: t.purpose, amount }, month.plan)
+        ? matchPlan(
+            { counterparty: t.counterparty, purpose: t.purpose, amount, key: merchantKey(t.counterparty, t.purpose) },
+            month.plan,
+          )
         : null;
     const fromPlan = planTarget ? resolveTarget(planTarget, month.columns) : null;
     if (fromPlan) {
