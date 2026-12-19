@@ -156,7 +156,9 @@ function RenameSheet({
   onDone: (toast: string) => void;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(merchant?.name ?? "");
+  // Starts empty: the current name is only the placeholder, so typing a new
+  // one needs no deleting first.
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
 
@@ -189,6 +191,7 @@ function RenameSheet({
             className="mt-4"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            placeholder={merchant.name}
             maxLength={MAX_MERCHANT_NAME}
             autoComplete="off"
             enterKeyHint="done"
