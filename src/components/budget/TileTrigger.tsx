@@ -18,6 +18,7 @@ export function TileTrigger({
   label,
   onOpen,
   className,
+  bare = false,
   children,
 }: {
   /** Fragment for the href, e.g. "spalte-abc". */
@@ -26,6 +27,8 @@ export function TileTrigger({
   label: string;
   onOpen: () => void;
   className?: string;
+  /** Only the link behavior, the caller styles it (Start rows). */
+  bare?: boolean;
   children: ReactNode;
 }) {
   function open(e: MouseEvent | KeyboardEvent) {
@@ -43,7 +46,7 @@ export function TileTrigger({
       onKeyDown={(e) => {
         if (e.key === " ") open(e);
       }}
-      className={cx(
+      className={bare ? className : cx(
         "flex min-w-0 flex-col rounded-tile border border-line bg-surface p-4 text-ink shadow-sm",
         "transition duration-(--motion-fast) ease-standard hover:border-accent/60",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",

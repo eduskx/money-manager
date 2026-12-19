@@ -4,6 +4,8 @@ import { formatEuro, formatEuroWhole } from "@/lib/format";
 import type { MoneyLeftBar, StartRow } from "@/lib/start-rows";
 import { cx, focusRing } from "@/components/ui";
 
+import { StartColumnRow } from "./StartColumnRow";
+
 /**
  * The hero card of Start (Edu's pick, 2026-12-18): what really stays this
  * month on the accent color, with the device's card pattern behind it
@@ -98,75 +100,102 @@ const DEFAULT_ICON: Record<StartRow["kind"], string> = {
   reserve: "🐷",
 };
 
-/** One row per category plus the Rücklagen: what each takes from the month. */
+const ROW_CLASS = cx(
+  "-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-5 hover:bg-sunken/60",
+  focusRing,
+);
+
+type RowSheet = Parameters<typeof StartColumnRow>[0]["sheet"];
+
+/**
+ * One row per category plus the Rücklagen: what each takes from the month.
+ * A category with `sheet` opens its sheet right on Start (L4); the others
+ * link to Budget.
+ */
 export function MoneyLeftRows({
   rows,
   href,
+  sheet,
   showOpen = false,
 }: {
   rows: StartRow[];
   href: (row: StartRow) => string;
+  sheet?: (row: StartRow) => RowSheet | null;
   /** Right column = what still goes out ("138,69 € offen") instead of what the row takes. */
   showOpen?: boolean;
 }) {
   return (
     <ul className="rounded-[28px] bg-surface px-5 py-1.5">
-      {rows.map((row) => (
-        <li key={row.id} className="border-line not-first:border-t">
-          <Link
-            href={href(row)}
-            className={cx(
-              "-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-5 hover:bg-sunken/60",
-              focusRing,
-            )}
-          >
-            <span
-              aria-hidden
-              className={cx(
-                "grid h-10 w-10 shrink-0 place-items-center rounded-full text-[18px]",
-                row.kind === "estimate"
-                  ? "bg-accent/12 font-bold text-accent"
-                  : "bg-sunken",
-              )}
-            >
-              {row.emoji ?? DEFAULT_ICON[row.kind]}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body font-semibold">
-                {row.name}
-              </span>
-              <span className="block text-caption text-muted">
-                {row.detail}
-                {row.detail && row.warning && " · "}
-                {row.warning && (
-                  <span className="text-warning">{row.warning}</span>
-                )}
-              </span>
-            </span>
-            {showOpen ? (
-              <span
-                className={cx(
-                  "shrink-0 text-body font-bold tabular-nums",
-                  row.open <= 0 && "text-muted",
-                )}
+      {rows.map((row) => {
+        const props = sheet?.(row);
+        const content = <RowContent row={row} showOpen={showOpen} />;
+        return (
+          <li key={row.id} className="border-line not-first:border-t">
+            {props ? (
+              <StartColumnRow
+                sheet={props}
+                label={`${row.name}: ${row.detail}. Kategorie öffnen`}
+                className={ROW_CLASS}
               >
-                {formatEuro(row.open)} offen
-              </span>
+                {content}
+              </StartColumnRow>
             ) : (
-              <span className="shrink-0 text-body font-bold tabular-nums">
-                <span className="sr-only">
-                  {row.approximate ? "etwa " : ""}minus{" "}
-                </span>
-                <span aria-hidden>{row.approximate ? "≈ −" : "−"}</span>
-                {row.approximate
-                  ? formatEuroWhole(row.amount)
-                  : formatEuro(row.amount)}
-              </span>
+              <Link href={href(row)} className={ROW_CLASS}>
+                {content}
+              </Link>
             )}
-          </Link>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+function RowContent({ row, showOpen }: { row: StartRow; showOpen: boolean }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cx(
+          "grid h-10 w-10 shrink-0 place-items-center rounded-full text-[18px]",
+          row.kind === "estimate"
+            ? "bg-accent/12 font-bold text-accent"
+            : "bg-sunken",
+        )}
+      >
+        {row.emoji ?? DEFAULT_ICON[row.kind]}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-semibold">
+          {row.name}
+        </span>
+        <span className="block text-caption text-muted">
+          {row.detail}
+          {row.detail && row.warning && " · "}
+          {row.warning && <span className="text-warning">{row.warning}</span>}
+        </span>
+      </span>
+      {showOpen ? (
+        <span
+          className={cx(
+            "shrink-0 text-body font-bold tabular-nums",
+            row.open <= 0 && "text-muted",
+          )}
+        >
+          {formatEuro(row.open)} offen
+        </span>
+      ) : (
+        <span className="shrink-0 text-body font-bold tabular-nums">
+          <span className="sr-only">
+            {row.approximate ? "etwa " : ""}minus{" "}
+          </span>
+          <span aria-hidden>{row.approximate ? "≈ −" : "−"}</span>
+          {row.approximate
+            ? formatEuroWhole(row.amount)
+            : formatEuro(row.amount)}
+        </span>
+      )}
+    </>
   );
 }
 
