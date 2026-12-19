@@ -25,6 +25,22 @@ describe("budgetSummary", () => {
     expect(s.ist?.incomeMissing).toBe(2692.05);
   });
 
+  it("shows the same rest as Start: per category the larger of plan and actual", () => {
+    // Edu's December 2026: plan rest 153,78 €, three categories over plan.
+    const dec = { income: 2365.77, ausgaben: 2211.99, ruecklagen: 0, restbetrag: 153.78 };
+    const columns = [
+      { plan: 658.55, actual: 700.12 },
+      { plan: 699.39, actual: 741.4 },
+      { plan: 128.66, actual: 172.86 },
+      { plan: 333, actual: 0 },
+      { plan: 392.39, actual: 308.69 },
+    ];
+    const s = budgetSummary(dec, 0, { income: 0, expenses: 1923.07, ruecklagen: 0 }, [{ amount: 2365.77, paid: 0 }], columns);
+    expect(s.saldo).toBe(26);
+    expect(s.planOnly).toBe(false);
+    expect(s.split[0].amount).toBe(2339.77);
+  });
+
   it("compares the planned parts with each other when the plan exceeds the income", () => {
     const s = budgetSummary({ income: 1000, ausgaben: 900, ruecklagen: 300, restbetrag: -200 }, null, null);
     expect(s.over).toBe(true);

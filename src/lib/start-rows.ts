@@ -2,7 +2,6 @@
 // number and one row per category plus the Rücklagen, each with what it
 // takes from the month. Client-safe: no Prisma.
 
-import { expectedSpend } from "@/lib/estimate";
 import { entryStatus, openAmount, type YearMonth } from "@/lib/entry-match";
 import { formatEuro, formatEuroWhole } from "@/lib/format";
 
@@ -35,7 +34,7 @@ export type StartRow = {
 export type StartRowsInput = {
   columns: readonly StartRowColumn[];
   reserves: { plan: number; actual: number };
-  /** Bank data exists: actuals count, estimates are projected. */
+  /** Bank data exists: actuals count where they are above the plan. */
   active: boolean;
   month: YearMonth & { days: number; daysLeft: number | null };
   today: Date;
@@ -72,12 +71,12 @@ function fixedRow(c: StartRowColumn, input: StartRowsInput): StartRow {
 function estimateRow(c: StartRowColumn, input: StartRowsInput): StartRow {
   const base = { id: c.id, kind: "estimate" as const, name: c.name, emoji: c.emoji, approximate: true };
   if (!input.active) return { ...base, amount: c.plan, detail: estimateLabel(c), warning: null };
-  const expected = Math.max(expectedSpend(c, c.actual, input.month), c.actual);
+  // The Richtwert counts in full, no projection (Edu, 2026-12-19); spending
+  // above it counts as it is, and then it is no estimate any more.
   return {
     ...base,
-    // Over at month end: then it is no estimate any more.
-    approximate: input.month.daysLeft !== null,
-    amount: expected,
+    approximate: c.actual < c.plan,
+    amount: Math.max(c.plan, c.actual),
     detail: `${estimateLabel(c)} · ${formatEuroWhole(c.actual)} bisher`,
     warning: null,
   };
