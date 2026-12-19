@@ -13,7 +13,8 @@ import { Card } from "@/components/ui";
 export const metadata: Metadata = { title: "Händlernamen" };
 
 // Own names for merchants ("Rewe" instead of "REWE SAGT DANKE 4711"). Below
-// the Umsätze tab, next to bank and rules (Edu's pick B).
+// the Umsätze tab, next to bank and rules (Edu's pick B). A tap opens the
+// merchant's page with its bookings (S5, Edu's pick A).
 export default async function HaendlerPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -31,8 +32,8 @@ export default async function HaendlerPage() {
         subtitle={
           merchants.length > 0
             ? canEdit
-              ? "So heißen deine Händler in der App. Tippe auf einen, um ihn umzubenennen oder mit „Passt so“ abzuhaken. Gedrückt halten wählt mehrere aus."
-              : "So heißen die Händler in diesem Haushalt."
+              ? "Tippe auf einen Händler, um seine Umsätze zu sehen, ihn umzubenennen oder einer Kategorie zuzuordnen. Gedrückt halten wählt mehrere aus."
+              : "Tippe auf einen Händler, um seine Umsätze zu sehen."
             : undefined
         }
       />

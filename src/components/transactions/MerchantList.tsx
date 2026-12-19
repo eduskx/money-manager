@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
@@ -24,17 +25,20 @@ function matches(m: MerchantView, query: string): boolean {
   return m.name.toLocaleLowerCase("de-DE").includes(q) || m.bankName.toLocaleLowerCase("de-DE").includes(q);
 }
 
+/** The merchant page (S5, Edu's pick A): every booking, rename, category. */
+export function merchantHref(key: string): string {
+  return `/dashboard/umsaetze/haendler/${encodeURIComponent(key)}`;
+}
+
 /**
  * Every merchant of the household: not checked yet first, then the checked
- * ones (`groupMerchants`). A tap opens a sheet to give it an own name (shown
- * everywhere, also for future bookings) or to keep the bank's name with
- * "Passt so" (L4, Edu's pick B). Holding an unchecked merchant (or
+ * ones (`groupMerchants`). A tap opens the merchant's page with its bookings,
+ * renaming, "Passt so" and "immer in Kategorie" (S5, Edu's pick A). Holding an unchecked merchant (or
  * "Auswählen") starts a selection: tick several, then "Passt so" for all.
  */
 export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[]; readOnly: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<MerchantView | null>(null);
   // null = not selecting; else the keys ticked so far.
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [busy, startBusy] = useTransition();
@@ -120,11 +124,7 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
                 {selecting ? (
                   <SelectRow merchant={m} ticked={selected.has(m.key)} onToggle={() => toggle(m.key)} />
                 ) : (
-                  <MerchantRow
-                    merchant={m}
-                    onOpen={readOnly ? null : () => setOpen(m)}
-                    onHold={readOnly ? null : () => setSelected(new Set([m.key]))}
-                  />
+                  <MerchantRow merchant={m} onHold={readOnly ? null : () => setSelected(new Set([m.key]))} />
                 )}
               </li>
             ))}
@@ -132,7 +132,7 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
           <MerchantSection title="Geprüft" count={checked.length} className="mt-8">
             {checked.map((m) => (
               <li key={m.key} className={cx(selecting && "opacity-50")}>
-                <MerchantRow merchant={m} onOpen={readOnly || selecting ? null : () => setOpen(m)} onHold={null} />
+                <MerchantRow merchant={m} disabled={selecting} onHold={null} />
               </li>
             ))}
           </MerchantSection>
@@ -148,16 +148,6 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
         />
       )}
 
-      <RenameSheet
-        // Fresh field per merchant.
-        key={open?.key ?? "none"}
-        merchant={open}
-        onClose={() => setOpen(null)}
-        onDone={(text) => {
-          setOpen(null);
-          toast.show({ text });
-        }}
-      />
       <Toast message={toast.message} onDismiss={toast.hide} />
     </>
   );
@@ -276,11 +266,12 @@ const rowButton = cx(
 
 function MerchantRow({
   merchant: m,
-  onOpen,
+  disabled = false,
   onHold,
 }: {
   merchant: MerchantView;
-  onOpen: (() => void) | null;
+  /** While selecting, checked merchants can't be opened. */
+  disabled?: boolean;
   onHold: (() => void) | null;
 }) {
   const press = useLongPress(() => onHold?.(), onHold !== null);
@@ -290,20 +281,22 @@ function MerchantRow({
       <MerchantText merchant={m} />
     </>
   );
-  if (!onOpen) return <div className="flex min-h-14 items-center gap-3 px-2 py-2">{content}</div>;
+  if (disabled) return <div className="flex min-h-14 items-center gap-3 px-2 py-2">{content}</div>;
   return (
-    <button
-      type="button"
+    <Link
+      href={merchantHref(m.key)}
+      draggable={false}
       {...press.handlers}
-      onClick={() => {
-        if (!press.consumeClick()) onOpen();
+      onClick={(e) => {
+        // A long press started the selection: don't open the page too.
+        if (press.consumeClick()) e.preventDefault();
       }}
-      aria-label={`${m.name}${m.own ? ` (bei der Bank ${m.bankName})` : ""}, ${countLabel(m.count)}, umbenennen`}
+      aria-label={`${m.name}${m.own ? ` (bei der Bank ${m.bankName})` : ""}, ${countLabel(m.count)}`}
       className={rowButton}
     >
       {content}
       <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
-    </button>
+    </Link>
   );
 }
 

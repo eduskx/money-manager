@@ -69,11 +69,11 @@ export function SearchMerchantCard({
 
       <RenameSheet
         // Fresh field on every open.
-        key={sheet === "rename" ? "open" : "closed"}
+        key={sheet === "rename" ? "rename-open" : "rename-closed"}
         merchant={sheet === "rename" ? m : null} onClose={() => setSheet(null)} onDone={done} />
       {canSort && (
         <CategorySheet
-          key={sheet === "category" ? "open" : "closed"}
+          key={sheet === "category" ? "category-open" : "category-closed"}
           open={sheet === "category"}
           merchant={m}
           categories={categories}
@@ -86,16 +86,23 @@ export function SearchMerchantCard({
   );
 }
 
-function CategorySheet({
+/**
+ * "‹Händler› immer in": learns the rule and, if wanted, moves the given
+ * bookings too. Used by the search card and the merchant page (`scope`
+ * only changes the wording of the switch).
+ */
+export function CategorySheet({
   open,
   merchant: m,
   categories,
+  scope = "search",
   onClose,
   onDone,
 }: {
   open: boolean;
   merchant: SearchMerchant;
   categories: CategoryChoice[];
+  scope?: "search" | "merchant";
   onClose: () => void;
   onDone: (toast: string) => void;
 }) {
@@ -146,7 +153,13 @@ function CategorySheet({
       <div className="mx-1 mt-5 flex items-center gap-3 border-t border-line pt-4">
         <div className="min-w-0 flex-1">
           <p id="resort-found" className="text-body font-semibold">
-            {found === 1 ? "Auch den gefundenen umsortieren" : `Auch die ${found} gefundenen umsortieren`}
+            {scope === "merchant"
+              ? found === 1
+                ? "Auch den bisherigen umsortieren"
+                : `Auch die ${found} bisherigen umsortieren`
+              : found === 1
+                ? "Auch den gefundenen umsortieren"
+                : `Auch die ${found} gefundenen umsortieren`}
           </p>
           <p className="text-caption text-muted">Von Hand zugeordnete bleiben, wo sie sind</p>
         </div>
