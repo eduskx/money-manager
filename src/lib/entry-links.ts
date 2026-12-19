@@ -8,6 +8,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import {
+  mayLearnKey,
   pickEntry,
   type EntryCandidate,
   type YearMonth,
@@ -110,7 +111,7 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
     paid.set(entry.id, (paid.get(entry.id) ?? 0) + actualAmount(r.section!, amount));
     if (r.entryId !== entry.id) idsByEntry.set(entry.id, [...(idsByEntry.get(entry.id) ?? []), r.id]);
     // An amount guess of the plan step is not sure enough to learn from.
-    const sure = pick.by === "label" || (pick.by === "amount" && r.autoReason === null);
+    const sure = mayLearnKey(entry, pick.by, r.autoReason === null);
     if (key && !entry.matchKey && sure && !learned.has(entry.id)) {
       entry.matchKey = key;
       learned.set(entry.id, { key, label: entry.label, section: entry.section });
