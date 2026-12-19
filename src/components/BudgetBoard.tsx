@@ -1,4 +1,9 @@
-import { columnPlan, MAX_EXPENSE_COLUMNS, type MonthView, type Totals } from "@/lib/month";
+import {
+  columnPlan,
+  MAX_EXPENSE_COLUMNS,
+  type MonthView,
+  type Totals,
+} from "@/lib/month";
 import type { MonthActuals } from "@/lib/transactions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
@@ -8,6 +13,8 @@ import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
+import { balanceLeft } from "@/lib/forecast";
+import type { BalanceBasis } from "@/lib/balance-left-db";
 import { tileHeading } from "@/components/styles";
 
 /**
@@ -34,6 +41,7 @@ export function BudgetBoard({
   actuals,
   tracking = null,
   savingsAccounts = null,
+  basis = null,
 }: {
   monthId: string;
   view: MonthView;
@@ -45,15 +53,35 @@ export function BudgetBoard({
   tracking?: EntryTracking;
   /** The household's savings accounts: a reserve can point to one (S4). */
   savingsAccounts?: SavingsAccountOption[] | null;
+  /** Running month with a bank balance: "Übrig" counts from the account, like Start. */
+  basis?: BalanceBasis | null;
 }) {
+  const columns = actuals
+    ? view.columns.map((c) => ({
+        plan: columnPlan(c),
+        actual: actuals.byColumn[c.id] ?? 0,
+      }))
+    : undefined;
+  const account =
+    basis && actuals && columns
+      ? balanceLeft({
+          balance: basis.balance,
+          held: basis.held,
+          columns,
+          planRuecklagen: totals.ruecklagen,
+          actualRuecklagen: actuals.ruecklagen,
+        })
+      : null;
   const summary = budgetSummary(
     totals,
     carry,
     actuals ?? null,
     view.income,
-    actuals ? view.columns.map((c) => ({ plan: columnPlan(c), actual: actuals.byColumn[c.id] ?? 0 })) : undefined,
+    columns,
+    account,
   );
-  const share = totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
+  const share =
+    totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
   return (
     <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-center">
@@ -87,7 +115,10 @@ export function BudgetBoard({
       {/* Expense columns: a grid of ring tiles directly on the canvas (no
           cards in cards). `@container`: the number of columns follows the
           width of this area, not the screen (phone 2, wider 3, desktop 4). */}
-      <section aria-labelledby="ausgaben-heading" className="@container mt-2 min-w-0 lg:col-span-2">
+      <section
+        aria-labelledby="ausgaben-heading"
+        className="@container mt-2 min-w-0 lg:col-span-2"
+      >
         <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
           <h2 id="ausgaben-heading" className={tileHeading}>
             Ausgaben
@@ -95,12 +126,17 @@ export function BudgetBoard({
           <span className="text-[13px] text-muted tabular-nums">
             {summary.ist ? (
               <>
-                <span className="font-semibold text-ink">{formatEuro(summary.ist.expenses)}</span> von{" "}
-                {formatEuro(totals.ausgaben)}
+                <span className="font-semibold text-ink">
+                  {formatEuro(summary.ist.expenses)}
+                </span>{" "}
+                von {formatEuro(totals.ausgaben)}
               </>
             ) : (
               <>
-                Plan <span className="font-semibold text-ink">{formatEuro(totals.ausgaben)}</span>
+                Plan{" "}
+                <span className="font-semibold text-ink">
+                  {formatEuro(totals.ausgaben)}
+                </span>
               </>
             )}
           </span>
@@ -117,7 +153,9 @@ export function BudgetBoard({
               tracking={tracking}
             />
           ))}
-          {view.columns.length < MAX_EXPENSE_COLUMNS && <AddExpenseColumn monthId={monthId} />}
+          {view.columns.length < MAX_EXPENSE_COLUMNS && (
+            <AddExpenseColumn monthId={monthId} />
+          )}
         </div>
       </section>
     </div>

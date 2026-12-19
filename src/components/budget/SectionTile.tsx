@@ -81,8 +81,8 @@ export function SectionTile({
       : actual !== undefined
         ? `von ${formatEuro(plan)}`
         : share !== undefined
-        ? `${Math.round(share)} % der Einnahmen`
-        : postenText(count);
+          ? `${Math.round(share)} % der Einnahmen`
+          : postenText(count);
 
   return (
     <>
@@ -93,7 +93,9 @@ export function SectionTile({
       >
         <Icon className="h-6 w-6 text-accent" />
         <span className="mt-3 text-[13px] text-muted">{title}</span>
-        <span className="text-[17px] font-bold tabular-nums">{formatEuro(actual ?? plan)}</span>
+        <span className="text-[17px] font-bold tabular-nums">
+          {formatEuro(actual ?? plan)}
+        </span>
         <span className="text-[13px] text-muted tabular-nums">{sub}</span>
       </TileTrigger>
 
@@ -105,7 +107,10 @@ export function SectionTile({
         <div className="mt-3">
           {carry !== null && (
             <div className="flex min-w-0 items-center gap-1">
-              <span title={carryLabel} className="min-w-0 flex-1 truncate px-2 py-2 text-sm text-faint">
+              <span
+                title={carryLabel}
+                className="min-w-0 flex-1 truncate px-2 py-2 text-sm text-faint"
+              >
                 {carryLabel}
               </span>
               <span className="w-20 shrink-0 px-2 py-2 text-right text-sm text-faint tabular-nums">

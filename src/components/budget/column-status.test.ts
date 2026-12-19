@@ -22,14 +22,20 @@ describe("columnStatus", () => {
   });
 
   it("handles a column without a plan", () => {
-    expect(columnStatus({ plan: 0, actual: 0, income: 2800 }).text).toBe("Noch kein Plan");
+    expect(columnStatus({ plan: 0, actual: 0, income: 2800 }).text).toBe(
+      "Noch kein Plan",
+    );
     const spent = columnStatus({ plan: 0, actual: 12, income: 2800 });
     expect(norm(spent.text)).toBe("12,00 € ohne Plan");
     expect(spent.toneClass).toBe("text-warning");
   });
 
   it("shows the share of income in the template (no actuals)", () => {
-    expect(columnStatus({ plan: 700, income: 2800 }).text).toBe("25 % der Einnahmen");
-    expect(columnStatus({ plan: 700, income: 0 }).text).toBe("0 % der Einnahmen");
+    expect(columnStatus({ plan: 700, income: 2800 }).text).toBe(
+      "25 % der Einnahmen",
+    );
+    expect(columnStatus({ plan: 700, income: 0 }).text).toBe(
+      "0 % der Einnahmen",
+    );
   });
 });

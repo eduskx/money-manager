@@ -16,6 +16,8 @@ import {
 import { hasTransactions, loadMonthActuals } from "@/lib/transactions";
 import { berlinToday } from "@/lib/entry-pill";
 import { BudgetBoard } from "@/components/BudgetBoard";
+import { loadBalanceBasis } from "@/lib/balance-left-db";
+import { prisma } from "@/lib/prisma";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
@@ -77,11 +79,18 @@ export default async function BudgetPage({
   //           sowie income/restbetrag inkl. Übertrag. Wird auch für den
   //           leeren Zustand gebraucht: Ihre Schlüssel sagen dem
   //           Monats-Chip, welche Monate schon erzeugt sind.
-  const [view, actuals, active, savingsAccounts] = await Promise.all([
+  // Der laufende Monat mit Bankdaten rechnet „Übrig" vom Kontostand (wie Start).
+  const running =
+    berlinToday(now).slice(0, 7) ===
+    `${year}-${String(month).padStart(2, "0")}`;
+  const [view, actuals, active, savingsAccounts, basis] = await Promise.all([
     budgetMonth ? loadMonthView(budgetMonth.id) : null,
     budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
     hasTransactions(household.id),
     loadAccountOptions(household.id),
+    budgetMonth && running
+      ? loadBalanceBasis(prisma, household.id, budgetMonth.id, { year, month })
+      : null,
   ]);
 
   const comp =
@@ -121,34 +130,36 @@ export default async function BudgetPage({
 
   return (
     <div className="mx-auto w-full max-w-[1600px]">
-        <AppHeader
-          tool={
-            <MonthChip
-              year={year}
-              today={{ year: now.getFullYear(), month: now.getMonth() + 1 }}
-              month={month}
-              maxYear={maxMonthValue.year}
-              maxMonth={maxMonthValue.month}
-              generatedKeys={generatedKeys}
-            />
-          }
-        />
+      <AppHeader
+        tool={
+          <MonthChip
+            year={year}
+            today={{ year: now.getFullYear(), month: now.getMonth() + 1 }}
+            month={month}
+            maxYear={maxMonthValue.year}
+            maxMonth={maxMonthValue.month}
+            generatedKeys={generatedKeys}
+          />
+        }
+      />
 
-        <div className="mt-6 px-1">
-          <h1 className="text-title">Budget</h1>
-          <p className="mt-1 text-callout text-muted">
-            {monthYear.format(new Date(year, month - 1))}
-          </p>
-        </div>
+      <div className="mt-6 px-1">
+        <h1 className="text-title">Budget</h1>
+        <p className="mt-1 text-callout text-muted">
+          {monthYear.format(new Date(year, month - 1))}
+        </p>
+      </div>
 
-        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
+      <ReadOnlyScope readOnly={household.role === "VIEWER"}>
         {/* Entweder das Budget – oder, wenn der Monat noch nicht erzeugt
             wurde, die gestrichelte Import-Kachel. */}
         {comp?.beforeStart && (
           <p className="mt-5 rounded-card bg-sunken px-4 py-3 text-callout">
-            <b>Vor deinem Start.</b> {monthYear.format(new Date(year, month - 1)).split(" ")[0]} zählt nicht mehr mit,
-            nichts davon geht in die Monate danach. Du kannst ihn ansehen oder löschen. Den Startpunkt änderst du
-            unter Profil › Budget.
+            <b>Vor deinem Start.</b>{" "}
+            {monthYear.format(new Date(year, month - 1)).split(" ")[0]} zählt
+            nicht mehr mit, nichts davon geht in die Monate danach. Du kannst
+            ihn ansehen oder löschen. Den Startpunkt änderst du unter Profil ›
+            Budget.
           </p>
         )}
         <div className={comp?.beforeStart ? "mt-6 opacity-75" : "mt-6"}>
@@ -166,16 +177,25 @@ export default async function BudgetPage({
                     : carryLabel
               }
               actuals={actuals ?? undefined}
-              tracking={{ month: { year, month }, today: berlinToday(now), active }}
+              tracking={{
+                month: { year, month },
+                today: berlinToday(now),
+                active,
+              }}
               savingsAccounts={savingsAccounts}
+              basis={active ? basis : null}
             />
           ) : (
-            <EmptyMonthTile householdId={household.id} year={year} month={month} />
+            <EmptyMonthTile
+              householdId={household.id}
+              year={year}
+              month={month}
+            />
           )}
         </div>
-        </ReadOnlyScope>
+      </ReadOnlyScope>
 
-        <ReadOnlyScope readOnly={household.role === "VIEWER"}>
+      <ReadOnlyScope readOnly={household.role === "VIEWER"}>
         {/* Löschoptionen – bewusst dezent und vom Rest abgesetzt. Nur zu
             sehen, wenn es etwas zu löschen gibt: Auf einem leeren Monat wäre
             „Diesen Monat löschen" ein Knopf ohne Wirkung. */}
@@ -204,7 +224,7 @@ export default async function BudgetPage({
             </form>
           )}
         </div>
-        </ReadOnlyScope>
+      </ReadOnlyScope>
     </div>
   );
 }

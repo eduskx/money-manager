@@ -16,19 +16,39 @@ import {
   monthKey,
   templateHasEntries,
 } from "@/lib/month";
-import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
-import { hasTransactions, loadInbox, loadMonthActuals } from "@/lib/transactions";
-import { moneyLeft } from "@/lib/forecast";
+import {
+  daysLeftInMonth,
+  monthQuery,
+  parseMonthParams,
+} from "@/lib/month-params";
+import {
+  hasTransactions,
+  loadInbox,
+  loadMonthActuals,
+} from "@/lib/transactions";
+import { balanceLeft, moneyLeft } from "@/lib/forecast";
+import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
+import { prisma } from "@/lib/prisma";
 import { daysInMonth } from "@/lib/estimate";
-import { freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
+import {
+  balanceBar,
+  freePercent,
+  moneyLeftBar,
+  startRows,
+} from "@/lib/start-rows";
 import { berlinToday } from "@/lib/entry-pill";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { IconHome } from "@/components/icons";
-import { MoneyLeftHero, MoneyLeftRows } from "@/components/start/MoneyLeft";
+import {
+  HeldIncomeNote,
+  MoneyLeftHero,
+  MoneyLeftRows,
+} from "@/components/start/MoneyLeft";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
+import { formatEuro } from "@/lib/format";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 
@@ -48,17 +68,27 @@ export default async function StartPage({
   const max = maxSelectableMonth();
   if (isMonthAfter(year, month, max)) redirect(`/dashboard${monthQuery(max)}`);
 
-  const [household, user] = await Promise.all([getActiveHousehold(session.user.id), getSessionUser()]);
+  const [household, user] = await Promise.all([
+    getActiveHousehold(session.user.id),
+    getSessionUser(),
+  ]);
   const [budgetMonth, chain, hasTemplate] = await Promise.all([
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
     templateHasEntries(household.id),
   ]);
-  const [view, actuals, inbox, active] = await Promise.all([
+  // The running month with bank data counts from the account balance.
+  const running =
+    berlinToday(now).slice(0, 7) ===
+    `${year}-${String(month).padStart(2, "0")}`;
+  const [view, actuals, inbox, active, basis] = await Promise.all([
     budgetMonth ? loadMonthView(budgetMonth.id) : null,
     budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
     loadInbox(household.id, 1),
     hasTransactions(household.id),
+    budgetMonth && running
+      ? loadBalanceBasis(prisma, household.id, budgetMonth.id, selected)
+      : null,
   ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
@@ -92,12 +122,18 @@ export default async function StartPage({
   return (
     <div className="mx-auto max-w-[1100px]">
       {header}
-      <h1 className="sr-only">Übersicht {monthName.format(new Date(year, month - 1))} {year}</h1>
+      <h1 className="sr-only">
+        Übersicht {monthName.format(new Date(year, month - 1))} {year}
+      </h1>
 
       {!view || !comp ? (
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
           <div className="mt-6">
-            <EmptyMonthTile householdId={household.id} year={year} month={month} />
+            <EmptyMonthTile
+              householdId={household.id}
+              year={year}
+              month={month}
+            />
           </div>
         </ReadOnlyScope>
       ) : (
@@ -107,6 +143,7 @@ export default async function StartPage({
           comp={comp}
           actuals={actuals}
           active={active}
+          basis={active ? basis : null}
           inbox={inbox}
           freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
           now={now}
@@ -117,7 +154,9 @@ export default async function StartPage({
 }
 
 type View = NonNullable<Awaited<ReturnType<typeof loadMonthView>>>;
-type Comp = NonNullable<ReturnType<Awaited<ReturnType<typeof loadMonthChain>>["get"]>>;
+type Comp = NonNullable<
+  ReturnType<Awaited<ReturnType<typeof loadMonthChain>>["get"]>
+>;
 
 /**
  * The month at a glance (Edu's pick, 2026-12-18): what REALLY stays this
@@ -132,6 +171,7 @@ function StartBody({
   comp,
   actuals,
   active,
+  basis,
   inbox,
   freeAmountPeriod,
   now,
@@ -141,12 +181,18 @@ function StartBody({
   comp: Comp;
   actuals: Awaited<ReturnType<typeof loadMonthActuals>> | null;
   active: boolean;
+  /** Running month with a bank balance: the hero counts from the account. */
+  basis: BalanceBasis | null;
   inbox: Awaited<ReturnType<typeof loadInbox>>;
   freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
   now: Date;
 }) {
   const daysLeft = daysLeftInMonth(selected, now);
-  const monthInfo = { ...selected, days: daysInMonth(selected.year, selected.month), daysLeft };
+  const monthInfo = {
+    ...selected,
+    days: daysInMonth(selected.year, selected.month),
+    daysLeft,
+  };
   const columns = view.columns.map((c) => ({
     ...c,
     plan: columnPlan(c),
@@ -160,15 +206,26 @@ function StartBody({
     planRuecklagen: comp.ruecklagen,
     actualRuecklagen: actuals?.ruecklagen ?? 0,
   });
-  const free = active ? left.free : comp.restbetrag;
+  const account = basis
+    ? balanceLeft({
+        balance: basis.balance,
+        held: basis.held,
+        columns,
+        planRuecklagen: comp.ruecklagen,
+        actualRuecklagen: actuals?.ruecklagen ?? 0,
+      })
+    : null;
+  const free = account ? account.free : active ? left.free : comp.restbetrag;
   const income = active ? left.income : comp.income;
   const rows = startRows({
     columns,
     reserves: { plan: comp.ruecklagen, actual: actuals?.ruecklagen ?? 0 },
     active,
+    fromBalance: account !== null,
     month: monthInfo,
     today: new Date(`${berlinToday(now)}T00:00:00Z`),
   });
+  const nextName = monthName.format(new Date(selected.year, selected.month));
   const budgetHref = `/dashboard/budget${monthQuery(selected)}`;
   const name = monthName.format(new Date(selected.year, selected.month - 1));
 
@@ -176,20 +233,41 @@ function StartBody({
     <div className="mt-7 lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div>
         <MoneyLeftHero
-          label={active ? `Wirklich übrig im ${name}` : `Laut Plan übrig im ${name}`}
+          label={
+            active ? `Wirklich übrig im ${name}` : `Laut Plan übrig im ${name}`
+          }
           free={free}
           income={income}
           percent={freePercent(free, income)}
           perPeriod={freeAmountPer(free, daysLeft, freeAmountPeriod)}
           daysLeft={daysLeft}
-          bar={moneyLeftBar(rows, income)}
+          bar={
+            account
+              ? balanceBar(rows, account.balance - account.held)
+              : moneyLeftBar(rows, income)
+          }
+          account={account ?? undefined}
         />
+        {account && account.held > 0 && (
+          <HeldIncomeNote amount={account.held} monthName={nextName} />
+        )}
         <InboxTeaser items={inbox.items} total={inbox.total} />
       </div>
       <section aria-label="Was den Monat kostet" className="mt-8 lg:mt-0">
+        {account && (
+          <h2 className="mb-2 flex justify-between px-1 text-caption font-bold tracking-[0.1em] text-muted uppercase tabular-nums">
+            <span>Geht noch raus</span>
+            <span>{formatEuro(account.open)}</span>
+          </h2>
+        )}
         <MoneyLeftRows
+          showOpen={account !== null}
           rows={rows}
-          href={(row) => (row.kind === "reserve" ? budgetHref : `${budgetHref}#spalte-${row.id}`)}
+          href={(row) =>
+            row.kind === "reserve"
+              ? budgetHref
+              : `${budgetHref}#spalte-${row.id}`
+          }
         />
       </section>
     </div>
@@ -221,11 +299,14 @@ function InboxTeaser({
           </span>
         }
       >
-        <span className="block font-semibold">{total === 1 ? "1 Umsatz prüfen" : `${total} Umsätze prüfen`}</span>
+        <span className="block font-semibold">
+          {total === 1 ? "1 Umsatz prüfen" : `${total} Umsätze prüfen`}
+        </span>
         {first && (
           <span className="block truncate text-caption text-muted">
             {first.title}
-            {others > 0 && ` und ${others} ${others === 1 ? "weiterer" : "weitere"}`}
+            {others > 0 &&
+              ` und ${others} ${others === 1 ? "weiterer" : "weitere"}`}
           </span>
         )}
       </LinkRow>
@@ -236,7 +317,10 @@ function InboxTeaser({
 function Onboarding({ canInvite }: { canInvite: boolean }) {
   return (
     <Card padding="lg" className="mt-6">
-      <span aria-hidden className="grid h-14 w-14 place-items-center rounded-[18px] bg-accent text-on-accent">
+      <span
+        aria-hidden
+        className="grid h-14 w-14 place-items-center rounded-[18px] bg-accent text-on-accent"
+      >
         <IconHome className="h-7 w-7" />
       </span>
       <h1 className="mt-4 text-headline">Euer Haushalt ist bereit</h1>
@@ -244,11 +328,24 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
         Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
-        <Step n={1} href="/dashboard/einrichten" title="Plan anlegen" hint="Einnahmen und Kategorien festlegen" current />
-        <Step n={2} href="/dashboard/umsaetze" title="Umsätze holen" hint="CSV-Export deiner Bank importieren" />
+        <Step
+          n={1}
+          href="/dashboard/einrichten"
+          title="Plan anlegen"
+          hint="Einnahmen und Kategorien festlegen"
+          current
+        />
+        <Step
+          n={2}
+          href="/dashboard/umsaetze"
+          title="Umsätze holen"
+          hint="CSV-Export deiner Bank importieren"
+        />
         <Step
           n={3}
-          href={canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt"}
+          href={
+            canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt"
+          }
           title="Mitglieder einladen"
           hint="Link per Messenger teilen, Rolle wählen"
         />

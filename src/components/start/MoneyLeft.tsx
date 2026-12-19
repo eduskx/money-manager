@@ -18,6 +18,7 @@ export function MoneyLeftHero({
   perPeriod,
   daysLeft,
   bar,
+  account,
 }: {
   label: string;
   free: number;
@@ -26,6 +27,8 @@ export function MoneyLeftHero({
   perPeriod: { amount: number; unit: "Tag" | "Woche" } | null;
   daysLeft: number | null;
   bar: MoneyLeftBar;
+  /** Counted from the account balance: shown instead of the income line. */
+  account?: { balance: number; open: number };
 }) {
   const over = free < 0;
   const [euros, cents] = formatEuro(Math.abs(free)).split(",");
@@ -48,67 +51,147 @@ export function MoneyLeftHero({
       <p className="mt-3 text-[64px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
         {over && "−"}
         {euros}
-        <span className="text-[30px] tracking-[-0.02em] opacity-70">,{cents}</span>
+        <span className="text-[30px] tracking-[-0.02em] opacity-70">
+          ,{cents}
+        </span>
       </p>
       {(perPeriod || daysLeft !== null) && !over && (
         <p className="mt-3 text-callout opacity-90 tabular-nums">
-          {perPeriod && `≈ ${formatEuro(perPeriod.amount)} pro ${perPeriod.unit}`}
+          {perPeriod &&
+            `≈ ${formatEuro(perPeriod.amount)} pro ${perPeriod.unit}`}
           {perPeriod && daysLeft !== null && " · "}
-          {daysLeft !== null && (daysLeft === 1 ? "noch 1 Tag" : `noch ${daysLeft} Tage`)}
+          {daysLeft !== null &&
+            (daysLeft === 1 ? "noch 1 Tag" : `noch ${daysLeft} Tage`)}
         </p>
       )}
       {total > 0 && (
         <div aria-hidden className="mt-6 flex h-2 gap-[3px]">
           {segments.map((s) => (
-            <i key={s.key} className={cx("block rounded-full bg-on-accent", s.className)} style={{ flexGrow: s.value }} />
+            <i
+              key={s.key}
+              className={cx("block rounded-full bg-on-accent", s.className)}
+              style={{ flexGrow: s.value }}
+            />
           ))}
         </div>
       )}
-      <div className="mt-2.5 flex items-baseline justify-between gap-3 text-caption tabular-nums">
-        <span className="opacity-85">von {formatEuro(income)} Einnahmen</span>
-        {percent !== null && <span className="text-callout font-bold">{percent} % übrig</span>}
-      </div>
+      {account ? (
+        <p className="mt-2.5 text-caption tabular-nums opacity-85">
+          Auf dem Konto {formatEuro(account.balance)} · noch offen{" "}
+          {formatEuro(account.open)}
+        </p>
+      ) : (
+        <div className="mt-2.5 flex items-baseline justify-between gap-3 text-caption tabular-nums">
+          <span className="opacity-85">von {formatEuro(income)} Einnahmen</span>
+          {percent !== null && (
+            <span className="text-callout font-bold">{percent} % übrig</span>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
-const DEFAULT_ICON: Record<StartRow["kind"], string> = { fixed: "🔒", estimate: "≈", reserve: "🐷" };
+const DEFAULT_ICON: Record<StartRow["kind"], string> = {
+  fixed: "🔒",
+  estimate: "≈",
+  reserve: "🐷",
+};
 
 /** One row per category plus the Rücklagen: what each takes from the month. */
-export function MoneyLeftRows({ rows, href }: { rows: StartRow[]; href: (row: StartRow) => string }) {
+export function MoneyLeftRows({
+  rows,
+  href,
+  showOpen = false,
+}: {
+  rows: StartRow[];
+  href: (row: StartRow) => string;
+  /** Right column = what still goes out ("138,69 € offen") instead of what the row takes. */
+  showOpen?: boolean;
+}) {
   return (
     <ul className="rounded-[28px] bg-surface px-5 py-1.5">
       {rows.map((row) => (
         <li key={row.id} className="border-line not-first:border-t">
           <Link
             href={href(row)}
-            className={cx("-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-5 hover:bg-sunken/60", focusRing)}
+            className={cx(
+              "-mx-2 flex min-w-0 items-center gap-3.5 rounded-field px-2 py-5 hover:bg-sunken/60",
+              focusRing,
+            )}
           >
             <span
               aria-hidden
               className={cx(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full text-[18px]",
-                row.kind === "estimate" ? "bg-accent/12 font-bold text-accent" : "bg-sunken",
+                row.kind === "estimate"
+                  ? "bg-accent/12 font-bold text-accent"
+                  : "bg-sunken",
               )}
             >
               {row.emoji ?? DEFAULT_ICON[row.kind]}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-body font-semibold">{row.name}</span>
+              <span className="block truncate text-body font-semibold">
+                {row.name}
+              </span>
               <span className="block text-caption text-muted">
                 {row.detail}
                 {row.detail && row.warning && " · "}
-                {row.warning && <span className="text-warning">{row.warning}</span>}
+                {row.warning && (
+                  <span className="text-warning">{row.warning}</span>
+                )}
               </span>
             </span>
-            <span className="shrink-0 text-body font-bold tabular-nums">
-              <span className="sr-only">{row.approximate ? "etwa " : ""}minus </span>
-              <span aria-hidden>{row.approximate ? "≈ −" : "−"}</span>
-              {row.approximate ? formatEuroWhole(row.amount) : formatEuro(row.amount)}
-            </span>
+            {showOpen ? (
+              <span
+                className={cx(
+                  "shrink-0 text-body font-bold tabular-nums",
+                  row.open <= 0 && "text-muted",
+                )}
+              >
+                {formatEuro(row.open)} offen
+              </span>
+            ) : (
+              <span className="shrink-0 text-body font-bold tabular-nums">
+                <span className="sr-only">
+                  {row.approximate ? "etwa " : ""}minus{" "}
+                </span>
+                <span aria-hidden>{row.approximate ? "≈ −" : "−"}</span>
+                {row.approximate
+                  ? formatEuroWhole(row.amount)
+                  : formatEuro(row.amount)}
+              </span>
+            )}
           </Link>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Shown under the hero once next month's salary is on the account. */
+export function HeldIncomeNote({
+  amount,
+  monthName,
+}: {
+  amount: number;
+  monthName: string;
+}) {
+  return (
+    <p className="mt-4 flex items-start gap-3 rounded-[22px] bg-accent/12 px-4 py-3.5 text-callout">
+      <span aria-hidden className="text-[20px] leading-none">
+        💶
+      </span>
+      <span className="min-w-0">
+        <span className="block font-semibold">
+          Dein Geld für {monthName} ist da
+        </span>
+        <span className="block text-muted tabular-nums">
+          {formatEuro(amount)} zählen ab dem 1. {monthName} und stecken nicht in
+          der Zahl oben.
+        </span>
+      </span>
+    </p>
   );
 }

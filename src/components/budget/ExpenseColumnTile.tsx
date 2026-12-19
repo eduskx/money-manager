@@ -4,14 +4,23 @@ import { useEffect, useState, useTransition } from "react";
 
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
-import { deleteExpenseColumn, renameExpenseColumn, setColumnLimit } from "@/lib/actions";
+import {
+  deleteExpenseColumn,
+  renameExpenseColumn,
+  setColumnLimit,
+} from "@/lib/actions";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { progress } from "@/lib/progress";
 import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableName } from "@/components/EditableName";
 import { IconTrash } from "@/components/icons";
-import { ProgressBar, ProgressRing, SegmentedControl, Sheet } from "@/components/ui";
+import {
+  ProgressBar,
+  ProgressRing,
+  SegmentedControl,
+  Sheet,
+} from "@/components/ui";
 
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
@@ -62,7 +71,9 @@ export function ExpenseColumnTile({
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
   // limit. Local state, so the switch reacts at once; switching back to the
   // entries clears the stored limit.
-  const [mode, setMode] = useState<"sum" | "limit">(column.budgetLimit === null ? "sum" : "limit");
+  const [mode, setMode] = useState<"sum" | "limit">(
+    column.budgetLimit === null ? "sum" : "limit",
+  );
   const [, startTransition] = useTransition();
   const entrySum = column.entries.reduce((sum, e) => sum + e.amount, 0);
   const status = columnStatus({ plan, actual, income });
@@ -74,7 +85,11 @@ export function ExpenseColumnTile({
   // Start links to a category with #spalte-<id>: open its sheet right away.
   useEffect(() => {
     if (window.location.hash === `#spalte-${column.id}`) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once after mount
       setOpen(true);
     }
@@ -119,12 +134,20 @@ export function ExpenseColumnTile({
         </span>
         {actual === undefined ? (
           <>
-            <span className="mt-1 text-[15px] font-bold tabular-nums">{formatEuro(plan)}</span>
-            <span className="text-[13px] text-muted tabular-nums">{status.text}</span>
+            <span className="mt-1 text-[15px] font-bold tabular-nums">
+              {formatEuro(plan)}
+            </span>
+            <span className="text-[13px] text-muted tabular-nums">
+              {status.text}
+            </span>
           </>
         ) : (
           <>
-            <span className={`mt-1 text-[15px] font-bold tabular-nums ${status.headlineTone}`}>{status.text}</span>
+            <span
+              className={`mt-1 text-[15px] font-bold tabular-nums ${status.headlineTone}`}
+            >
+              {status.text}
+            </span>
             {(plan > 0 || actual > 0) && (
               <span className="text-[13px] text-muted tabular-nums">
                 {formatEuro(actual)} von {formatEuro(plan)}
@@ -134,9 +157,18 @@ export function ExpenseColumnTile({
         )}
       </TileTrigger>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title={column.name} hideTitle>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={column.name}
+        hideTitle
+      >
         <div className="mx-1 flex min-w-0 flex-wrap items-center gap-2">
-          <EmojiPicker columnId={column.id} emoji={column.emoji} fallback={fallbackIcon} />
+          <EmojiPicker
+            columnId={column.id}
+            emoji={column.emoji}
+            fallback={fallbackIcon}
+          />
           <EditableName
             id={column.id}
             name={column.name}
@@ -167,8 +199,12 @@ export function ExpenseColumnTile({
         <div className="mx-1 mt-4">
           {mode === "limit" && actual !== undefined && (
             <p className="mb-2 flex items-baseline justify-between gap-3">
-              <span className="text-callout text-muted">Diesen Monat ausgegeben</span>
-              <span className="text-headline font-bold tabular-nums">{formatEuro(actual)}</span>
+              <span className="text-callout text-muted">
+                Diesen Monat ausgegeben
+              </span>
+              <span className="text-headline font-bold tabular-nums">
+                {formatEuro(actual)}
+              </span>
             </p>
           )}
           <ProgressBar
@@ -194,11 +230,18 @@ export function ExpenseColumnTile({
             <div className="mt-3">
               <EntryList entries={column.entries} tracking={tracking} />
             </div>
-            <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+            <AddEntry
+              monthId={monthId}
+              section="EXPENSE"
+              columnId={column.id}
+            />
           </>
         )}
 
-        <form action={deleteExpenseColumn} className="mt-6 border-t border-line pt-3">
+        <form
+          action={deleteExpenseColumn}
+          className="mt-6 border-t border-line pt-3"
+        >
           <input type="hidden" name="id" value={column.id} />
           <ConfirmSubmit
             message={`Kategorie „${column.name}“ mit allen Einträgen wirklich löschen?`}

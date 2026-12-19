@@ -38,7 +38,11 @@ export function ReserveAccountChip({
     });
   }
 
-  const options: { id: string | null; name: string; account: SavingsAccountOption | null }[] = [
+  const options: {
+    id: string | null;
+    name: string;
+    account: SavingsAccountOption | null;
+  }[] = [
     ...accounts.map((a) => ({ id: a.id, name: a.name, account: a })),
     { id: null, name: "Kein Sparkonto", account: null },
   ];
@@ -55,31 +59,50 @@ export function ReserveAccountChip({
           focusRing,
         )}
       >
-        <span className="truncate">{current ? `→ ${current.name}` : "Sparkonto wählen"}</span>
+        <span className="truncate">
+          {current ? `→ ${current.name}` : "Sparkonto wählen"}
+        </span>
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title={`Wohin geht „${label}“?`}>
-        <p className="mx-1 text-callout text-muted">Gilt für diesen Monat, alle späteren und die Vorlage.</p>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`Wohin geht „${label}“?`}
+      >
+        <p className="mx-1 text-callout text-muted">
+          Gilt für diesen Monat, alle späteren und die Vorlage.
+        </p>
         <ul className="mt-3">
           {options.map((o) => {
             const on = o.id === (current?.id ?? null);
             return (
-              <li key={o.id ?? "none"} className="border-b border-line last:border-0">
+              <li
+                key={o.id ?? "none"}
+                className="border-b border-line last:border-0"
+              >
                 <button
                   type="button"
                   aria-pressed={on}
                   disabled={pending}
                   onClick={() => choose(o.id)}
-                  className={cx("flex min-h-14 w-full min-w-0 items-center gap-3 px-1 text-left", focusRing)}
+                  className={cx(
+                    "flex min-h-14 w-full min-w-0 items-center gap-3 px-1 text-left",
+                    focusRing,
+                  )}
                 >
                   {o.account ? (
                     <SavingsTypeIcon type={o.account.type} />
                   ) : (
-                    <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-sunken text-muted">
+                    <span
+                      aria-hidden
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-sunken text-muted"
+                    >
                       –
                     </span>
                   )}
-                  <span className="min-w-0 flex-1 truncate text-body font-semibold">{o.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-body font-semibold">
+                    {o.name}
+                  </span>
                   {on && <IconCheck className="h-5 w-5 shrink-0 text-accent" />}
                 </button>
               </li>
