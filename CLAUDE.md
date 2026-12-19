@@ -445,6 +445,9 @@ pick A + C)**
   not copied by `buildCopy`; `setEntryMarkedPaid`). `loadMonthView` then
   counts `paid` = max(linked, amount) (`effectivePaid`), so status, „Noch
   offen“ and Start's overdue names follow; totals and the chain don't change.
+  `EntryView.linked` keeps the real linked money: `countedIncome` counts
+  each income entry with max(plan, linked), so ticking a missing salary
+  only hides „noch nicht da“ and never lowers the income (S1, 2026-12-19).
   Text „von Hand abgehakt“; tap again removes it. Paid by the bank = not
   tappable. The status line under the name now opens the due-day / „Wie
   oft?“ sheet (`EntryStatusText`); without bank data the icon still does.

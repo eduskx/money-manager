@@ -139,6 +139,23 @@ describe("countedIncome", () => {
     ).toEqual({ counted: 10, missing: 0 });
   });
 
+  it("never lowers the income when a missing salary is ticked by hand", () => {
+    // Ticked: paid = plan, but no booking is linked yet.
+    expect(countedIncome([{ amount: 2422, paid: 2422, linked: 0 }], 0)).toEqual({
+      counted: 2422,
+      missing: 0,
+    });
+  });
+
+  it("counts a ticked entry with the larger of plan and linked money", () => {
+    expect(
+      countedIncome([{ amount: 2422, paid: 2500, linked: 2500 }], 2500),
+    ).toEqual({ counted: 2500, missing: 0 });
+    expect(
+      countedIncome([{ amount: 2422, paid: 2422, linked: 2000 }], 2000),
+    ).toEqual({ counted: 2422, missing: 0 });
+  });
+
   it("is the actual income when there are no entries", () => {
     expect(countedIncome([], 123.45)).toEqual({ counted: 123.45, missing: 0 });
   });
