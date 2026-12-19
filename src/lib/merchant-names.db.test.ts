@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { confirmMerchantName, setMerchantName } from "@/lib/merchant-name-actions";
+import { confirmMerchantName, confirmMerchantNames, setMerchantName } from "@/lib/merchant-name-actions";
 import { countMerchantNames, loadMerchants } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
 import { searchTransactions } from "@/lib/transaction-search";
@@ -128,6 +128,25 @@ describe("own merchant names", () => {
     expect(await setMerchantName("aldi", "Aldi")).toEqual({ ok: false }); // no such booking
     expect(await setMerchantName("rewe", "x".repeat(41))).toEqual({ ok: false });
     expect(await prisma.merchantName.count()).toBe(0);
+  });
+
+  it("checks several merchants at once and keeps own names", async () => {
+    await tx(home.id, "REWE SAGT DANKE 4711");
+    await tx(home.id, "ALDI SUED 123");
+    await tx(home.id, "DM DROGERIE MARKT");
+    session.userId = vera.id; // VIEWER
+    expect(await confirmMerchantNames(["rewe"])).toBe(0);
+    session.userId = anna.id;
+    const keys = (await loadMerchants(home.id)).map((m) => m.key);
+    const dm = (await loadMerchants(home.id)).find((m) => m.bankName.startsWith("DM"));
+    expect((await setMerchantName(dm!.key, "dm")).ok).toBe(true);
+
+    // Unknown keys and duplicates are skipped, the own name stays.
+    expect(await confirmMerchantNames([...keys, keys[0], "lidl"])).toBe(2);
+    const after = await loadMerchants(home.id);
+    expect(after.every((m) => m.checked)).toBe(true);
+    expect(after.find((m) => m.own)?.name).toBe("dm");
+    expect(await confirmMerchantNames([])).toBe(0);
   });
 
   it("checks a merchant with \"Passt so\" without renaming it", async () => {

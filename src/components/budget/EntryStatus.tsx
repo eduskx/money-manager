@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useOptimistic, useState, useTransition } from "react";
 
-import { setEntryDueDay, setEntryRecurrence } from "@/lib/actions";
+import { setEntryDueDay, setEntryMarkedPaid, setEntryRecurrence } from "@/lib/actions";
 import {
   entryStatusView,
   type EntryTracking,
@@ -41,6 +42,7 @@ export type StatusEntry = {
   dueMonth: number | null;
   matchKey: string | null;
   paid: number;
+  markedPaid: boolean;
 };
 
 /** The round mark itself: filled check = paid, ! = overdue, half = partly paid. */
@@ -77,16 +79,46 @@ function StatusMark({ kind }: { kind: StatusKind }) {
   }
 }
 
+type MarkedPaid = { shown: StatusEntry; toggle: () => void };
+
+/**
+ * Ticking an entry as paid by hand, shown at once (optimistic) until the
+ * server answers. One per row, shared by the icon and the status line.
+ */
+export function useMarkedPaid(entry: StatusEntry): MarkedPaid {
+  const router = useRouter();
+  const [marked, setMarked] = useOptimistic(entry.markedPaid);
+  const [, startTransition] = useTransition();
+  const shown =
+    marked === entry.markedPaid ? entry : { ...entry, markedPaid: marked, paid: marked ? entry.amount : 0 };
+  return {
+    shown,
+    toggle: () =>
+      startTransition(async () => {
+        const next = !entry.markedPaid;
+        setMarked(next);
+        await setEntryMarkedPaid(entry.id, next);
+        // An open sheet keeps its props; fetch the month again so the
+        // "Noch offen" line follows too.
+        router.refresh();
+      }),
+  };
+}
+
 /**
  * Paid / open status of a plan entry as an icon left of its name (Edu's pick
- * 2026-12-18, replaces the pill). A tap opens the due-day picker, where the
- * day is set for this item in every month from here on.
+ * 2026-12-18, replaces the pill). With bank data a tap ticks the entry as
+ * paid by hand, or takes the tick back (Edu, 2026-12-19): for a booking the
+ * app did not link. Paid by the bank stays paid. Without bank data (and for
+ * items not due) the tap opens the due-day sheet, which the status line under
+ * the name opens too (`EntryStatusText`).
  */
 export function EntryStatusIcon({
   entry,
   tracking,
   recurring = false,
   notDue = false,
+  tick,
 }: {
   entry: StatusEntry;
   tracking: EntryTracking;
@@ -94,21 +126,38 @@ export function EntryStatusIcon({
   recurring?: boolean;
   /** Not due this month: an empty ring, no paid / open status. */
   notDue?: boolean;
+  /** Shared tick state, so the status line follows at once (`useMarkedPaid`). */
+  tick?: MarkedPaid;
 }) {
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const own = useMarkedPaid(entry);
+  const { shown, toggle } = tick ?? own;
   const view = notDue
     ? { kind: "open" as const, text: "diesen Monat nicht fällig" }
-    : entryStatusView(entry, tracking);
+    : entryStatusView(shown, tracking);
+  const box = "grid h-11 w-11 shrink-0 place-items-center rounded-full";
 
-  function choose(day: number | null) {
-    const fd = new FormData();
-    fd.set("id", entry.id);
-    fd.set("day", day === null ? "" : String(day));
-    startTransition(async () => {
-      await setEntryDueDay(fd);
-      setOpen(false);
-    });
+  if (!notDue && tracking?.active) {
+    // Paid by linked bookings: nothing to tick.
+    if (view.kind === "paid" && !shown.markedPaid) {
+      return (
+        <span role="img" aria-label={`${entry.label}: ${view.text}`} className={box}>
+          <StatusMark kind="paid" />
+        </span>
+      );
+    }
+    const next = !shown.markedPaid;
+    return (
+      <button
+        type="button"
+        aria-pressed={shown.markedPaid}
+        onClick={toggle}
+        aria-label={`${entry.label}: ${view.text}. ${next ? "Als bezahlt abhaken" : "Haken entfernen"}`}
+        className={cx(box, "transition-transform duration-(--motion-fast) active:scale-90", focusRing)}
+      >
+        <StatusMark kind={view.kind} />
+      </button>
+    );
   }
 
   return (
@@ -117,78 +166,99 @@ export function EntryStatusIcon({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${entry.label}: ${view.text}. Termin festlegen`}
-        className={cx(
-          "grid h-11 w-11 shrink-0 place-items-center rounded-full",
-          focusRing,
-        )}
+        className={cx(box, focusRing)}
       >
         <StatusMark kind={view.kind} />
       </button>
-
-      {recurring ? (
-        <RecurrenceSheet
-          open={open}
-          onClose={() => setOpen(false)}
-          entry={entry}
-          month={tracking?.month.month ?? null}
-        />
-      ) : (
-      <Sheet open={open} onClose={() => setOpen(false)} title={entry.label}>
-        <p className="mx-1 text-callout text-muted">
-          An welchem Tag wird der Eintrag jeden Monat fällig?
-        </p>
-        <div
-          role="group"
-          aria-label="Tag im Monat"
-          className="mt-3 grid grid-cols-7 gap-1.5"
-        >
-          {DAYS.map((day) => {
-            const on = entry.dueDay === day;
-            return (
-              <button
-                key={day}
-                type="button"
-                aria-pressed={on}
-                disabled={pending}
-                onClick={() => choose(day)}
-                className={cx(
-                  "h-11 rounded-field text-callout font-semibold tabular-nums transition-colors duration-(--motion-fast)",
-                  on
-                    ? "bg-accent text-on-accent"
-                    : "bg-sunken text-ink hover:bg-line",
-                  focusRing,
-                )}
-              >
-                {day}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mx-1 mt-3 text-caption text-muted">
-          Gilt auch für den Standardplan und spätere Monate.
-        </p>
-        {entry.matchKey && (
-          <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
-            <div className="text-caption text-muted">Erkannt an</div>
-            <div className="text-body font-bold break-words uppercase">
-              {entry.matchKey}
-            </div>
-          </div>
-        )}
-        {entry.dueDay !== null && (
-          <Button
-            variant="outline"
-            block
-            className="mt-4"
-            disabled={pending}
-            onClick={() => choose(null)}
-          >
-            Kein fester Termin
-          </Button>
-        )}
-      </Sheet>
-      )}
+      <DueSheet open={open} onClose={() => setOpen(false)} entry={entry} tracking={tracking} recurring={recurring} />
     </>
+  );
+}
+
+/** The due day (or, for Fixkosten, "Wie oft?") of an entry. */
+function DueSheet({
+  open,
+  onClose,
+  entry,
+  tracking,
+  recurring,
+}: {
+  open: boolean;
+  onClose: () => void;
+  entry: StatusEntry;
+  tracking: EntryTracking;
+  recurring: boolean;
+}) {
+  const [pending, startTransition] = useTransition();
+
+  function choose(day: number | null) {
+    const fd = new FormData();
+    fd.set("id", entry.id);
+    fd.set("day", day === null ? "" : String(day));
+    startTransition(async () => {
+      await setEntryDueDay(fd);
+      onClose();
+    });
+  }
+
+  if (recurring) {
+    return <RecurrenceSheet open={open} onClose={onClose} entry={entry} month={tracking?.month.month ?? null} />;
+  }
+  return (
+    <Sheet open={open} onClose={onClose} title={entry.label}>
+      <p className="mx-1 text-callout text-muted">
+        An welchem Tag wird der Eintrag jeden Monat fällig?
+      </p>
+      <div
+        role="group"
+        aria-label="Tag im Monat"
+        className="mt-3 grid grid-cols-7 gap-1.5"
+      >
+        {DAYS.map((day) => {
+          const on = entry.dueDay === day;
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={on}
+              disabled={pending}
+              onClick={() => choose(day)}
+              className={cx(
+                "h-11 rounded-field text-callout font-semibold tabular-nums transition-colors duration-(--motion-fast)",
+                on
+                  ? "bg-accent text-on-accent"
+                  : "bg-sunken text-ink hover:bg-line",
+                focusRing,
+              )}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mx-1 mt-3 text-caption text-muted">
+        Gilt auch für den Standardplan und spätere Monate.
+      </p>
+      {entry.matchKey && (
+        <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
+          <div className="text-caption text-muted">Erkannt an</div>
+          <div className="text-body font-bold break-words uppercase">
+            {entry.matchKey}
+          </div>
+        </div>
+      )}
+      {entry.dueDay !== null && (
+        <Button
+          variant="outline"
+          block
+          className="mt-4"
+          disabled={pending}
+          onClick={() => choose(null)}
+        >
+          Kein fester Termin
+        </Button>
+      )}
+    </Sheet>
   );
 }
 
@@ -389,15 +459,30 @@ function RecurrenceSheet({
 export function EntryStatusText({
   entry,
   tracking,
+  recurring = false,
 }: {
   entry: StatusEntry;
   tracking: EntryTracking;
+  recurring?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const view = entryStatusView(entry, tracking);
   return (
-    <span className={cx("text-caption", TEXT_TONE[view.tone])}>
-      {view.text}
-    </span>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${view.text}. ${recurring ? "Wie oft und wann fällig" : "Termin festlegen"}`}
+        className={cx(
+          "-mx-1 inline-flex min-h-6 items-center rounded-full px-1 text-left text-caption hover:underline",
+          TEXT_TONE[view.tone],
+          focusRing,
+        )}
+      >
+        {view.text}
+      </button>
+      <DueSheet open={open} onClose={() => setOpen(false)} entry={entry} tracking={tracking} recurring={recurring} />
+    </>
   );
 }
 

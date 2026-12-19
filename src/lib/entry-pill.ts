@@ -27,6 +27,8 @@ type StatusEntry = {
   paid: number;
   repeatMonths?: number | null;
   dueMonth?: number | null;
+  /** Ticked as paid by hand. */
+  markedPaid?: boolean;
 };
 
 export function entryStatusView(entry: StatusEntry, tracking: EntryTracking): EntryStatusView {
@@ -42,7 +44,11 @@ export function entryStatusView(entry: StatusEntry, tracking: EntryTracking): En
   const today = new Date(`${tracking.today}T00:00:00Z`);
   switch (entryStatus(entry, entry.paid, tracking.month, today)) {
     case "paid":
-      return { kind: "paid", text: income ? "eingegangen" : "bezahlt", tone: "positive" };
+      return {
+        kind: "paid",
+        text: entry.markedPaid ? "von Hand abgehakt" : income ? "eingegangen" : "bezahlt",
+        tone: "positive",
+      };
     case "overdue":
       return {
         kind: "overdue",

@@ -278,6 +278,10 @@ model Entry {
   // One calendar month (1..12) the item is due in; with repeatMonths it gives
   // every due month (repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov).
   dueMonth     Int?
+  // Ticked as paid by hand (tap on the status icon) for this month only,
+  // when the booking arrived but was not linked. Shown as paid; never copied
+  // to other months, never changes a total.
+  markedPaid   Boolean  @default(false)
   // Merchant key (merchantKey()) of the booking that pays this item,
   // learned from the first linked transaction and copied from the Vorlage.
   matchKey     String?

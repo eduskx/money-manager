@@ -6,7 +6,7 @@ import type { EntryView } from "@/lib/month";
 import { nextDueText, repeatBadge } from "@/lib/recurrence";
 import { EntryRow } from "@/components/EntryRow";
 
-import { EntryStatusIcon, EntryStatusText, OpenTotalLine } from "./EntryStatus";
+import { EntryStatusIcon, EntryStatusText, OpenTotalLine, useMarkedPaid } from "./EntryStatus";
 
 /** "jährlich" / "alle 3 Monate" next to a Fixkosten item that is not monthly. */
 function RepeatBadge({ entry }: { entry: EntryView }) {
@@ -43,24 +43,41 @@ export function EntryList({
       {open !== null && open > 0 && <OpenTotalLine total={formatEuro(open)} />}
       <div className="space-y-0.5">
         {entries.map((e) => (
-          <EntryRow
-            key={e.id}
-            id={e.id}
-            label={e.label}
-            amount={e.amount}
-            formula={e.formula}
-            leading={<EntryStatusIcon entry={e} tracking={tracking} recurring={recurring} />}
-            status={
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {recurring && <RepeatBadge entry={e} />}
-                <EntryStatusText entry={e} tracking={tracking} />
-                {extra?.(e)}
-              </span>
-            }
-          />
+          <StatusEntryRow key={e.id} entry={e} tracking={tracking} extra={extra} recurring={recurring} />
         ))}
       </div>
     </div>
+  );
+}
+
+/** One entry with its status icon and line, sharing the tick by hand. */
+function StatusEntryRow({
+  entry: e,
+  tracking,
+  extra,
+  recurring,
+}: {
+  entry: EntryView;
+  tracking: EntryTracking;
+  extra?: (entry: EntryView) => ReactNode;
+  recurring: boolean;
+}) {
+  const tick = useMarkedPaid(e);
+  return (
+    <EntryRow
+      id={e.id}
+      label={e.label}
+      amount={e.amount}
+      formula={e.formula}
+      leading={<EntryStatusIcon entry={e} tracking={tracking} recurring={recurring} tick={tick} />}
+      status={
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {recurring && <RepeatBadge entry={e} />}
+          <EntryStatusText entry={tick.shown} tracking={tracking} recurring={recurring} />
+          {extra?.(e)}
+        </span>
+      }
+    />
   );
 }
 

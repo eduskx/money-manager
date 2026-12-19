@@ -118,3 +118,18 @@ export async function keepMerchantName(householdId: string, key: string): Promis
   });
   return true;
 }
+
+/**
+ * "Passt so" for several merchants at once (selection on the Händlernamen
+ * page). Unknown keys are skipped; a merchant that already has a row (own
+ * name or checked) keeps it. Returns how many were newly checked.
+ */
+export async function keepMerchantNames(householdId: string, keys: readonly string[]): Promise<number> {
+  const known = new Set((await loadMerchants(householdId)).map((m) => m.key));
+  const data = Array.from(new Set(keys))
+    .filter((key) => known.has(key))
+    .map((key) => ({ householdId, key, name: null }));
+  if (data.length === 0) return 0;
+  const { count } = await prisma.merchantName.createMany({ data, skipDuplicates: true });
+  return count;
+}
