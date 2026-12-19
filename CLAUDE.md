@@ -490,8 +490,9 @@ pick A + C)**
   `HeldIncomeNote` says when next month's money is there; the Budget head
   shows the same number. Past/future months and households without a
   balance keep `moneyLeft`. Start point/opening balance no longer matter
-  for the running month of a bank household. A row links to
-  `/dashboard/budget#spalte-<id>`, which opens that category's sheet.
+  for the running month of a bank household. A category row opens that
+  category's sheet right on Start (L4, `StartColumnRow` + `ColumnSheet`,
+  the same sheet the Budget tile opens); the Rücklagen row links to Budget.
 
 **Own merchant names** (Edu 2026-12-18, pick B: own page,
 `MerchantName`, `merchant-names.ts`, actions `merchant-name-actions.ts`,

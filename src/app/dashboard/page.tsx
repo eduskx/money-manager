@@ -126,7 +126,7 @@ export default async function StartPage({
         Übersicht {monthName.format(new Date(year, month - 1))} {year}
       </h1>
 
-      {!view || !comp ? (
+      {!budgetMonth || !view || !comp ? (
         <ReadOnlyScope readOnly={household.role === "VIEWER"}>
           <div className="mt-6">
             <EmptyMonthTile
@@ -138,6 +138,8 @@ export default async function StartPage({
         </ReadOnlyScope>
       ) : (
         <StartBody
+          monthId={budgetMonth.id}
+          readOnly={household.role === "VIEWER"}
           selected={selected}
           view={view}
           comp={comp}
@@ -166,6 +168,8 @@ type Comp = NonNullable<
  * of plan and actual, no projection. Without bank data everything is the plan.
  */
 function StartBody({
+  monthId,
+  readOnly,
   selected,
   view,
   comp,
@@ -176,6 +180,8 @@ function StartBody({
   freeAmountPeriod,
   now,
 }: {
+  monthId: string;
+  readOnly: boolean;
   selected: { year: number; month: number };
   view: View;
   comp: Comp;
@@ -225,6 +231,11 @@ function StartBody({
     month: monthInfo,
     today: new Date(`${berlinToday(now)}T00:00:00Z`),
   });
+  const columnOptions = view.columns.map((c) => ({
+    id: c.id,
+    name: c.name,
+    emoji: c.emoji,
+  }));
   const nextName = monthName.format(new Date(selected.year, selected.month));
   const budgetHref = `/dashboard/budget${monthQuery(selected)}`;
   const name = monthName.format(new Date(selected.year, selected.month - 1));
@@ -260,15 +271,30 @@ function StartBody({
             <span>{formatEuro(account.open)}</span>
           </h2>
         )}
-        <MoneyLeftRows
-          showOpen={account !== null}
-          rows={rows}
-          href={(row) =>
-            row.kind === "reserve"
-              ? budgetHref
-              : `${budgetHref}#spalte-${row.id}`
-          }
-        />
+        <ReadOnlyScope readOnly={readOnly}>
+          <MoneyLeftRows
+            showOpen={account !== null}
+            rows={rows}
+            href={(row) =>
+              row.kind === "reserve"
+                ? budgetHref
+                : `${budgetHref}#spalte-${row.id}`
+            }
+            sheet={(row) => {
+              const column = view.columns.find((c) => c.id === row.id);
+              if (row.kind === "reserve" || !column) return null;
+              return {
+                monthId,
+                column,
+                plan: columnPlan(column),
+                actual: actuals ? (actuals.byColumn[column.id] ?? 0) : undefined,
+                income: comp.income,
+                tracking: { month: selected, today: berlinToday(now), active },
+                columns: columnOptions,
+              };
+            }}
+          />
+        </ReadOnlyScope>
       </section>
     </div>
   );
