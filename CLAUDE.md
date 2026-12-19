@@ -853,7 +853,10 @@ kein `bg-gray-50`, kein `emerald`.
   nach unten ziehen schließt, `html:has(dialog[open])` sperrt den
   Hintergrund-Scroll; das Sheet fokussiert sich selbst, nie das erste Feld,
   damit die Handy-Tastatur nicht ungefragt aufspringt, also kein `autoFocus`;
-  mindestens 40 % hoch). `outline`-Knöpfe und die „Neu"-Kacheln sind
+  mindestens 40 % hoch; Griff + Titel sind sticky, schließen also auch
+  gescrollt; verschachtelte Sheets schließen einzeln, weil React `close`/
+  `cancel` an Vorfahren-Dialoge weiterreicht und `isOwnDialogEvent` das
+  filtert). `outline`-Knöpfe und die „Neu"-Kacheln sind
   seit 2026-12-18 gefüllt (`bg-ink/7`, kein Rand; Edu: dünne Ränder wirkten altmodisch), `TabBar`
   (schwebend). Neue Screens (ab Session 6) bauen NUR darauf auf.
 - **Tokens in `globals.css` (`@theme inline`)**: `font-ui` (Inter via

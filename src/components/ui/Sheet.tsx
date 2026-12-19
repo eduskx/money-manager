@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from "react";
 
 import { cx } from "./cx";
+import { isOwnDialogEvent } from "./sheet-events";
 
 type SheetProps = {
   open: boolean;
@@ -119,15 +120,20 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      onClose={onClose}
+      // A nested sheet's close/cancel reaches this handler too (React
+      // replays them up the component tree): only react to our own.
+      onClose={(e) => {
+        if (isOwnDialogEvent(e)) onClose();
+      }}
       onCancel={(e) => {
-        // Escape: let the parent decide by closing through state.
+        if (!isOwnDialogEvent(e)) return;
+        // Escape or Android back: let the parent decide by closing through state.
         e.preventDefault();
         onClose();
       }}
       onClick={(e) => {
         // The dialog element itself only receives clicks on the backdrop.
-        if (e.target === e.currentTarget) onClose();
+        if (isOwnDialogEvent(e)) onClose();
       }}
       className={cx(
         "fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-lg min-h-[40dvh] max-h-[90dvh] overflow-y-auto overscroll-contain",
@@ -138,13 +144,16 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, class
     >
       {/* Drag zone: the grab handle and the heading. touch-none keeps the
           browser from scrolling or refreshing while the finger pulls down.
-          Pointer only: keyboard and screen reader users close with Escape. */}
+          Pointer only: keyboard and screen reader users close with Escape.
+          Sticky, so a long sheet scrolls under it and the handle can close it
+          from anywhere, without scrolling back up first. flow-root keeps the
+          margins inside, so the band covers the gap below the handle too. */}
       <div
         onPointerDown={onDragStart}
         onPointerMove={onDragMove}
         onPointerUp={onDragEnd}
         onPointerCancel={onDragEnd}
-        className="-mx-5 -mt-2.5 cursor-grab touch-none select-none px-5 pt-2.5 active:cursor-grabbing"
+        className="sticky -top-2.5 z-10 flow-root -mx-5 -mt-2.5 cursor-grab touch-none select-none bg-surface px-5 pt-2.5 active:cursor-grabbing"
       >
         <div aria-hidden className="mx-auto mb-3.5 h-[5px] w-10 rounded-full bg-line" />
         <h2 id={titleId} className={cx("mx-1 mb-2.5 text-xl font-extrabold", hideTitle && "sr-only")}>
