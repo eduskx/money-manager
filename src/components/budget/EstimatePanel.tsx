@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 
 import { setColumnLimit } from "@/lib/actions";
 import { daysInMonth, daysLeftOf, expectedSpend } from "@/lib/estimate";
@@ -11,6 +11,9 @@ import { cx, focusRing } from "@/components/ui";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 const shortDate = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
+
+/** Pause after the last keystroke before the Richtwert is saved. */
+const SAVE_DELAY_MS = 700;
 
 function send(fields: Record<string, string>) {
   const fd = new FormData();
@@ -60,10 +63,44 @@ export function EstimatePanel({
     };
   }, [column.id, column.budgetLimit]);
 
+  // Saved shortly after typing stops, not only on blur: on phones the sheet
+  // often closes (drag, backdrop) without the field ever losing focus, and
+  // the typed Richtwert was lost (Edu, 2026-12-19).
+  const pending = useRef<{ raw: string; period: "week" | "month" } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function flush() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const next = pending.current;
+    pending.current = null;
+    if (next) void send({ id: column.id, limit: next.raw, period: next.period });
+  }
+
+  function change(next: string) {
+    setValue(next);
+    const raw = next.trim();
+    pending.current = raw && raw !== stored ? { raw, period: weekly ? "week" : "month" } : null;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = pending.current ? setTimeout(flush, SAVE_DELAY_MS) : null;
+  }
+
+  // Leaving the page (or the panel) with a value still waiting saves it.
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+  useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && flushRef.current();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      flushRef.current();
+    };
+  }, []);
+
   function save() {
-    const raw = value.trim();
-    if (!raw || raw === stored) return;
-    startTransition(() => send({ id: column.id, limit: raw, period: weekly ? "week" : "month" }));
+    if (pending.current) startTransition(flush);
   }
 
   const month = tracking?.month ?? null;
@@ -93,14 +130,14 @@ export function EstimatePanel({
             autoComplete="off"
             value={value}
             placeholder={placeholder}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => change(e.target.value)}
             onBlur={save}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
               if (e.key === "Enter") {
                 e.preventDefault();
                 e.currentTarget.blur();
               }
-              if (e.key === "Escape") setValue(stored);
+              if (e.key === "Escape") change(stored);
             }}
             className={cx(
               "h-11 w-28 rounded-field border-[1.5px] border-accent bg-surface pr-7 pl-7 text-right text-body font-bold text-ink tabular-nums",

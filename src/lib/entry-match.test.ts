@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dueDate,
   entryStatus,
+  mayLearnKey,
   openAmount,
   pickEntry,
   type EntryCandidate,
@@ -69,6 +70,24 @@ describe("pickEntry", () => {
     expect(pickEntry({ ...back, amount: 40 }, [buffer, xmas], new Map([["p", 100]]))?.entry.id).toBe("p");
   });
 
+  it("lets an open entry with the exact amount win over the merchant's entry", () => {
+    const rewe = entry({ id: "r", label: "Rewe", amount: 42.07, matchKey: "rewe prerower" });
+    const week = entry({ id: "w", label: "Woche 1", amount: 104.26 });
+    const tx = { key: "rewe prerower", counterparty: "REWE SAGT DANKE", purpose: "Girokartenumsatz" };
+    expect(pickEntry({ ...tx, amount: -104.26 }, [rewe, week], none)).toEqual({ entry: week, by: "amount" });
+    // Any other amount stays with the merchant's entry.
+    expect(pickEntry({ ...tx, amount: -17.9 }, [rewe, week], none)).toEqual({ entry: rewe, by: "key" });
+    // The merchant's entry fits to the cent itself: it keeps the booking.
+    const same = entry({ id: "s", label: "Wocheneinkauf", amount: 42.07 });
+    expect(pickEntry({ ...tx, amount: -42.07 }, [rewe, same], none)?.entry.id).toBe("r");
+  });
+
+  it("links an entry by its name even when it learned another merchant", () => {
+    const dm = entry({ id: "d", label: "dm", amount: 25.45, matchKey: "amazon payments" });
+    const tx = { key: "dm drogerie", counterparty: "DM Drogerie/Prerower Platz 1", purpose: "Girokartenumsatz", amount: -25.45 };
+    expect(pickEntry(tx, [dm], none)).toEqual({ entry: dm, by: "label" });
+  });
+
   it("matches income only with income entries", () => {
     const salary = entry({ id: "s", section: "INCOME", columnId: null, label: "Gehalt", amount: 2800 });
     const tx = { key: "firma", counterparty: "Firma", purpose: "Gehalt", amount: 2812 };
@@ -101,5 +120,20 @@ describe("pickEntry income tolerance", () => {
     const tx = { key: "firma", counterparty: "Firma", purpose: "Lohn", amount: 2812 };
     expect(pickEntry(tx, [salary], new Map())).toEqual({ entry: salary, by: "amount" });
     expect(pickEntry({ ...tx, amount: 3200 }, [salary], new Map())).toBeNull();
+  });
+});
+
+describe("mayLearnKey", () => {
+  it("learns from a name match, and from an amount only for bills and income", () => {
+    const oneOff = entry({ id: "d", label: "dm", amount: 25.45 });
+    const bill = entry({ id: "m", label: "Miete", amount: 850, dueDay: 1 });
+    const salary = entry({ id: "s", section: "INCOME", columnId: null, label: "Gehalt", amount: 2800 });
+    expect(mayLearnKey(oneOff, "label", false)).toBe(true);
+    expect(mayLearnKey(oneOff, "amount", true)).toBe(false);
+    expect(mayLearnKey(bill, "amount", true)).toBe(true);
+    expect(mayLearnKey(salary, "amount", true)).toBe(true);
+    // An automatic amount guess never teaches anything.
+    expect(mayLearnKey(bill, "amount", false)).toBe(false);
+    expect(mayLearnKey(bill, "key", true)).toBe(false);
   });
 });

@@ -99,7 +99,16 @@ export function pickEntry(
 
   const byKey = tx.key ? pool.filter((e) => e.matchKey === tx.key) : [];
   if (byKey.length > 0) {
-    if (byKey.some(isOpen)) return { entry: firstOpen(byKey), by: "key" };
+    const keyed = firstOpen(byKey);
+    // A merchant's entry must not swallow a booking that another open entry
+    // names or matches to the cent ("Woche 1" 104,26 € next to "Rewe"
+    // 42,07 €, both paid at Rewe), unless the keyed entry fits it exactly too.
+    if (isOpen(keyed) && cents(keyed.amount) !== cents(tx.amount)) {
+      const others = pool.filter((e) => !byKey.includes(e) && isOpen(e));
+      const exact = exactAmountMatches(tx, others);
+      if (exact.length === 1) return { entry: exact[0], by: "amount" };
+    }
+    if (byKey.some(isOpen)) return { entry: keyed, by: "key" };
     // Every entry of this merchant is paid: a second booking from the same
     // sender is often another entry (the employer's expense refund next to
     // the salary, money back from the Tagesgeld for "Weihnachten" next to
@@ -117,7 +126,10 @@ function byTextOrAmount(
   choose: (list: EntryCandidate[]) => EntryCandidate = (list) => list[0],
 ): EntryPick | null {
   const text = [...words(tx.counterparty), ...words(tx.purpose)];
-  const byLabel = pool.filter((e) => !e.matchKey && labelMatches(e.label, text));
+  // An entry that learned another merchant still counts when its own name
+  // is in the booking: a key learned by mistake ("dm" that once learned
+  // "amazon payments") must not keep the real dm booking away from it.
+  const byLabel = pool.filter((e) => (!e.matchKey || e.matchKey !== tx.key) && labelMatches(e.label, text));
   if (byLabel.length > 0) return { entry: choose(byLabel), by: "label" };
 
   if (Math.abs(tx.amount) < MIN_AMOUNT_LINK) return null;
@@ -128,6 +140,23 @@ function byTextOrAmount(
       : cents(e.amount) === cents(tx.amount);
   const byAmount = pool.filter((e) => !e.matchKey && fits(e));
   return byAmount.length === 1 ? { entry: byAmount[0], by: "amount" } : null;
+}
+
+/** Unkeyed spending entries with exactly this amount (from 10 €). Never income. */
+function exactAmountMatches(tx: TxFacts, pool: readonly EntryCandidate[]): EntryCandidate[] {
+  if (tx.amount > 0 || Math.abs(tx.amount) < MIN_AMOUNT_LINK) return [];
+  return pool.filter((e) => !e.matchKey && cents(e.amount) === cents(tx.amount));
+}
+
+/**
+ * May an entry learn the merchant of a booking it was linked to? A name
+ * match is sure. An amount match only for bills (a due day) and income: a
+ * one-off "dm" 25,45 € that happens to equal an Amazon order must not learn
+ * "amazon" and then attract every Amazon booking.
+ */
+export function mayLearnKey(entry: EntryCandidate, by: EntryPick["by"], manual: boolean): boolean {
+  if (by === "label") return true;
+  return by === "amount" && manual && (entry.section === "INCOME" || entry.dueDay !== null);
 }
 
 export type EntryStatus = "paid" | "partial" | "open" | "overdue";

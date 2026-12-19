@@ -423,9 +423,12 @@ pick A + C)**
   oldest first, by learned key (`Entry.matchKey`), label, else the one entry
   with this exact amount (from 10 €; income ±10 %). The first still-open
   entry wins; when every entry of the key is paid, an open entry that names
-  or fits the booking wins (employer's expense refund next to the salary). An entry learns the merchant key from a label match or a manual/rule
-  assignment (never from a plan amount guess), and so does the Vorlage entry
-  of the same name. `buildCopy` copies `dueDay` + `matchKey`.
+  or fits the booking wins (employer's expense refund next to the salary). Another open entry with the exact amount beats a keyed entry of a
+  different amount ("Woche 1" 104,26 next to "Rewe"); an entry whose name
+  is in the booking links even if it learned another key. An entry learns
+  the merchant key from a label match, or from a manual/rule amount match
+  only for bills (due day) and income (`mayLearnKey`), never from a plan
+  amount guess, and so does the Vorlage entry of the same name. `buildCopy` copies `dueDay` + `matchKey`.
 - `Entry.dueDay` (1..31, clamped) only drives the status (overdue, "fällig am").
 - **Strict calendar month** (Edu, 2026-12-18, replaced the earlier month-end
   shifts): every booking counts for the month it is DATED in (1st..last day),
