@@ -135,6 +135,7 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
       amount: true,
       autoReason: true,
       entryId: true,
+      entryManual: true,
     },
     orderBy: [{ bookingDate: "asc" }, { createdAt: "asc" }],
   });
@@ -159,7 +160,21 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
   const idsByEntry = new Map<string, string[]>();
   const unlink: string[] = [];
   const learned = new Map<string, { key: string; label: string; section: EntryCandidate["section"] }>();
+
+  // Links a person chose stay while the booking sits in the entry's place,
+  // and they count first: an automatic pick must see that entry as paid.
+  const manualIds = new Set<string>();
   for (const r of rows) {
+    if (!r.entryManual || !r.entryId) continue;
+    const place = `${r.monthId}|${r.section}|${r.columnId ?? ""}`;
+    const entry = byPlace.get(place)?.find((e) => e.id === r.entryId);
+    if (!entry) continue;
+    manualIds.add(r.id);
+    paid.set(entry.id, (paid.get(entry.id) ?? 0) + actualAmount(r.section!, Number(r.amount)));
+  }
+
+  for (const r of rows) {
+    if (manualIds.has(r.id)) continue;
     const place = `${r.monthId}|${r.section}|${r.columnId ?? ""}`;
     const key = merchantKey(r.counterparty, r.purpose);
     const amount = Number(r.amount);
@@ -183,6 +198,12 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
     }
   }
 
+  // A manual link that no longer fits (moved, unassigned, entry gone) is
+  // an ordinary row again: the automatic pick above already handled it.
+  await db.transaction.updateMany({
+    where: { householdId, entryManual: true, id: { notIn: [...manualIds] } },
+    data: { entryManual: false },
+  });
   // Links of rows that left the assigned set (ignored, moved to the inbox).
   await db.transaction.updateMany({
     where: {

@@ -415,6 +415,9 @@ model Transaction {
   // Set automatically by linkEntries (src/lib/entry-links.ts).
   entryId String?
   entry   Entry?  @relation(fields: [entryId], references: [id], onDelete: SetNull)
+  // The link was chosen by a person ("Umsatz auswählen"): linkEntries keeps
+  // it as long as the booking stays in the entry's month, section and column.
+  entryManual Boolean @default(false)
 
   // The rule that assigned it, if any (shown as "automatisch zugeordnet").
   ruleId String?

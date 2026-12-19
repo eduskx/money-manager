@@ -452,6 +452,20 @@ pick A + C)**
   Text „von Hand abgehakt“; tap again removes it. Paid by the bank = not
   tappable. The status line under the name now opens the due-day / „Wie
   oft?“ sheet (`EntryStatusText`); without bank data the icon still does.
+- **Link by hand (S4, Edu's pick A, 2026-12-19, `entry-link-picker.ts`
+  pure, `entry-manual-link.ts` DB, actions `entry-link-actions.ts`, UI
+  `EntryLinkSection` in the due-day / „Wie oft?“ sheet, only with bank
+  data):** „Bezahlt durch“ lists the linked bookings, „Umsatz auswählen“
+  opens a picker (right direction, ~3 months before to 7 days after the
+  month, best fits first, search, multi-select). Linking assigns the booking
+  to the entry's month/section/column as a manual decision and sets
+  `Transaction.entryManual`: `linkEntries` keeps such a link (counted first)
+  while the booking stays in that place, else drops the mark. Income, due-day
+  and Fixkosten entries learn the sender (`mayLearnByHand`; entry, later
+  months, Standardplan), never „Woche 2“. A learned key now also places
+  inbox bookings in `matchPlan` (before label/amount). Toast undo restores
+  the old assignment and forgets the key; „Lösen“ sends the booking to the
+  inbox; „Künftig automatisch erkennen“ learns/forgets the key.
 - **Fixkosten (R3, Edu's pick A, 2026-12-19, `recurrence.ts` pure):**
   `ExpenseColumn.fixed` = the locked Fixkosten category (lock icon, always
   „Feste Beträge“, no Richtwert switch, can't be deleted; set for new plans,

@@ -16,6 +16,8 @@ export type PlanEntry = {
   section: AssignSection;
   /** Set for EXPENSE entries. */
   columnName: string | null;
+  /** The sender the entry learned (entry-links.ts, or linked by hand). */
+  matchKey?: string | null;
 };
 
 export type MatchInput = {
@@ -23,6 +25,8 @@ export type MatchInput = {
   purpose: string | null;
   /** Signed: negative = money out. */
   amount: number;
+  /** merchantKey() of the transaction, if any. */
+  key?: string | null;
 };
 
 /** Amount matches below this are too common (coffee, 9,99 € anything). */
@@ -74,7 +78,8 @@ const cents = (n: number) => Math.round(Math.abs(n) * 100);
 /**
  * Where the plan puts this transaction, or null when it is not sure.
  *
- * Money out: an EXPENSE or RUECKLAGE entry whose label appears in the
+ * An entry that learned this sender comes first (a salary from "Muster
+ * GmbH" that says neither "Gehalt" nor the planned amount). Then money out: an EXPENSE or RUECKLAGE entry whose label appears in the
  * counterparty or purpose, else the only entry with exactly this amount
  * (from 10 €; several entries are fine if they share the column). Money in: an INCOME entry by label, else the only planned
  * income within ±10 % (from 300 €). Two entries in different places → null.
@@ -84,6 +89,11 @@ export function matchPlan(tx: MatchInput, entries: readonly PlanEntry[]): RuleTa
   const incoming = tx.amount > 0;
   const pool = entries.filter((e) => (incoming ? e.section === "INCOME" : e.section !== "INCOME"));
   if (pool.length === 0) return null;
+
+  if (tx.key) {
+    const byKey = pool.filter((e) => e.matchKey === tx.key);
+    if (byKey.length > 0) return unique(byKey);
+  }
 
   const text = [...words(tx.counterparty), ...words(tx.purpose)];
   const byLabel = pool.filter((e) => labelMatches(e.label, text));

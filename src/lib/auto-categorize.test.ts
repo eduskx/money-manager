@@ -114,3 +114,16 @@ describe("planStart", () => {
     ).toBe("2026-03-01T00:00:00.000Z");
   });
 });
+
+describe("matchPlan with a learned sender", () => {
+  it("places a booking by the sender an entry learned, before label and amount", () => {
+    const plan = [
+      { label: "Gehalt", amount: 2365.77, section: "INCOME" as const, columnName: null, matchKey: "muster moebel" },
+    ];
+    expect(matchPlan({ counterparty: "Muster Moebel GmbH", purpose: "Lohn", amount: 1800, key: "muster moebel" }, plan)).toEqual({
+      ignore: false,
+      section: "INCOME",
+    });
+    expect(matchPlan({ counterparty: "Andere GmbH", purpose: "Lohn", amount: 1800, key: "andere" }, plan)).toBeNull();
+  });
+});
