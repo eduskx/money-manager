@@ -18,8 +18,8 @@ import {
 } from "@/lib/month";
 import { daysLeftInMonth, monthQuery, parseMonthParams } from "@/lib/month-params";
 import { hasTransactions, loadInbox, loadMonthActuals } from "@/lib/transactions";
-import { monthForecast } from "@/lib/forecast";
-import { daysInMonth, expectedSpend } from "@/lib/estimate";
+import { moneyLeft } from "@/lib/forecast";
+import { daysInMonth } from "@/lib/estimate";
 import { freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
 import { berlinToday } from "@/lib/entry-pill";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
@@ -122,9 +122,9 @@ type Comp = NonNullable<ReturnType<Awaited<ReturnType<typeof loadMonthChain>>["g
 /**
  * The month at a glance (Edu's pick, 2026-12-18): what REALLY stays this
  * month in the hero card, then one row per category and the Rücklagen with
- * what each takes. Fixed categories count the larger of plan and actual,
- * Richtwerte what was spent plus the Richtwert for the days left
- * (expectedSpend). Without bank data everything is the plan.
+ * what each takes. The hero is `moneyLeft`, the same number as the Budget
+ * head (Edu, 2026-12-19): every category, Richtwerte too, counts the larger
+ * of plan and actual, no projection. Without bank data everything is the plan.
  */
 function StartBody({
   selected,
@@ -152,20 +152,16 @@ function StartBody({
     plan: columnPlan(c),
     actual: actuals?.byColumn[c.id] ?? 0,
   }));
-  const forecast = monthForecast({
+  const left = moneyLeft({
     carry: comp.carry,
-    planIncome: comp.income - comp.carry,
+    incomeEntries: view.income,
     actualIncome: actuals?.income ?? 0,
-    columns: columns.map((c) => ({
-      plan: c.plan,
-      actual: c.actual,
-      expected: c.budgetLimit !== null ? expectedSpend(c, c.actual, monthInfo) : undefined,
-    })),
+    columns,
     planRuecklagen: comp.ruecklagen,
     actualRuecklagen: actuals?.ruecklagen ?? 0,
   });
-  const free = active ? forecast.free : comp.restbetrag;
-  const income = active ? forecast.expectedIncome : comp.income;
+  const free = active ? left.free : comp.restbetrag;
+  const income = active ? left.income : comp.income;
   const rows = startRows({
     columns,
     reserves: { plan: comp.ruecklagen, actual: actuals?.ruecklagen ?? 0 },

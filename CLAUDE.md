@@ -291,8 +291,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   set): about X € per month, or per week (`estimateWeekly`; `budgetLimit`
   then = weekly × days / 7 of that month, recomputed by `buildCopy`). Saldo
   and chain only ever see `budgetLimit`.
-- Running month forecast: spent so far + Richtwert per day × days left
-  (today included), never below spent (`expectedSpend`). Past months: spent.
+- `expectedSpend` (spent so far + Richtwert per day × days left) only
+  feeds the month projection in the category sheet. Start and the Budget
+  head take the Richtwert in full, never projected (Edu, 2026-12-19).
 - `estimateAuto`: `refreshAutoEstimates` (last step of `categorizeInbox`,
   and when switched on) sets the Richtwert of the running month, later months
   and the Standardplan to the average of the category's last 8 complete
@@ -460,8 +461,10 @@ pick A + C)**
   Profil > "Muster der Karte"; per day/week, one bar Fix · Richtwerte ·
   Rücklagen · frei, "x % übrig"), the inbox row, then `MoneyLeftRows`: one row
   per category + Rücklagen (`start-rows.ts`). Fixed = max(plan, actual),
-  "x € offen · Internet überfällig"; Richtwert = `expectedSpend`. Hero number
-  = `monthForecast` with `expected` per Richtwert column. Without bank data
+  "x € offen · Internet überfällig"; Richtwert = max(Richtwert, actual).
+  **Hero number = Budget head = `moneyLeft`** (`forecast.ts`, Edu
+  2026-12-19): carry + `countedIncome` − Σ max(plan, actual) per category −
+  max(plan, actual) Rücklagen. No projection; overruns lower it. Without bank data
   everything is the plan ("Laut Plan übrig"). A row links to
   `/dashboard/budget#spalte-<id>`, which opens that category's sheet.
 
@@ -623,8 +626,9 @@ so CSV import and bank sync both get it.
 ## Wording (simplify S1, Edu 2026-12-17)
 
 One name per number, no spreadsheet words in the UI:
-- Start ring = **„noch frei"** (forecast). Budget head = **„Laut Plan übrig"**
-  (plan rest, legend „übrig"), one number only; „Ist bisher" and the
+- Start ring = **„noch frei"** (forecast). Budget head = **„Übrig"** in real
+  months (= the Start hero, `moneyLeft`), **„Laut Plan übrig"** in the
+  Vorlage, one number only; „Ist bisher" and the
   „bleibt frei" pill are gone. Savings account: „ohne Rücklagen" (never
   „frei verfügbar").
 - Expense columns are **„Kategorien"** in the UI (code keeps `ExpenseColumn`),

@@ -11,19 +11,19 @@ const SEGMENT_CLASS = {
 } as const;
 
 /**
- * What stays by plan, slim and without a filled tile (Budget variant B): the
- * amount and one bar that splits the income into Ausgaben, Rücklagen and what
- * is left. Deliberately one number only: the actual amounts live in the tiles
- * below, and Start shows the forecast ("Noch frei").
+ * What is left, slim and without a filled tile (Budget variant B): the amount
+ * and one bar that splits the income into Ausgaben, Rücklagen and what is
+ * left. In a real month it is the same number as the Start hero; the
+ * template shows the plan.
  */
 export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
-  const { saldo, over, split } = summary;
+  const { saldo, planOnly, over, split } = summary;
   const spoken = split.map((s) => `${s.label} ${formatEuro(s.amount)}`).join(", ");
 
   return (
     <section aria-labelledby="saldo-heading" className="min-w-0 px-1">
       <h2 id="saldo-heading" className="text-[13px] text-muted">
-        {over ? "Laut Plan zu viel verplant" : "Laut Plan übrig"}
+        {planOnly ? (over ? "Laut Plan zu viel verplant" : "Laut Plan übrig") : over ? "Über dem Budget" : "Übrig"}
       </h2>
       <p
         className={cx(
@@ -34,7 +34,7 @@ export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
         {formatEuro(over ? -saldo : saldo)}
       </p>
 
-      <div role="img" aria-label={`Aufteilung der Einnahmen laut Plan: ${spoken}`} className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+      <div role="img" aria-label={`Aufteilung der Einnahmen${planOnly ? " laut Plan" : ""}: ${spoken}`} className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {split.map((s) =>
           s.percent > 0 ? (
             <span key={s.key} className={cx("block h-full", SEGMENT_CLASS[s.key])} style={{ width: `${s.percent}%` }} />

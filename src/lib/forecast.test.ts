@@ -1,52 +1,52 @@
 import { describe, expect, it } from "vitest";
 
-import { dueItems, monthForecast } from "./forecast";
+import { dueItems, moneyLeft } from "./forecast";
 
-describe("monthForecast", () => {
-  const base = { carry: 200, planIncome: 2800, planRuecklagen: 400 };
+describe("moneyLeft", () => {
+  const base = { carry: 200, incomeEntries: [{ amount: 2800, paid: 0 }], planRuecklagen: 400 };
 
   it("equals the plan rest before anything happened", () => {
-    const f = monthForecast({ ...base, actualIncome: 0, actualRuecklagen: 0, columns: [{ plan: 1500, actual: 0 }] });
-    expect(f).toMatchObject({ expectedIncome: 3000, open: 1900, committed: 1900, free: 1100, received: 200 });
+    const m = moneyLeft({ ...base, actualIncome: 0, actualRuecklagen: 0, columns: [{ plan: 1500, actual: 0 }] });
+    expect(m).toEqual({ income: 3000, expenses: 1500, ruecklagen: 400, free: 1100 });
   });
 
   it("keeps overruns and counts more income than planned", () => {
-    const f = monthForecast({
+    const m = moneyLeft({
       ...base,
+      incomeEntries: [{ amount: 2800, paid: 2900 }],
       actualIncome: 2900,
       actualRuecklagen: 400,
       columns: [
         { plan: 1000, actual: 1200 }, // 200 over
-        { plan: 500, actual: 100 }, // 400 still open
+        { plan: 500, actual: 100 }, // still counts 500
       ],
     });
-    expect(f).toMatchObject({ expectedIncome: 3100, spent: 1300, open: 400, committed: 2100, free: 1000 });
-  });
-});
-
-describe("monthForecast with Richtwerte", () => {
-  it("uses the expected spend instead of the full plan", () => {
-    const f = monthForecast({
-      carry: 0,
-      planIncome: 2800,
-      actualIncome: 2800,
-      planRuecklagen: 0,
-      actualRuecklagen: 0,
-      columns: [{ plan: 400, actual: 240, expected: 420 }],
-    });
-    expect(f).toMatchObject({ spent: 240, open: 180, committed: 420, free: 2380 });
+    expect(m).toEqual({ income: 3100, expenses: 1700, ruecklagen: 400, free: 1000 });
   });
 
-  it("never expects less than was already spent", () => {
-    const f = monthForecast({
+  it("takes a Richtwert in full, without projecting the spending so far", () => {
+    // Edu's December: 400 € for groceries, 120 € spent in the first week.
+    const m = moneyLeft({
       carry: 0,
-      planIncome: 1000,
-      actualIncome: 1000,
+      incomeEntries: [{ amount: 2800, paid: 0 }],
+      actualIncome: 0,
       planRuecklagen: 0,
       actualRuecklagen: 0,
-      columns: [{ plan: 400, actual: 300, expected: 250 }],
+      columns: [{ plan: 400, actual: 120 }],
     });
-    expect(f).toMatchObject({ open: 0, committed: 300 });
+    expect(m.free).toBe(2400);
+  });
+
+  it("counts the planned salary before it arrives, plus money in without an entry", () => {
+    const m = moneyLeft({
+      carry: 0,
+      incomeEntries: [{ amount: 2365.77, paid: 0 }],
+      actualIncome: 50,
+      planRuecklagen: 0,
+      actualRuecklagen: 0,
+      columns: [],
+    });
+    expect(m.income).toBe(2415.77);
   });
 });
 

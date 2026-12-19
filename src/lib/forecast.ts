@@ -1,64 +1,63 @@
-// What really stays free in a month, and which plan items are still to pay.
-// Client-safe: no Prisma.
+// What is left of a month: ONE number for Start and Budget (Edu,
+// 2026-12-19). Client-safe: no Prisma.
 //
-// "Frei" used to be the plan rest. With bank data it is honest: money that
-// came in (or is still expected) minus what was spent and what the plan
-// still has to pay. Per column the larger of plan and actual counts: an
-// overrun stays an overrun, an unspent budget is still to be spent.
+// Income that counts (plan before the money arrives, then what came in)
+// minus, per category, the larger of plan and actual, minus the larger of
+// planned and transferred Rücklagen. No projection: a Richtwert of 400 €
+// takes 400 € until more than that was spent. Before any booking this is
+// the plan rest; overruns and extra income move it.
 
 import { entryStatus, openAmount, type EntryStatus, type YearMonth } from "@/lib/entry-match";
 
-export type ForecastInput = {
+/** An income entry as far as counting it needs: planned amount and linked money. */
+export type IncomeEntry = { amount: number; paid: number };
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Income that counts in a real month (Edu, 2026-12-19): planned income is the
+ * base of the month and counts before the money arrives. Per entry the larger
+ * of plan and actual counts, so a side income that came in early never hides
+ * a salary still missing. Money in without a plan entry counts as it is.
+ *
+ * `actualIncome` = all assigned money in (linked or not). Adding the open
+ * amount of each entry gives Σ max(plan, paid) + unlinked income.
+ */
+export function countedIncome(
+  entries: readonly IncomeEntry[],
+  actualIncome: number,
+): { counted: number; missing: number } {
+  const missing = entries.reduce((sum, e) => sum + openAmount(e, e.paid), 0);
+  return { counted: round(actualIncome + missing), missing: round(missing) };
+}
+
+export type MoneyLeftInput = {
   /** Carry from the previous month (already part of the chain). */
   carry: number;
-  /** Planned income without the carry. */
-  planIncome: number;
+  incomeEntries: readonly IncomeEntry[];
+  /** All assigned money in this month. */
   actualIncome: number;
-  /**
-   * `expected` = what the column will cost this month, for Richtwerte
-   * (spent so far + the Richtwert for the days left, `expectedSpend`).
-   * Without it the larger of plan and actual counts.
-   */
-  columns: readonly { plan: number; actual: number; expected?: number }[];
+  columns: readonly { plan: number; actual: number }[];
   planRuecklagen: number;
   actualRuecklagen: number;
 };
 
-export type Forecast = {
-  /** Carry + income that really came in. */
-  received: number;
-  /** Carry + the larger of planned and received income. */
-  expectedIncome: number;
-  /** Actual spending in the columns. */
-  spent: number;
-  /** What the plan still has to pay: columns and Rücklagen not reached yet. */
-  open: number;
-  /** Spent + open + Rücklagen: everything that leaves this month. */
-  committed: number;
-  /** expectedIncome − committed. Negative = over plan. */
+export type MoneyLeft = {
+  /** Carry + income that counts (`countedIncome`). */
+  income: number;
+  /** Σ max(plan, actual) of the categories. */
+  expenses: number;
+  /** max(plan, actual) of the Rücklagen. */
+  ruecklagen: number;
+  /** income − expenses − Rücklagen. Negative = more out than in. */
   free: number;
 };
 
-const round = (n: number) => Math.round(n * 100) / 100;
-
-export function monthForecast(input: ForecastInput): Forecast {
-  const expectedIncome = input.carry + Math.max(input.planIncome, input.actualIncome);
-  const spent = input.columns.reduce((sum, c) => sum + c.actual, 0);
-  const cost = (c: ForecastInput["columns"][number]) =>
-    c.expected !== undefined ? Math.max(c.expected, c.actual) : Math.max(c.plan, c.actual);
-  const openColumns = input.columns.reduce((sum, c) => sum + cost(c) - c.actual, 0);
-  const openRuecklagen = Math.max(input.planRuecklagen - input.actualRuecklagen, 0);
-  const committed =
-    input.columns.reduce((sum, c) => sum + cost(c), 0) +
-    Math.max(input.planRuecklagen, input.actualRuecklagen);
-  return {
-    received: round(input.carry + input.actualIncome),
-    expectedIncome: round(expectedIncome),
-    spent: round(spent),
-    open: round(openColumns + openRuecklagen),
-    committed: round(committed),
-    free: round(expectedIncome - committed),
-  };
+export function moneyLeft(input: MoneyLeftInput): MoneyLeft {
+  const income = round(input.carry + countedIncome(input.incomeEntries, input.actualIncome).counted);
+  const expenses = round(input.columns.reduce((sum, c) => sum + Math.max(c.plan, c.actual), 0));
+  const ruecklagen = round(Math.max(input.planRuecklagen, input.actualRuecklagen));
+  return { income, expenses, ruecklagen, free: round(income - expenses - ruecklagen) };
 }
 
 export type DueItem = {

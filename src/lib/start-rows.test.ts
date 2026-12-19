@@ -33,11 +33,11 @@ const einkaeufe: StartRowColumn = {
 };
 
 describe("startRows", () => {
-  it("shows what is open and overdue for fixed costs and projects Richtwerte", () => {
+  it("shows what is open and overdue for fixed costs and counts Richtwerte in full", () => {
     const rows = startRows({ columns: [fixkosten, einkaeufe], reserves: { plan: 400, actual: 0 }, active: true, month, today });
     expect(rows.map((r) => [r.name, r.amount, r.approximate, sp(r.detail), sp(r.warning)])).toEqual([
       ["Fixkosten", 1117.86, false, "140,88 € offen", "Internet überfällig"],
-      ["Einkäufe", 283.35, true, "≈ 90 € / Woche · 103 € bisher", null],
+      ["Einkäufe", 398.57, true, "≈ 90 € / Woche · 103 € bisher", null],
       ["Rücklagen", 400, false, "noch nicht überwiesen", null],
     ]);
   });
@@ -63,23 +63,23 @@ describe("startRows", () => {
     ]);
   });
 
-  it("stops estimating once the month is over", () => {
+  it("counts spending above the Richtwert as it is, no longer as an estimate", () => {
     const [row] = startRows({
-      columns: [einkaeufe],
+      columns: [{ ...einkaeufe, actual: 452.1 }],
       reserves: { plan: 0, actual: 0 },
       active: true,
-      month: { ...month, month: 11, daysLeft: null },
+      month,
       today,
     });
-    expect(row).toMatchObject({ amount: 103.35, approximate: false });
+    expect(row).toMatchObject({ amount: 452.1, approximate: false });
   });
 });
 
 describe("moneyLeftBar and freePercent", () => {
   it("splits the income and says how much stays free", () => {
     const rows = startRows({ columns: [fixkosten, einkaeufe], reserves: { plan: 400, actual: 0 }, active: true, month, today });
-    expect(moneyLeftBar(rows, 2812.05)).toEqual({ fixed: 1117.86, estimates: 283.35, reserves: 400, free: 1010.84 });
-    expect(freePercent(1010.84, 2812.05)).toBe(36);
+    expect(moneyLeftBar(rows, 2812.05)).toEqual({ fixed: 1117.86, estimates: 398.57, reserves: 400, free: 895.62 });
+    expect(freePercent(895.62, 2812.05)).toBe(32);
     expect(freePercent(-5, 2812.05)).toBeNull();
   });
 });
