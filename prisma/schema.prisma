@@ -400,6 +400,8 @@ model Transaction {
   // The rule that assigned it, if any (shown as "automatisch zugeordnet").
   ruleId String?
   rule   CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  // Own title in the category sheet ("Wocheneinkauf 1"), display only.
+  customTitle String?
 
   // Who imported or typed it. Kept when that member leaves (SetNull).
   createdById String?

@@ -22,6 +22,7 @@ import {
   Sheet,
 } from "@/components/ui";
 
+import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
 import { EntryList } from "./EntryList";
@@ -38,6 +39,11 @@ import { TileTrigger } from "./TileTrigger";
  * `actual` is set for real months. The template has no actuals, so there the
  * ring shows the column's share of the income instead.
  */
+const MONTH_NAME = new Intl.DateTimeFormat("de-DE", {
+  month: "long",
+  timeZone: "UTC",
+});
+
 const MODE_OPTIONS = [
   { value: "sum", label: "Feste Beträge" },
   { value: "limit", label: "Richtwert" },
@@ -50,6 +56,7 @@ export function ExpenseColumnTile({
   actual,
   income,
   tracking = null,
+  columns = [],
 }: {
   monthId: string;
   column: {
@@ -66,6 +73,8 @@ export function ExpenseColumnTile({
   actual?: number;
   income: number;
   tracking?: EntryTracking;
+  /** The month's categories: a booking can move to another one. */
+  columns?: ColumnOption[];
 }) {
   const [open, setOpen] = useState(false);
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
@@ -222,6 +231,20 @@ export function ExpenseColumnTile({
             <span className={status.toneClass}>{status.text}</span>
           </div>
         </div>
+
+        {/* A Richtwert category of a real month lists its bookings (L3). */}
+        {mode === "limit" && actual !== undefined && tracking && (
+          <CategoryBookings
+            columnId={column.id}
+            active={open}
+            icon={column.emoji ?? fallbackIcon}
+            columns={columns}
+            entryCount={column.entries.length}
+            monthName={MONTH_NAME.format(
+              new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)),
+            )}
+          />
+        )}
 
         {/* The entries only under "Summe der Einträge": with an own limit they
             don't set the plan, and the sheet stays short (Edu's wish). */}

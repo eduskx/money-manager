@@ -56,6 +56,11 @@ export function BudgetBoard({
   /** Running month with a bank balance: "Übrig" counts from the account, like Start. */
   basis?: BalanceBasis | null;
 }) {
+  const columnOptions = view.columns.map((c) => ({
+    id: c.id,
+    name: c.name,
+    emoji: c.emoji,
+  }));
   const columns = actuals
     ? view.columns.map((c) => ({
         plan: columnPlan(c),
@@ -151,6 +156,7 @@ export function BudgetBoard({
               actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
               income={totals.income}
               tracking={tracking}
+              columns={columnOptions}
             />
           ))}
           {view.columns.length < MAX_EXPENSE_COLUMNS && (
