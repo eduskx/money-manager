@@ -124,8 +124,11 @@ export type MonthView = {
   columns: ColumnView[];
 };
 
-/** Höchstzahl an Ausgaben-Spalten je Monat/Vorlage. */
-export const MAX_EXPENSE_COLUMNS = 5;
+/**
+ * Höchstzahl an Ausgaben-Spalten je Monat/Vorlage. Für Nutzer praktisch
+ * unbegrenzt (wie `MAX_SAVINGS_ACCOUNTS`), nur ein Missbrauchs-Deckel.
+ */
+export const MAX_EXPENSE_COLUMNS = 100;
 
 /**
  * Lädt Einträge und Ausgaben-Spalten eines Monats und baut daraus die
