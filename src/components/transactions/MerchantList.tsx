@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useTransition } from "react";
 
-import { setMerchantName } from "@/lib/merchant-name-actions";
+import { confirmMerchantName, setMerchantName } from "@/lib/merchant-name-actions";
 import { groupMerchants } from "@/lib/merchant-groups";
 import type { MerchantView } from "@/lib/merchant-names";
 import { MAX_MERCHANT_NAME } from "@/lib/transaction-rules";
@@ -24,17 +24,17 @@ function matches(m: MerchantView, query: string): boolean {
 }
 
 /**
- * Every merchant of the household: without an own name first, then the
- * renamed ones (`groupMerchants`). A tap opens a sheet
- * to give it an own name; the name shows everywhere in the app, also for
- * future bookings.
+ * Every merchant of the household: not checked yet first, then the checked
+ * ones (`groupMerchants`). A tap opens a sheet to give it an own name (shown
+ * everywhere, also for future bookings) or to keep the bank's name with
+ * "Passt so" (L4, Edu's pick B).
  */
 export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[]; readOnly: boolean }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<MerchantView | null>(null);
   const toast = useToast();
   const visible = useMemo(() => merchants.filter((m) => matches(m, query)), [merchants, query]);
-  const { unnamed, named } = useMemo(() => groupMerchants(visible), [visible]);
+  const { open: unchecked, checked } = useMemo(() => groupMerchants(visible), [visible]);
   const row = (m: MerchantView) => (
     <li key={m.key}>
       <MerchantRow merchant={m} onOpen={readOnly ? null : () => setOpen(m)} />
@@ -64,11 +64,11 @@ export function MerchantList({ merchants, readOnly }: { merchants: MerchantView[
         <Card className="mt-4 text-callout text-muted">Kein Händler passt zu „{query.trim()}“.</Card>
       ) : (
         <>
-          <MerchantSection title="Ohne eigenen Namen" count={unnamed.length}>
-            {unnamed.map(row)}
+          <MerchantSection title="Noch nicht geprüft" count={unchecked.length}>
+            {unchecked.map(row)}
           </MerchantSection>
-          <MerchantSection title="Umbenannt" count={named.length} className="mt-8">
-            {named.map(row)}
+          <MerchantSection title="Geprüft" count={checked.length} className="mt-8">
+            {checked.map(row)}
           </MerchantSection>
         </>
       )}
@@ -162,6 +162,19 @@ function RenameSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
 
+  function keep() {
+    if (!merchant) return;
+    setError(null);
+    startBusy(async () => {
+      if (!(await confirmMerchantName(merchant.key))) {
+        setError("Das ließ sich nicht speichern.");
+        return;
+      }
+      onDone(`„${merchant.bankName}“ ist geprüft`);
+      router.refresh();
+    });
+  }
+
   function save(value: string) {
     if (!merchant) return;
     setError(null);
@@ -198,9 +211,21 @@ function RenameSheet({
             error={error ?? undefined}
             hint="Gilt für alle Umsätze dieses Händlers, auch künftige."
           />
-          <Button type="submit" block className="mt-5" disabled={busy || name.trim().length === 0}>
-            Speichern
-          </Button>
+          <div className="mt-5 flex gap-3">
+            <Button type="submit" block disabled={busy || name.trim().length === 0}>
+              Speichern
+            </Button>
+            {!merchant.checked && (
+              <Button type="button" variant="secondary" block disabled={busy} onClick={keep}>
+                Passt so
+              </Button>
+            )}
+          </div>
+          {!merchant.checked && (
+            <p className="mx-1 mt-2 text-caption text-muted">
+              „Passt so“ behält den Namen der Bank und schiebt den Händler zu „Geprüft“.
+            </p>
+          )}
           {merchant.own && (
             <Button variant="ghost" block className="mt-2" disabled={busy} onClick={() => save("")}>
               Namen der Bank verwenden

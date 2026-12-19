@@ -454,7 +454,8 @@ model MerchantGuess {
 model MerchantName {
   id        String   @id @default(cuid())
   key       String
-  name      String
+  // Null = "Passt so": checked, the bank's name stays (L4, Edu 2026-12-19).
+  name      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -31,7 +31,7 @@ export default async function HaendlerPage() {
         subtitle={
           merchants.length > 0
             ? canEdit
-              ? "So heißen deine Händler in der App. Tippe auf einen, um ihn umzubenennen."
+              ? "So heißen deine Händler in der App. Tippe auf einen, um ihn umzubenennen oder mit „Passt so“ abzuhaken."
               : "So heißen die Händler in diesem Haushalt."
             : undefined
         }

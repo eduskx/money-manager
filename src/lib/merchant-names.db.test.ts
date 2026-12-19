@@ -18,8 +18,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { setMerchantName } from "@/lib/merchant-name-actions";
-import { loadMerchants } from "@/lib/merchant-names";
+import { confirmMerchantName, setMerchantName } from "@/lib/merchant-name-actions";
+import { countMerchantNames, loadMerchants } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
 import { searchTransactions } from "@/lib/transaction-search";
 import { loadMonthTransactions } from "@/lib/transactions";
@@ -128,5 +128,24 @@ describe("own merchant names", () => {
     expect(await setMerchantName("aldi", "Aldi")).toEqual({ ok: false }); // no such booking
     expect(await setMerchantName("rewe", "x".repeat(41))).toEqual({ ok: false });
     expect(await prisma.merchantName.count()).toBe(0);
+  });
+
+  it("checks a merchant with \"Passt so\" without renaming it", async () => {
+    await tx(home.id, "REWE SAGT DANKE 4711");
+    session.userId = vera.id; // VIEWER
+    expect(await confirmMerchantName("rewe")).toBe(false);
+    session.userId = anna.id;
+    expect(await confirmMerchantName("aldi")).toBe(false); // no such booking
+
+    expect(await confirmMerchantName("rewe")).toBe(true);
+    expect((await loadMerchants(home.id))[0]).toMatchObject({ name: "REWE SAGT DANKE 4711", own: false, checked: true });
+    expect(await titles()).toEqual(["REWE SAGT DANKE 4711"]);
+    expect(await countMerchantNames(home.id)).toBe(0);
+
+    // An own name later replaces it; removing that sends it back to unchecked.
+    await setMerchantName("rewe", "Rewe");
+    expect((await loadMerchants(home.id))[0]).toMatchObject({ name: "Rewe", own: true, checked: true });
+    await setMerchantName("rewe", "");
+    expect((await loadMerchants(home.id))[0]).toMatchObject({ own: false, checked: false });
   });
 });
