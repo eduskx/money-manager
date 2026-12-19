@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 import { confirmMerchantName, confirmMerchantNames, setMerchantName } from "@/lib/merchant-name-actions";
 import { countMerchantNames, loadMerchants } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
-import { searchTransactions } from "@/lib/transaction-search";
+import { loadMerchantBookings, searchTransactions } from "@/lib/transaction-search";
 import { loadMonthTransactions } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";
 
@@ -115,6 +115,27 @@ describe("own merchant names", () => {
 
     const result = await searchTransactions(home.id, { q: "domino's", type: "all", category: null, period: "all" });
     expect(result.groups.flatMap((g) => g.items.map((i) => i.title))).toEqual(["Domino's"]);
+  });
+
+  it("lists every booking of exactly one merchant, own household only", async () => {
+    await tx(home.id, "REWE SAGT DANKE 4711");
+    await tx(home.id, "REWE Markt GmbH");
+    await tx(home.id, "REWE Group Kantine"); // another merchant key, same word
+    const other = await prisma.household.findFirstOrThrow({ where: { NOT: { id: home.id } } });
+    await tx(other.id, "REWE SAGT DANKE 4711");
+    session.userId = anna.id;
+    await setMerchantName("rewe", "Rewe");
+
+    const result = await loadMerchantBookings(home.id, "rewe");
+    expect(result?.total).toBe(2);
+    expect(result?.sum).toBe(0); // the synthetic rows are ignored
+    expect(result?.groups.flatMap((g) => g.items.map((i) => i.title))).toEqual(["Rewe", "Rewe"]);
+    expect(result?.merchant).toMatchObject({ key: "rewe", name: "Rewe", own: true, count: 2 });
+    expect(result?.merchant.transactionIds).toHaveLength(2);
+
+    // A single booking is enough for the detail.
+    expect((await loadMerchantBookings(home.id, "rewe group"))?.total).toBe(1);
+    expect(await loadMerchantBookings(home.id, "aldi")).toBeNull();
   });
 
   it("lets only editors rename merchants of their own household", async () => {
