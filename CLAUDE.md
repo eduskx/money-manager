@@ -217,11 +217,12 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   nothing over (`beforeStart`, Budget shows a "Vor deinem Start" note).
   Bookings that count for a month before the start become BEFORE_PLAN
   (rules, autocat and transfers skip such months; the salary of the 30.10.
-  is October's, so before a November start). History already assigned stays. Nothing is
+  counts for November, see "Counting month"). History already assigned stays. Nothing is
   deleted; removing the start point sends BEFORE_PLAN rows back to the
   inbox. The sheet suggests the opening balance from the budget accounts'
   bank balance (fetched on every sync now): balance − bookings since the
-  start (the old "counted later" part is always 0 now).
+  start − bookings before the start that count for a plan month
+  ("counted later", e.g. the salary of the day before the start).
 - **New months copy the previous month's plan** (simplify S3, Edu
   2026-12-17). An empty month shows `EmptyMonthTile`: "Plan von ‹Vormonat›
   übernehmen" (`createMonth`, source = latest EARLIER month, gaps skipped,
@@ -463,18 +464,23 @@ pick A + C)**
   linking and plan guesses skip it. The status icon opens „Wie oft?“
   (`RecurrenceSheet`, `setEntryRecurrence`: this month, later months and the
   Standardplan, same label in a Fixkosten category).
-- **Strict calendar month** (Edu, 2026-12-18, replaced the earlier month-end
-  shifts): every booking counts for the month it is DATED in (1st..last day),
-  income, expenses and own transfers alike; the rest carries on. Planned
-  salary counts for its own month from the plan until the booking arrives.
-  No early-rent window, no month-end-income shift, no "Puffer 2 Oktober"
-  naming, no `CategoryRule.monthOffset` (column kept, always 0, legacy).
-  Only a manual assignment may pick another month. `moveStrayBookings`
-  (`income-month.ts`, step 2 of `categorizeInbox`) sends rule/automatic rows
-  that sit in another month than their booking month back to the inbox
-  (refunds, split parts and TRANSFER rows keep their own logic, manual
-  decisions never move) and frees BEFORE_PLAN rows that fall into a plan
-  month.
+- **Counting month** (`salary-month.ts` pure, `loadCountingMonth` in
+  `entry-links.ts`; Edu 2026-12-19, "Vom Vormonatsgehalt leben", replaced
+  the strict calendar month of 2026-12-18 for salary): every booking counts
+  for the month it is DATED in, EXCEPT money in during the last 7 days of a
+  month (`isMonthEndDay`) that an income entry of the NEXT month fits (learned
+  key, label, or ±10 % from 300 €): it counts for the next month (salary of
+  30.11. = December's income, everywhere: Budget, chain, Start). A next month
+  that does not exist yet is judged by the Standardplan, the booking then
+  waits in the inbox. Expenses, own transfers (counterparty IBAN = own bank
+  account) and anything without a fitting entry keep their calendar month.
+  No early-rent window, no "Puffer 2 Oktober" naming, no
+  `CategoryRule.monthOffset` (column kept, always 0, legacy). A manual
+  assignment may pick another month. `moveStrayBookings` (`income-month.ts`,
+  step 2 of `categorizeInbox`) sends rule/automatic rows that sit in another
+  month than the one they count for back to the inbox (refunds, split parts
+  and TRANSFER rows keep their own logic, manual decisions never move) and
+  frees BEFORE_PLAN rows that count for a plan month.
 - `entryStatus` (paid / partial / open / overdue; overdue only with a due
   day) and `openAmount`. `EntryView.paid` = linked money (`loadMonthView`).
 - **UI (Edu, 2026-12-18, replaced the A2 pill):** each entry in the
@@ -506,8 +512,8 @@ pick A + C)**
   **Running month with a bank balance = from the account** (Edu's pick A,
   2026-12-19, `balanceLeft` in `forecast.ts`, `loadBalanceBasis` in
   `balance-left-db.ts`): Σ balance of BUDGET bank accounts − next month's
-  income (money in linked to an income entry in the month's last 7 days,
-  `isMonthEndDay`, not MANUAL) − what is still open (per category
+  income (money in during the month's last 7 days that counts for the next
+  month, placed there or still in the inbox, not MANUAL) − what is still open (per category
   max(0, plan − actual), then the Rücklagen). The hero line reads „Auf dem
   Konto x · noch offen y", rows show „x € offen" under „Geht noch raus",
   `HeldIncomeNote` says when next month's money is there; the Budget head

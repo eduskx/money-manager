@@ -75,8 +75,10 @@ describe("budget start point", () => {
     await categorizeInbox(prisma, householdId);
 
     expect(await reload(coffee.id)).toMatchObject({ ignored: true, autoReason: "BEFORE_PLAN", monthId: null });
-    // Strict calendar month: the salary of 30.10. is October's, so before the start.
-    expect(await reload(salary.id)).toMatchObject({ ignored: true, autoReason: "BEFORE_PLAN", monthId: null });
+    // Month-end salary counts for the next month (salary-month.ts): the
+    // salary of 30.10. pays November, the first month of the plan.
+    const nov = await prisma.month.findFirstOrThrow({ where: { month: 11 } });
+    expect(await reload(salary.id)).toMatchObject({ ignored: false, monthId: nov.id, section: Section.INCOME });
     expect((await reload(rent.id)).ignored).toBe(false);
     expect(await reload(old.id)).toMatchObject({ monthId: oct.id });
 
@@ -85,9 +87,10 @@ describe("budget start point", () => {
     expect(chain.get(monthKey(2026, 11))).toMatchObject({ carry: 0, carryIsOpening: true });
     expect(chain.get(monthKey(2026, 10))).toMatchObject({ beforeStart: true });
 
-    // Suggestion: 1.000 € today, −800 € since 1.11.
+    // Suggestion: 1.000 € today, −800 € since 1.11.; the salary of 30.10.
+    // already counts as November's income, so it leaves the opening balance.
     const settings = await loadStartSettings(prisma, householdId);
     const novOption = settings.options.find((o) => o.month === 11);
-    expect(novOption?.suggestion).toEqual({ atStart: 1800, countedLater: 0, amount: 1800 });
+    expect(novOption?.suggestion).toEqual({ atStart: 1800, countedLater: 2000, amount: -200 });
   });
 });

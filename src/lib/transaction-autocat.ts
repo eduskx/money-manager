@@ -19,7 +19,7 @@ import { columnForMerchant } from "@/lib/merchant-categories";
 import { matchPlan, planStart, type PlanEntry } from "@/lib/auto-categorize";
 import { merchantKey, resolveTarget, type Assignment } from "@/lib/transaction-rules";
 import { INBOX_WHERE } from "@/lib/transaction-inbox";
-import { bookingMonth } from "@/lib/entry-links";
+import { loadCountingMonth } from "@/lib/entry-links";
 import { laterDate, monthStartDate } from "@/lib/budget-start";
 import { countsIn } from "@/lib/recurrence";
 import { loadBudgetStart } from "@/lib/budget-start-db";
@@ -69,7 +69,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const [rows, months] = await Promise.all([
     db.transaction.findMany({
       where: { householdId, ...INBOX_WHERE },
-      select: { id: true, counterparty: true, purpose: true, amount: true, currency: true, bookingDate: true },
+      select: { id: true, counterparty: true, purpose: true, amount: true, currency: true, bookingDate: true, counterpartyIban: true },
     }),
     db.month.findMany({
       where: { householdId, isTemplate: false, year: { not: null }, month: { not: null } },
@@ -94,7 +94,9 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const summary: AutoCategorizeSummary = { byPlan: 0, byMerchantList: 0, beforePlan: 0 };
   if (rows.length === 0 || months.length === 0) return summary;
 
-  // A booking counts for the calendar month it is dated in.
+  // A booking counts for its calendar month, month-end salary for the next
+  // month that plans it (salary-month.ts).
+  const countsFor = await loadCountingMonth(db, householdId, rows.map((t) => t.bookingDate));
   const budgetStart = await loadBudgetStart(db, householdId);
   const start = laterDate(
     planStart(months.map((m) => ({ year: m.year!, month: m.month! }))),
@@ -122,7 +124,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
   const updates = new Map<string, Update>();
   for (const t of rows) {
     const amount = Number(t.amount);
-    const counts = bookingMonth(t.bookingDate);
+    const counts = countsFor(t);
     if (start && Date.UTC(counts.year, counts.month - 1, 1) < start.getTime()) {
       updates.set(t.id, { assignment: { ignored: true }, monthId: null, reason: AutoReason.BEFORE_PLAN });
       continue;

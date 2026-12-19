@@ -1,5 +1,6 @@
 // Plan entries know whether they are paid: transactions link to the entry
-// they pay, and every booking counts for the calendar month it is dated in.
+// they pay. Every booking counts for the calendar month it is dated in,
+// except month-end salary, which counts for the next month that plans it.
 // All data is synthetic.
 
 import { Prisma, Section } from "@prisma/client";
@@ -75,21 +76,36 @@ describe("linking transactions to entries", () => {
   });
 });
 
-describe("strict calendar month", () => {
-  it("counts every booking for the month it is dated in", async () => {
+describe("counting month", () => {
+  it("counts month-end salary for the next month, everything else for its own", async () => {
     const dec = await seedMonth(2026, 12);
-    await seedMonth(2027, 1);
+    const jan = await seedMonth(2027, 1);
     const rent = await tx("2026-12-30", -850, "Hausverwaltung Muster", "Miete Januar");
     const salary = await tx("2026-12-30", 2800, "Arbeitgeber Beispiel", "Lohn");
+    const gift = await tx("2026-12-30", 40, "Oma", "Geschenk");
+    const midMonth = await tx("2026-12-15", 2800, "Arbeitgeber Beispiel", "Lohn");
 
     await categorizeInbox(prisma, householdId);
     expect(await reload(rent.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.rent.id });
-    expect(await reload(salary.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.salary.id });
+    expect(await reload(salary.id)).toMatchObject({ monthId: jan.month.id, entryId: jan.salary.id });
+    // Not planned as income next month: stays in its calendar month.
+    expect((await reload(gift.id)).monthId).not.toBe(jan.month.id);
+    expect(await reload(midMonth.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.salary.id });
   });
 
-  it("a manual assignment without a month uses the booking month and learns no offset", async () => {
-    const dec = await seedMonth(2026, 12);
-    await seedMonth(2027, 1);
+  it("lets month-end salary wait in the inbox while the next month does not exist", async () => {
+    await seedMonth(2026, 12);
+    const template = await prisma.month.create({ data: { householdId, isTemplate: true } });
+    await prisma.entry.create({ data: { monthId: template.id, section: Section.INCOME, label: "Gehalt", amount: 2800 } });
+    const salary = await tx("2026-12-30", 2800, "Arbeitgeber Beispiel", "Lohn");
+
+    await categorizeInbox(prisma, householdId);
+    expect(await reload(salary.id)).toMatchObject({ monthId: null, ignored: false });
+  });
+
+  it("a manual assignment without a month uses the month it counts for and learns no offset", async () => {
+    await seedMonth(2026, 12);
+    const jan = await seedMonth(2027, 1);
     const salary = await tx("2026-12-28", 2812, "Arbeitgeber Beispiel", "Lohn");
     await assignTransaction({
       householdId,
@@ -97,21 +113,22 @@ describe("strict calendar month", () => {
       choice: { kind: "section", section: "INCOME" },
       learn: true,
     });
-    expect(await reload(salary.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.salary.id });
+    expect(await reload(salary.id)).toMatchObject({ monthId: jan.month.id, entryId: jan.salary.id });
     expect((await prisma.categoryRule.findFirstOrThrow({ where: { householdId } })).monthOffset).toBe(0);
   });
 
-  it("moves rows placed by the old shift rules back, never a manual decision", async () => {
+  it("moves automatic rows into the month they count for, never a manual decision", async () => {
     const nov = await seedMonth(2026, 11);
     const dec = await seedMonth(2026, 12);
     const auto = await tx("2026-11-30", 2810, "Arbeitgeber Beispiel", "Lohn November");
-    const manual = await tx("2026-11-29", 40, "Oma", "Geschenk");
-    await prisma.transaction.update({ where: { id: auto.id }, data: { monthId: dec.month.id, section: Section.INCOME, autoReason: "PLAN" } });
-    await prisma.transaction.update({ where: { id: manual.id }, data: { monthId: dec.month.id, section: Section.INCOME } });
+    const manual = await tx("2026-11-29", 2810, "Arbeitgeber Beispiel", "Lohn");
+    // Placed by the strict calendar month of 2026-12-18.
+    await prisma.transaction.update({ where: { id: auto.id }, data: { monthId: nov.month.id, section: Section.INCOME, autoReason: "PLAN" } });
+    await prisma.transaction.update({ where: { id: manual.id }, data: { monthId: nov.month.id, section: Section.INCOME } });
 
     await categorizeInbox(prisma, householdId);
-    expect(await reload(auto.id)).toMatchObject({ monthId: nov.month.id, entryId: nov.salary.id });
-    expect((await reload(manual.id)).monthId).toBe(dec.month.id);
+    expect(await reload(auto.id)).toMatchObject({ monthId: dec.month.id, entryId: dec.salary.id });
+    expect((await reload(manual.id)).monthId).toBe(nov.month.id);
   });
 });
 
@@ -120,7 +137,7 @@ describe("carry-over from actuals", () => {
     const nov = await seedMonth(2026, 11); // plan rest 2800 - 850 = 1950
     await seedMonth(2026, 12);
     await seedMonth(2027, 1);
-    await tx("2026-11-27", 2700, "Arbeitgeber Beispiel", "Gehalt");
+    await tx("2026-11-20", 2700, "Arbeitgeber Beispiel", "Gehalt");
     await tx("2026-11-01", -850, "Hausverwaltung Muster", "Miete");
     await tx("2026-11-10", -300, "REWE Markt GmbH");
     await categorizeInbox(prisma, householdId);
