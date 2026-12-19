@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dueItems, moneyLeft } from "./forecast";
+import { balanceLeft, dueItems, isMonthEndDay, moneyLeft } from "./forecast";
 
 describe("moneyLeft", () => {
   const base = { carry: 200, incomeEntries: [{ amount: 2800, paid: 0 }], planRuecklagen: 400 };
@@ -69,5 +69,45 @@ describe("dueItems", () => {
       ["c", "open"],
       ["a", "open"],
     ]);
+  });
+});
+
+describe("balanceLeft", () => {
+  it("is the balance minus what is still open (Edu's December)", () => {
+    const left = balanceLeft({
+      balance: 614.83,
+      held: 0,
+      columns: [
+        { plan: 699.39, actual: 699.39 },
+        { plan: 392.39, actual: 253.7 },
+        { plan: 128.66, actual: 179.51 },
+        { plan: 658.55, actual: 772.63 },
+        { plan: 333, actual: 50 },
+      ],
+      planRuecklagen: 0,
+      actualRuecklagen: 0,
+    });
+    expect(left).toEqual({ balance: 614.83, held: 0, open: 421.69, free: 193.14 });
+  });
+
+  it("keeps next month's salary aside and counts open Rücklagen", () => {
+    const left = balanceLeft({
+      balance: 2558.91,
+      held: 2365.77,
+      columns: [{ plan: 100, actual: 100 }],
+      planRuecklagen: 200,
+      actualRuecklagen: 50,
+    });
+    expect(left.open).toBe(150);
+    expect(left.free).toBe(43.14);
+  });
+});
+
+describe("isMonthEndDay", () => {
+  it("covers the last seven days", () => {
+    expect(isMonthEndDay(24, 31)).toBe(false);
+    expect(isMonthEndDay(25, 31)).toBe(true);
+    expect(isMonthEndDay(22, 28)).toBe(true);
+    expect(isMonthEndDay(21, 28)).toBe(false);
   });
 });

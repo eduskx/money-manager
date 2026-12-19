@@ -469,7 +469,18 @@ pick A + C)**
   **Hero number = Budget head = `moneyLeft`** (`forecast.ts`, Edu
   2026-12-19): carry + `countedIncome` − Σ max(plan, actual) per category −
   max(plan, actual) Rücklagen. No projection; overruns lower it. Without bank data
-  everything is the plan ("Laut Plan übrig"). A row links to
+  everything is the plan ("Laut Plan übrig").
+  **Running month with a bank balance = from the account** (Edu's pick A,
+  2026-12-19, `balanceLeft` in `forecast.ts`, `loadBalanceBasis` in
+  `balance-left-db.ts`): Σ balance of BUDGET bank accounts − next month's
+  income (money in linked to an income entry in the month's last 7 days,
+  `isMonthEndDay`, not MANUAL) − what is still open (per category
+  max(0, plan − actual), then the Rücklagen). The hero line reads „Auf dem
+  Konto x · noch offen y", rows show „x € offen" under „Geht noch raus",
+  `HeldIncomeNote` says when next month's money is there; the Budget head
+  shows the same number. Past/future months and households without a
+  balance keep `moneyLeft`. Start point/opening balance no longer matter
+  for the running month of a bank household. A row links to
   `/dashboard/budget#spalte-<id>`, which opens that category's sheet.
 
 **Own merchant names** (Edu 2026-12-18, pick B: own page,

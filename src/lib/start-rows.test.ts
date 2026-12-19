@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { freePercent, moneyLeftBar, startRows, type StartRowColumn } from "./start-rows";
+import { balanceBar, freePercent, moneyLeftBar, startRows, type StartRowColumn } from "./start-rows";
 
 // Intl puts a no-break space before "€".
 const sp = (text: string | null) => text?.replace(/\u00a0/g, " ") ?? null;
@@ -81,5 +81,25 @@ describe("moneyLeftBar and freePercent", () => {
     expect(moneyLeftBar(rows, 2812.05)).toEqual({ fixed: 1117.86, estimates: 398.57, reserves: 400, free: 895.62 });
     expect(freePercent(895.62, 2812.05)).toBe(32);
     expect(freePercent(-5, 2812.05)).toBeNull();
+  });
+});
+
+describe("rows and bar from the account balance", () => {
+  it("say what was spent of the plan and what is still open", () => {
+    const rows = startRows({
+      columns: [fixkosten, einkaeufe],
+      reserves: { plan: 400, actual: 100 },
+      active: true,
+      fromBalance: true,
+      month,
+      today,
+    });
+    expect(rows.map((r) => [r.name, r.open, sp(r.detail)])).toEqual([
+      ["Fixkosten", 140.88, "976,98 € von 1.117,86 €"],
+      ["Einkäufe", 295.22, "≈ 90 € / Woche · 103 € bisher"],
+      ["Rücklagen", 300, "100,00 € von 400,00 € überwiesen"],
+    ]);
+    expect(balanceBar(rows, 1000)).toEqual({ fixed: 140.88, estimates: 295.22, reserves: 300, free: 263.9 });
+    expect(balanceBar(rows, 500).free).toBe(0);
   });
 });

@@ -1,8 +1,17 @@
-import { countedIncome, moneyLeft, type IncomeEntry } from "@/lib/forecast";
+import {
+  countedIncome,
+  moneyLeft,
+  type BalanceLeft,
+  type IncomeEntry,
+} from "@/lib/forecast";
 import type { Totals } from "@/lib/month";
 
 /** Actual amounts of a real month, from `loadMonthActuals`. */
-export type SummaryActuals = { income: number; expenses: number; ruecklagen: number };
+export type SummaryActuals = {
+  income: number;
+  expenses: number;
+  ruecklagen: number;
+};
 
 export type SplitSegment = {
   key: "ausgaben" | "ruecklagen" | "frei";
@@ -21,6 +30,8 @@ export type BudgetSummary = {
   /** The template: no actuals, so the number is the plan ("Laut Plan übrig"). */
   planOnly: boolean;
   over: boolean;
+  /** Running month with bank data: the number comes from the account balance. */
+  account: { balance: number; open: number } | null;
   /** Ausgaben · Rücklagen · frei as one bar, each a share of the income. */
   split: SplitSegment[];
   /** Real months only; `null` for the template, which has no actuals. */
@@ -59,32 +70,53 @@ export function budgetSummary(
   actuals: SummaryActuals | null,
   incomeEntries: readonly IncomeEntry[] = [],
   columns?: readonly { plan: number; actual: number }[],
+  account: BalanceLeft | null = null,
 ): BudgetSummary {
   const left = actuals
     ? moneyLeft({
         carry: carry ?? 0,
         incomeEntries,
         actualIncome: actuals.income,
-        columns: columns ?? [{ plan: totals.ausgaben, actual: actuals.expenses }],
+        columns: columns ?? [
+          { plan: totals.ausgaben, actual: actuals.expenses },
+        ],
         planRuecklagen: totals.ruecklagen,
         actualRuecklagen: actuals.ruecklagen,
       })
-    : { income: totals.income, expenses: totals.ausgaben, ruecklagen: totals.ruecklagen, free: totals.restbetrag };
-  const saldo = left.free;
+    : {
+        income: totals.income,
+        expenses: totals.ausgaben,
+        ruecklagen: totals.ruecklagen,
+        free: totals.restbetrag,
+      };
+  // The running month with a bank balance: the same number as the Start hero.
+  const saldo = actuals && account ? account.free : left.free;
   const over = saldo < 0;
   const free = Math.max(0, saldo);
   // When more goes out than comes in, the bar shows the parts against each
   // other instead (frei is 0 then).
   const base = over ? left.expenses + left.ruecklagen : left.income;
-  const pct = (amount: number) => (base > 0 ? (Math.max(0, amount) / base) * 100 : 0);
+  const pct = (amount: number) =>
+    base > 0 ? (Math.max(0, amount) / base) * 100 : 0;
 
   const split: SplitSegment[] = [
-    { key: "ausgaben", label: "Ausgaben", amount: left.expenses, percent: pct(left.expenses) },
-    { key: "ruecklagen", label: "Rücklagen", amount: left.ruecklagen, percent: pct(left.ruecklagen) },
+    {
+      key: "ausgaben",
+      label: "Ausgaben",
+      amount: left.expenses,
+      percent: pct(left.expenses),
+    },
+    {
+      key: "ruecklagen",
+      label: "Rücklagen",
+      amount: left.ruecklagen,
+      percent: pct(left.ruecklagen),
+    },
     { key: "frei", label: "übrig", amount: free, percent: pct(free) },
   ];
 
-  if (!actuals) return { saldo, planOnly: true, over, split, ist: null };
+  if (!actuals)
+    return { saldo, planOnly: true, over, split, account: null, ist: null };
 
   const { missing } = countedIncome(incomeEntries, actuals.income);
   return {
@@ -92,6 +124,7 @@ export function budgetSummary(
     planOnly: false,
     over,
     split,
+    account: account ? { balance: account.balance, open: account.open } : null,
     ist: {
       income: left.income,
       incomeReceived: round((carry ?? 0) + actuals.income),

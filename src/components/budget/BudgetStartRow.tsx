@@ -3,21 +3,44 @@
 import { useState, useTransition } from "react";
 
 import { clearBudgetStart, setBudgetStart } from "@/lib/budget-start-actions";
-import type { BudgetStart, OpeningSuggestion, YearMonth } from "@/lib/budget-start";
+import type {
+  BudgetStart,
+  OpeningSuggestion,
+  YearMonth,
+} from "@/lib/budget-start";
 import { parseAmount } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconChevronRight } from "@/components/icons";
-import { AmountField, Button, Chip, cx, focusRing, Sheet, Toast, useToast } from "@/components/ui";
+import {
+  AmountField,
+  Button,
+  Chip,
+  cx,
+  focusRing,
+  Sheet,
+  Toast,
+  useToast,
+} from "@/components/ui";
 
-export type StartOptionView = YearMonth & { suggestion: OpeningSuggestion | null };
+export type StartOptionView = YearMonth & {
+  suggestion: OpeningSuggestion | null;
+};
 
 const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long" });
-const monthYear = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
+const monthYear = new Intl.DateTimeFormat("de-DE", {
+  month: "long",
+  year: "numeric",
+});
 const monthShort = new Intl.DateTimeFormat("de-DE", { month: "short" });
-const dayMonth = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
+const dayMonth = new Intl.DateTimeFormat("de-DE", {
+  day: "numeric",
+  month: "numeric",
+  timeZone: "UTC",
+});
 
 const asDate = ({ year, month }: YearMonth) => new Date(year, month - 1, 1);
-const sameMonth = (a: YearMonth | null, b: YearMonth) => a !== null && a.year === b.year && a.month === b.month;
+const sameMonth = (a: YearMonth | null, b: YearMonth) =>
+  a !== null && a.year === b.year && a.month === b.month;
 
 /** "31.10.": the last day before the start month. */
 function dayBefore({ year, month }: YearMonth): string {
@@ -60,7 +83,9 @@ export function BudgetStartRow({
         >
           <span className="min-w-0 flex-1 text-body">
             Startpunkt
-            <span className="block truncate text-caption text-muted">{summary}</span>
+            <span className="block truncate text-caption text-muted">
+              {summary}
+            </span>
           </span>
           <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
         </button>
@@ -90,10 +115,16 @@ function BudgetStartSheet({
   onSaved: (text: string) => void;
 }) {
   // Preselect the current start, else the newest month before the current one.
-  const initial = options.find((o) => sameMonth(start, o)) ?? options[Math.max(0, options.length - 2)];
+  const initial =
+    options.find((o) => sameMonth(start, o)) ??
+    options[Math.max(0, options.length - 2)];
   const [chosen, setChosen] = useState<StartOptionView>(initial);
   const [amount, setAmount] = useState(() =>
-    formatAmountInput(start && sameMonth(start, initial) ? start.opening : (initial.suggestion?.amount ?? 0)),
+    formatAmountInput(
+      start && sameMonth(start, initial)
+        ? start.opening
+        : (initial.suggestion?.amount ?? 0),
+    ),
   );
   const [touched, setTouched] = useState(start !== null);
   const [pending, startTransition] = useTransition();
@@ -104,7 +135,8 @@ function BudgetStartSheet({
   function pick(o: StartOptionView) {
     setChosen(o);
     // A typed amount stays; an untouched one follows the bank's suggestion.
-    if (!touched && o.suggestion) setAmount(formatAmountInput(o.suggestion.amount));
+    if (!touched && o.suggestion)
+      setAmount(formatAmountInput(o.suggestion.amount));
   }
 
   function run(action: () => Promise<boolean>, text: string) {
@@ -122,14 +154,22 @@ function BudgetStartSheet({
   return (
     <Sheet open onClose={onClose} title="Startpunkt">
       <p className="text-callout text-muted">
-        Ab hier rechnet die App. Frühere Monate bleiben gespeichert, zählen aber nicht mehr mit.
+        Ab hier rechnet die App. Frühere Monate bleiben gespeichert, zählen aber
+        nicht mehr mit.
       </p>
 
       <fieldset className="mt-5">
-        <legend className="text-caption font-semibold text-muted">Startmonat</legend>
+        <legend className="text-caption font-semibold text-muted">
+          Startmonat
+        </legend>
         <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
           {options.map((o) => (
-            <Chip key={`${o.year}-${o.month}`} selected={sameMonth(chosen, o)} onClick={() => pick(o)} className="shrink-0">
+            <Chip
+              key={`${o.year}-${o.month}`}
+              selected={sameMonth(chosen, o)}
+              onClick={() => pick(o)}
+              className="shrink-0"
+            >
               {monthShort.format(asDate(o))} {o.year}
             </Chip>
           ))}
@@ -149,7 +189,8 @@ function BudgetStartSheet({
       {s ? (
         <div className="mt-3 rounded-tile bg-sunken px-4 py-3 text-callout">
           <p>
-            Vorschlag laut Bank: <b className="tabular-nums">{formatEuro(s.amount)}</b>
+            Vorschlag laut Bank:{" "}
+            <b className="tabular-nums">{formatEuro(s.amount)}</b>
             {touched && value !== s.amount && (
               <button
                 type="button"
@@ -157,7 +198,10 @@ function BudgetStartSheet({
                   setAmount(formatAmountInput(s.amount));
                   setTouched(false);
                 }}
-                className={cx("ml-2 font-semibold text-accent underline-offset-2 hover:underline", focusRing)}
+                className={cx(
+                  "ml-2 font-semibold text-accent underline-offset-2 hover:underline",
+                  focusRing,
+                )}
               >
                 Übernehmen
               </button>
@@ -172,13 +216,17 @@ function BudgetStartSheet({
         </div>
       ) : (
         <p className="mt-3 text-callout text-muted">
-          Trag ein, was am {dayBefore(chosen)} auf dem Konto war. Geld, das schon für {name} zählt (zum Beispiel das
-          Gehalt vom Monatsende), lass weg, sonst zählt es doppelt.
+          Trag ein, was am {dayBefore(chosen)} auf dem Konto war. Geld, das
+          schon für {name} zählt (zum Beispiel das Gehalt vom Monatsende), lass
+          weg, sonst zählt es doppelt.
         </p>
       )}
 
       {failed && (
-        <p role="alert" className="mt-4 text-callout text-red-700 dark:text-red-400">
+        <p
+          role="alert"
+          className="mt-4 text-callout text-red-700 dark:text-red-400"
+        >
           Das hat nicht geklappt. Bitte versuch es noch einmal.
         </p>
       )}
@@ -189,7 +237,12 @@ function BudgetStartSheet({
         disabled={pending || value === null}
         onClick={() =>
           run(
-            () => setBudgetStart({ year: chosen.year, month: chosen.month, opening: value ?? 0 }),
+            () =>
+              setBudgetStart({
+                year: chosen.year,
+                month: chosen.month,
+                opening: value ?? 0,
+              }),
             `Die App rechnet ab ${name}`,
           )
         }
@@ -200,8 +253,16 @@ function BudgetStartSheet({
         <button
           type="button"
           disabled={pending}
-          onClick={() => run(clearBudgetStart, "Die App rechnet wieder ab deinem ersten Monat")}
-          className={cx("mx-auto mt-3 block min-h-11 px-3 text-callout font-semibold text-muted", focusRing)}
+          onClick={() =>
+            run(
+              clearBudgetStart,
+              "Die App rechnet wieder ab deinem ersten Monat",
+            )
+          }
+          className={cx(
+            "mx-auto mt-3 block min-h-11 px-3 text-callout font-semibold text-muted",
+            focusRing,
+          )}
         >
           Startpunkt entfernen
         </button>

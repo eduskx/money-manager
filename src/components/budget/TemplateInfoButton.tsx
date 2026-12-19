@@ -27,7 +27,11 @@ export function TemplateInfoButton({ children }: { children: ReactNode }) {
       >
         <IconInfo className="h-6 w-6" />
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="So funktioniert der Standardplan">
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="So funktioniert der Standardplan"
+      >
         <div className="mx-1 space-y-3 text-body text-muted">{children}</div>
       </Sheet>
     </>

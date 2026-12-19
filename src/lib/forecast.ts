@@ -88,3 +88,52 @@ export function dueItems(
     (a, b) => Number(b.status === "overdue") - Number(a.status === "overdue") || a.dueDay - b.dueDay,
   );
 }
+
+/**
+ * Days at the end of a month in which money for an income entry counts as
+ * next month's (salary on the 30th pays January, Edu 2026-12-19).
+ */
+export const NEXT_MONTH_INCOME_DAYS = 7;
+
+/** Is a booking of `day` in the last NEXT_MONTH_INCOME_DAYS days of the month? */
+export function isMonthEndDay(day: number, daysInMonth: number): boolean {
+  return day > daysInMonth - NEXT_MONTH_INCOME_DAYS;
+}
+
+export type BalanceLeftInput = {
+  /** Booked balance of the household's budget bank accounts, right now. */
+  balance: number;
+  /** Planned income that arrived at the end of the month: next month's money. */
+  held: number;
+  columns: readonly { plan: number; actual: number }[];
+  planRuecklagen: number;
+  actualRuecklagen: number;
+};
+
+export type BalanceLeft = {
+  balance: number;
+  held: number;
+  /** What still goes out this month: per category plan − actual (never below 0), then the Rücklagen. */
+  open: number;
+  /** balance − held − open. Negative = the account will not cover the month. */
+  free: number;
+};
+
+/**
+ * What is left of the RUNNING month with bank data (Edu's pick, 2026-12-19):
+ * the real account balance minus what the plan still expects to go out.
+ * Needs no carry, start point or opening balance, and income counts only
+ * once it is on the account. Overruns are already in the balance, so a
+ * category over its plan adds nothing more.
+ */
+export function balanceLeft(input: BalanceLeftInput): BalanceLeft {
+  const openColumns = input.columns.reduce((sum, c) => sum + Math.max(0, c.plan - c.actual), 0);
+  const openReserves = Math.max(0, input.planRuecklagen - input.actualRuecklagen);
+  const open = round(openColumns + openReserves);
+  return {
+    balance: round(input.balance),
+    held: round(input.held),
+    open,
+    free: round(input.balance - input.held - open),
+  };
+}
