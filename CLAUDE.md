@@ -511,6 +511,16 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
   checked without an own name. The list shows "Noch nicht geprüft" (most
   bookings first) and "Geprüft" (A-Z); resetting a name unchecks it.
+- **Merchant card in the search** (L4, Edu's pick A, `search-merchant.ts`
+  pure, `merchant-category.ts` DB, `merchant-category-actions.ts`, UI
+  `SearchMerchantCard`): when every match (at least 2, all shown) is one
+  merchant, a card above the results shows count, Ø out and "meist in".
+  "Umbenennen" opens the Händlernamen sheet (`RenameSheet`); "Kategorie"
+  (needs a rule key) learns "‹merchant› immer in ‹category›" by name and,
+  with "Auch die N gefundenen umsortieren", moves the found bookings that
+  `mayResort` allows (open, rule, PLAN/MERCHANT_LIST guesses; never a
+  manual decision, transfer, refund or pre-start row) to that category of
+  their booking month.
 
 **Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
 - **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,

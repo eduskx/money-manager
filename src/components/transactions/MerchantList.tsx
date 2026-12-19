@@ -146,7 +146,7 @@ function MerchantRow({ merchant: m, onOpen }: { merchant: MerchantView; onOpen: 
   );
 }
 
-function RenameSheet({
+export function RenameSheet({
   merchant,
   onClose,
   onDone,

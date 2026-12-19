@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { periodRange, searchAmount, type SearchFilters } from "@/lib/search-filters";
 import { detectSubscriptions, type Charge, type Subscription } from "@/lib/subscriptions";
 import { loadMerchantNames } from "@/lib/merchant-names";
-import { displayName, merchantNameKey, type MerchantNames } from "@/lib/transaction-rules";
+import { summarizeMerchant } from "@/lib/search-merchant";
+import { displayName, merchantKey, merchantNameKey, transactionTitle, type MerchantNames } from "@/lib/transaction-rules";
 import { toView, VIEW_SELECT, type TransactionView } from "@/lib/transactions";
 
 /** Most rows one search shows; the summary says when there are more. */
@@ -21,6 +22,26 @@ export type SearchResult = {
   total: number;
   /** Net of the rows shown, EUR, ignored rows left out. */
   sum: number;
+  /** Every result is this one merchant: the card above the list. */
+  merchant: SearchMerchant | null;
+};
+
+/** The merchant card above the results (L4, Edu's pick A). */
+export type SearchMerchant = {
+  /** `merchantNameKey`, for renaming. */
+  key: string;
+  /** `merchantKey`, for the category rule; null when none is possible. */
+  ruleKey: string | null;
+  name: string;
+  bankName: string;
+  own: boolean;
+  checked: boolean;
+  /** All matches (may exceed the rows shown). */
+  count: number;
+  averageOut: number | null;
+  mostlyIn: string | null;
+  /** The rows shown: what "Auch die gefundenen umsortieren" moves. */
+  transactionIds: string[];
 };
 
 /** Listed once: no bank half of a PayPal pair, no part of a split. */
@@ -112,7 +133,44 @@ export async function searchTransactions(householdId: string, f: SearchFilters, 
   const list = Array.from(groups.values())
     .sort((a, b) => b.year - a.year || b.month - a.month)
     .map(({ cents, ...g }) => ({ ...g, sum: cents / 100 }));
-  return { groups: list, total, sum: sumCents / 100 };
+  // Only when every match is shown: a merchant found among the newest 200
+  // may still hide others further back.
+  const merchant = total <= rows.length ? await searchMerchant(householdId, rows, names, total) : null;
+  return { groups: list, total, sum: sumCents / 100, merchant };
+}
+
+async function searchMerchant(
+  householdId: string,
+  rows: { id: string; counterparty: string | null; purpose: string | null; bookingText: string | null; amount: Prisma.Decimal; currency: string; ignored: boolean; section: string | null; column: { name: string } | null }[],
+  names: MerchantNames,
+  total: number,
+): Promise<SearchMerchant | null> {
+  const summary = summarizeMerchant(
+    rows.map((r) => ({
+      nameKey: merchantNameKey(r.counterparty, r.purpose),
+      ruleKey: merchantKey(r.counterparty, r.purpose),
+      amount: Number(r.amount),
+      currency: r.currency,
+      ignored: r.ignored,
+      category: r.section === "EXPENSE" ? (r.column?.name ?? null) : null,
+    })),
+  );
+  if (!summary) return null;
+  const saved = await prisma.merchantName.findUnique({
+    where: { householdId_key: { householdId, key: summary.key } },
+    select: { name: true },
+  });
+  const bankName = transactionTitle(rows[0], new Map());
+  const own = names.get(summary.key);
+  return {
+    ...summary,
+    name: own ?? bankName,
+    bankName,
+    own: own !== undefined,
+    checked: saved !== null,
+    count: total,
+    transactionIds: rows.map((r) => r.id),
+  };
 }
 
 /** Category names for the search filter: every name the household's months use, once. */
