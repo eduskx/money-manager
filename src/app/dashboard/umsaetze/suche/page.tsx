@@ -5,12 +5,14 @@ import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { prisma } from "@/lib/prisma";
+import { loadCategoryChoices } from "@/lib/merchant-category";
 import { parseSearchParams } from "@/lib/search-filters";
 import { loadCategoryNames, SEARCH_LIMIT, searchTransactions } from "@/lib/transaction-search";
 import type { ColumnOption } from "@/lib/transactions";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { formatMonth, formatSigned } from "@/components/transactions/labels";
 import { SearchControls } from "@/components/transactions/SearchControls";
+import { SearchMerchantCard } from "@/components/transactions/SearchMerchantCard";
 import { TransactionList } from "@/components/transactions/TransactionList";
 import { Card } from "@/components/ui";
 
@@ -47,6 +49,8 @@ export default async function SuchePage({
         },
       })
     : [];
+  // Chips for the merchant card's "Kategorie" sheet.
+  const choices = result?.merchant && canEdit ? await loadCategoryChoices(household.id) : [];
   const columnsByKey = new Map<string, ColumnOption[]>(months.map((m) => [`${m.year}-${m.month}`, m.columns]));
 
   return (
@@ -65,6 +69,9 @@ export default async function SuchePage({
         <Card className="mt-5 text-callout text-muted">Nichts gefunden. Probier ein anderes Wort oder weniger Filter.</Card>
       ) : (
         <>
+          {result.merchant && (
+            <SearchMerchantCard merchant={result.merchant} categories={choices} readOnly={!canEdit} />
+          )}
           <p className="mx-1 mt-4 text-callout text-muted" aria-live="polite">
             {result.total === 1 ? "1 Treffer" : `${result.total} Treffer`}
             {result.total > SEARCH_LIMIT && `, die neuesten ${SEARCH_LIMIT}`} ·{" "}
