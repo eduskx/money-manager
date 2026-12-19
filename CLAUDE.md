@@ -539,6 +539,15 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   by its own name (every word of the key in counterparty/purpose). Empty
   name or the bank's name removes it; the action only accepts keys of the
   household's own bookings.
+- **Merchant page** (S5, Edu's pick A, 2026-12-19,
+  `/dashboard/umsaetze/haendler/[key]`, `loadMerchantBookings` in
+  `transaction-search.ts`, UI `MerchantHeader`): a tap in the list opens it
+  (`merchantHref`; long press still selects). Head card with name, numbers
+  (count, Ø, "meist in"), "Umbenennen" (`RenameSheet`), "Kategorie" (the
+  search card's `CategorySheet`, "Auch die N bisherigen umsortieren") and
+  "Passt so" while unchecked; then every booking (exact `merchantNameKey`,
+  no savings rows, at most `SEARCH_LIMIT`) by the month it counts for,
+  tappable like the month list.
 - "Passt so" (L4, Edu's pick B, 2026-12-19): the rename sheet offers it
   next to Speichern; it stores a `MerchantName` row with `name = null`
   (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
@@ -909,6 +918,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/suche` | Suche über alle Monate (`?q=&typ=&kat=&zeit=`) |
 | `/dashboard/umsaetze/abos` | Abos & Verträge (erkannt aus den Umsätzen) |
 | `/dashboard/umsaetze/haendler` | Händlernamen: eigene Namen für Händler (gelten überall, auch künftig) |
+| `/dashboard/umsaetze/haendler/[key]` | Ein Händler: Zahlen, Umbenennen, Kategorie, Passt so, alle Umsätze nach Monat |
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |

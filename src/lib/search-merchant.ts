@@ -31,11 +31,15 @@ export const MERCHANT_CARD_FROM = 2;
 
 /**
  * The one merchant behind all search results, or null when the results
- * mix merchants (or are too few). Rows come newest first; a tie for
+ * mix merchants (or are fewer than `minRows`; the merchant page passes 1).
+ * Rows come newest first; a tie for
  * "mostly in" goes to the category of the newer booking.
  */
-export function summarizeMerchant(rows: readonly MerchantRow[]): MerchantSummary | null {
-  if (rows.length < MERCHANT_CARD_FROM) return null;
+export function summarizeMerchant(
+  rows: readonly MerchantRow[],
+  minRows: number = MERCHANT_CARD_FROM,
+): MerchantSummary | null {
+  if (rows.length < Math.max(1, minRows)) return null;
   const key = rows[0].nameKey;
   if (!key || rows.some((r) => r.nameKey !== key)) return null;
   const ruleKey = rows[0].ruleKey && rows.every((r) => r.ruleKey === rows[0].ruleKey) ? rows[0].ruleKey : null;

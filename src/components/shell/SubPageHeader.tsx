@@ -20,7 +20,8 @@ export function SubPageHeader({
 }: {
   backHref: string;
   backLabel: string;
-  title: ReactNode;
+  /** Left out when the page shows its own heading (e.g. a merchant card). */
+  title?: ReactNode;
   subtitle?: ReactNode;
   /** Optional button on the right of the title row. */
   action?: ReactNode;
@@ -38,13 +39,15 @@ export function SubPageHeader({
         <IconChevronLeft className="h-5 w-5" />
         {backLabel}
       </MonthLink>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h1 className="text-title break-words">{title}</h1>
-          {subtitle && <p className="mt-1 text-callout text-muted">{subtitle}</p>}
+      {title !== undefined && (
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <h1 className="text-title break-words">{title}</h1>
+            {subtitle && <p className="mt-1 text-callout text-muted">{subtitle}</p>}
+          </div>
+          {action}
         </div>
-        {action}
-      </div>
+      )}
     </header>
   );
 }
