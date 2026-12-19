@@ -130,11 +130,11 @@ export function EntryStatusText({ entry, tracking }: { entry: StatusEntry; track
   return <span className={cx("text-caption", TEXT_TONE[view.tone])}>{view.text}</span>;
 }
 
-/** Heading above a status group: "NOCH OFFEN · 192,48 €". */
-export function StatusGroupHeading({ title, total }: { title: string; total: string }) {
+/** One line above the list: "NOCH OFFEN · 192,48 €". The list itself is not reordered. */
+export function OpenTotalLine({ total }: { total: string }) {
   return (
-    <h3 className="mx-1 mb-1 text-micro font-bold tracking-[0.12em] text-muted uppercase">
-      {title} · <span className="tabular-nums">{total}</span>
-    </h3>
+    <p className="mx-1 mb-1 text-micro font-bold tracking-[0.12em] text-muted uppercase">
+      Noch offen · <span className="tabular-nums">{total}</span>
+    </p>
   );
 }

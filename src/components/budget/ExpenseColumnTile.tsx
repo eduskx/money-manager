@@ -192,7 +192,7 @@ export function ExpenseColumnTile({
         {mode === "sum" && (
           <>
             <div className="mt-3">
-              <EntryList entries={column.entries} section="EXPENSE" tracking={tracking} />
+              <EntryList entries={column.entries} tracking={tracking} />
             </div>
             <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
           </>
