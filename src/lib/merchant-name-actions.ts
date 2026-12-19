@@ -12,7 +12,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
-import { renameMerchant, type RenameResult } from "@/lib/merchant-names";
+import { keepMerchantName, renameMerchant, type RenameResult } from "@/lib/merchant-names";
 
 const Input = z.object({
   key: z.string().min(1).max(120),
@@ -29,4 +29,16 @@ export async function setMerchantName(key: string, name: string): Promise<Rename
   const result = await renameMerchant(household.id, parsed.data.key, parsed.data.name);
   if (result.ok) revalidatePath("/dashboard", "layout");
   return result;
+}
+
+/** "Passt so": keep the bank's name and mark the merchant as checked. */
+export async function confirmMerchantName(key: string): Promise<boolean> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const household = await getActiveHousehold(session.user.id);
+  const parsed = Input.shape.key.safeParse(key);
+  if (!hasRole(household.role, "EDITOR") || !parsed.success) return false;
+  const ok = await keepMerchantName(household.id, parsed.data);
+  if (ok) revalidatePath("/dashboard", "layout");
+  return ok;
 }

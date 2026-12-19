@@ -506,6 +506,11 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   by its own name (every word of the key in counterparty/purpose). Empty
   name or the bank's name removes it; the action only accepts keys of the
   household's own bookings.
+- "Passt so" (L4, Edu's pick B, 2026-12-19): the rename sheet offers it
+  next to Speichern; it stores a `MerchantName` row with `name = null`
+  (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
+  checked without an own name. The list shows "Noch nicht geprüft" (most
+  bookings first) and "Geprüft" (A-Z); resetting a name unchecks it.
 
 **Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
 - **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,
