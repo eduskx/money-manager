@@ -15,3 +15,4 @@ export { Toast, useToast } from "./Toast";
 export type { ToastMessage } from "./Toast";
 export type { TabItem } from "./TabBar";
 export { cx } from "./cx";
+export { useLongPress } from "./useLongPress";

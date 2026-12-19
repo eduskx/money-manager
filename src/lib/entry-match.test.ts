@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   dueDate,
+  effectivePaid,
   entryStatus,
   mayLearnKey,
   openAmount,
@@ -135,5 +136,13 @@ describe("mayLearnKey", () => {
     // An automatic amount guess never teaches anything.
     expect(mayLearnKey(bill, "amount", false)).toBe(false);
     expect(mayLearnKey(bill, "key", true)).toBe(false);
+  });
+});
+
+describe("effectivePaid", () => {
+  it("counts a tick by hand as the full amount", () => {
+    expect(effectivePaid(50, 0, false)).toBe(0);
+    expect(effectivePaid(50, 20, true)).toBe(50);
+    expect(effectivePaid(50, 60, true)).toBe(60); // more linked than planned stays
   });
 });

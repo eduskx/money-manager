@@ -555,6 +555,22 @@ export async function setEntryDueDay(formData: FormData) {
   revalidateBudget();
 }
 
+/**
+ * Ticks a plan entry as paid by hand, or takes the tick back (tap on its
+ * status icon). Only this month's entry, never the Vorlage: the bank booking
+ * came but under another name, or the app missed it. Totals stay as they are.
+ */
+export async function setEntryMarkedPaid(id: string, markedPaid: boolean) {
+  const userId = await requireUserId();
+  const parsed = z.object({ id: z.string().min(1).max(64), markedPaid: z.boolean() }).safeParse({ id, markedPaid });
+  if (!parsed.success) return;
+  await prisma.entry.updateMany({
+    where: { id: parsed.data.id, month: { isTemplate: false, household: memberOf(userId, "EDITOR") } },
+    data: { markedPaid: parsed.data.markedPaid },
+  });
+  revalidateBudget();
+}
+
 const recurrenceSchema = z.object({
   id: z.string().min(1),
   repeat: z.coerce.number().int(),

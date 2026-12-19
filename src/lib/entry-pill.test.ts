@@ -24,6 +24,14 @@ describe("entryStatusView", () => {
     expect(entryStatusView({ ...salary, paid: 2812 }, dec).text).toBe("eingegangen");
     expect(entryStatusView(salary, dec).text).toBe("fällig am 1. · noch nicht da");
   });
+
+  it("says when an entry was ticked by hand", () => {
+    expect(entryStatusView({ ...rent, paid: 850, markedPaid: true }, dec)).toEqual({
+      kind: "paid",
+      text: "von Hand abgehakt",
+      tone: "positive",
+    });
+  });
 });
 
 describe("openTotal", () => {

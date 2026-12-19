@@ -12,7 +12,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
-import { keepMerchantName, renameMerchant, type RenameResult } from "@/lib/merchant-names";
+import { keepMerchantName, keepMerchantNames, renameMerchant, type RenameResult } from "@/lib/merchant-names";
 
 const Input = z.object({
   key: z.string().min(1).max(120),
@@ -41,4 +41,19 @@ export async function confirmMerchantName(key: string): Promise<boolean> {
   const ok = await keepMerchantName(household.id, parsed.data);
   if (ok) revalidatePath("/dashboard", "layout");
   return ok;
+}
+
+/** The most merchants one "Passt so" selection may send (payload cap). */
+const MAX_KEYS = 1000;
+
+/** "Passt so" for every selected merchant. Returns how many were checked. */
+export async function confirmMerchantNames(keys: string[]): Promise<number> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const household = await getActiveHousehold(session.user.id);
+  const parsed = z.array(Input.shape.key).min(1).max(MAX_KEYS).safeParse(keys);
+  if (!hasRole(household.role, "EDITOR") || !parsed.success) return 0;
+  const count = await keepMerchantNames(household.id, parsed.data);
+  if (count > 0) revalidatePath("/dashboard", "layout");
+  return count;
 }

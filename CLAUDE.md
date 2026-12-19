@@ -440,6 +440,14 @@ pick A + C)**
   only for bills (due day) and income (`mayLearnKey`), never from a plan
   amount guess, and so does the Vorlage entry of the same name. `buildCopy` copies `dueDay` + `matchKey`.
 - `Entry.dueDay` (1..31, clamped) only drives the status (overdue, "fällig am").
+- **Tick by hand** (Edu's pick A, 2026-12-19): with bank data a tap on the
+  status icon sets `Entry.markedPaid` (this month only, never the Vorlage,
+  not copied by `buildCopy`; `setEntryMarkedPaid`). `loadMonthView` then
+  counts `paid` = max(linked, amount) (`effectivePaid`), so status, „Noch
+  offen“ and Start's overdue names follow; totals and the chain don't change.
+  Text „von Hand abgehakt“; tap again removes it. Paid by the bank = not
+  tappable. The status line under the name now opens the due-day / „Wie
+  oft?“ sheet (`EntryStatusText`); without bank data the icon still does.
 - **Fixkosten (R3, Edu's pick A, 2026-12-19, `recurrence.ts` pure):**
   `ExpenseColumn.fixed` = the locked Fixkosten category (lock icon, always
   „Feste Beträge“, no Richtwert switch, can't be deleted; set for new plans,
@@ -523,6 +531,10 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
   checked without an own name. The list shows "Noch nicht geprüft" (most
   bookings first) and "Geprüft" (A-Z); resetting a name unchecks it.
+  Holding an unchecked merchant (or "Auswählen") starts a selection: tick
+  circles left, "Alle", a bar in place of the tab bar (portaled to
+  `<body>`) with „Passt so“ for all (`confirmMerchantNames`, `createMany` +
+  `skipDuplicates`, never over an own name). Hook `ui/useLongPress`.
 - **Merchant card in the search** (L4, Edu's pick A, `search-merchant.ts`
   pure, `merchant-category.ts` DB, `merchant-category-actions.ts`, UI
   `SearchMerchantCard`): when every match (at least 2, all shown) is one

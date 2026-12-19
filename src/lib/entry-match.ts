@@ -184,3 +184,11 @@ export function entryStatus(
 export function openAmount(entry: { amount: number }, paidAmount: number): number {
   return Math.max(0, Math.round((entry.amount - paidAmount) * 100) / 100);
 }
+
+/**
+ * What an entry counts as paid: the linked money, or its full amount once it
+ * was ticked by hand (the booking came, but under another name).
+ */
+export function effectivePaid(amount: number, linked: number, markedPaid: boolean): number {
+  return markedPaid ? Math.max(linked, amount) : linked;
+}

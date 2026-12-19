@@ -11,6 +11,7 @@ import { Prisma, Section } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
 import { daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { effectivePaid } from "@/lib/entry-match";
 import { countsIn } from "@/lib/recurrence";
 
 // ---------------------------------------------------------------------------
@@ -103,6 +104,8 @@ export type EntryView = {
   matchKey: string | null;
   /** Money already linked to it this month (positive). 0 in the Vorlage. */
   paid: number;
+  /** Ticked as paid by hand: `paid` is then at least the amount. */
+  markedPaid: boolean;
   /** Rücklagen only: the savings account this reserve goes to. */
   savingsAccountId: string | null;
 };
@@ -209,7 +212,13 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       savingsAccountId: r.savingsAccountId,
       // Bank bookings or the deposit on the savings account, whichever is
       // more: both can describe the same transfer, so they never add up.
-      paid: Math.round(Math.max(paid.get(r.id) ?? 0, Number(r.savingsDeposit?.amount ?? 0)) * 100) / 100,
+      // A tick by hand counts as the full amount.
+      paid: effectivePaid(
+        Number(r.amount),
+        Math.round(Math.max(paid.get(r.id) ?? 0, Number(r.savingsDeposit?.amount ?? 0)) * 100) / 100,
+        r.markedPaid,
+      ),
+      markedPaid: r.markedPaid,
     };
     if (r.section === Section.INCOME) view.income.push(entry);
     else if (r.section === Section.RUECKLAGE) view.ruecklagen.push(entry);
