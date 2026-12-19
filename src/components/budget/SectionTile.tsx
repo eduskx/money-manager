@@ -26,7 +26,9 @@ function postenText(count: number) {
  * plan amount, the actual amount of a real month, and the number of entries.
  * A tap opens a sheet with the entries, edited inline as in the column sheets.
  *
- * `actual` is undefined in the template (no transactions there).
+ * `actual` is undefined in the template (no transactions there). For
+ * Einnahmen it is the income that counts (planned income before it arrives,
+ * `countedIncome`); `received` is what really came in, `missing` the rest.
  * `carry` (Einnahmen only) is the computed carry-over row: shown in the sheet,
  * not editable.
  */
@@ -36,6 +38,8 @@ export function SectionTile({
   entries,
   plan,
   actual,
+  received,
+  missing = 0,
   share,
   carry = null,
   carryLabel = "Vormonat",
@@ -47,6 +51,10 @@ export function SectionTile({
   entries: EntryView[];
   plan: number;
   actual?: number;
+  /** Einnahmen: what really came in (carry included). */
+  received?: number;
+  /** Einnahmen: planned income not there yet. */
+  missing?: number;
   /** Share of the income in percent (Rücklagen). */
   share?: number;
   carry?: number | null;
@@ -58,13 +66,21 @@ export function SectionTile({
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor } = SECTIONS[section];
   const count = entries.length + (carry !== null ? 1 : 0);
-  const istText = actual !== undefined ? `Ist ${formatEuro(actual)}` : null;
-  // One main number (simplify S1): what really happened in a real month, the
-  // plan in the template. The other number only small underneath.
+  const istText =
+    received !== undefined
+      ? `eingegangen ${formatEuro(received)}`
+      : actual !== undefined
+        ? `Ist ${formatEuro(actual)}`
+        : null;
+  // One main number (simplify S1): what counts in a real month, the plan in
+  // the template. The other number only small underneath; missing income
+  // stays visible in the words of the entry status.
   const sub =
-    actual !== undefined
-      ? `von ${formatEuro(plan)}`
-      : share !== undefined
+    missing > 0
+      ? `${formatEuro(missing)} noch nicht da`
+      : actual !== undefined
+        ? `von ${formatEuro(plan)}`
+        : share !== undefined
         ? `${Math.round(share)} % der Einnahmen`
         : postenText(count);
 
@@ -72,7 +88,7 @@ export function SectionTile({
     <>
       <TileTrigger
         anchor={anchor}
-        label={`${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}, ${postenText(count)}. Einträge anzeigen`}
+        label={`${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`}
         onOpen={() => setOpen(true)}
       >
         <Icon className="h-6 w-6 text-accent" />

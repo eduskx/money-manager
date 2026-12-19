@@ -629,7 +629,9 @@ One name per number, no spreadsheet words in the UI:
 - Expense columns are **„Kategorien"** in the UI (code keeps `ExpenseColumn`),
   entries are **„Einträge"** (never „Posten").
 - Category tiles (Edu's pick A) lead with **„x € frei" / „x € drüber"**,
-  „spent von plan" small underneath. Einnahmen/Rücklagen tiles lead with the
+  „spent von plan" small underneath. The Einnahmen tile leads with the
+  income that counts (planned income before it arrives, see Budget-Kopf),
+  „x € noch nicht da" or „von Plan" small; the Rücklagen tile leads with the
   actual amount, „von Plan" small. The Vorlage shows plan + share of income.
 - Start (S2, Edu's pick A): the inbox is ONE row „N Umsätze prüfen" →
   `/dashboard/umsaetze/pruefen` (the sort cards live in Umsätze only);
@@ -746,9 +748,14 @@ kein `bg-gray-50`, kein `emerald`.
   Aufteilungs-Balken Ausgaben · Rücklagen · frei) und zwei `SectionTile`s
   (Einnahmen, Rücklagen → Sheet mit den Posten, Übertrag-Zeile im
   Einnahmen-Sheet). Echte Monate zeigen überall **Plan und Ist**
-  (`budgetSummary`): Ist-Einnahmen = Übertrag + zugeordnete Geldeingänge,
-  „Ist bisher" = Ist-Einnahmen − Ist-Ausgaben − Ist-Rücklagen (vor dem
-  Gehalt also negativ, das ist gewollt). Die Vorlage zeigt nur den Plan.
+  (`budgetSummary`). **Geplante Einnahmen zählen sofort** (Edu,
+  2026-12-19, `countedIncome`): Die Einnahmen-Kachel zeigt groß Übertrag +
+  je Einnahme-Eintrag max(Plan, verknüpftes Ist) + Geldeingänge ohne Eintrag
+  (= Ist + offene Plan-Beträge). Ein früh eingegangenes Nebeneinkommen
+  verdeckt so kein fehlendes Gehalt. Darunter „x € noch nicht da", solange
+  etwas fehlt, sonst „von Plan"; das Sheet nennt „eingegangen" (nur Ist).
+  Übertragskette und Start bleiben unverändert. Die Vorlage zeigt nur den
+  Plan.
 - **Budget-Limit je Spalte** (Edu, 2026-12-17): `ExpenseColumn.budgetLimit`
   (nullbar). Gesetzt ersetzt es die Summe der Posten als Plan der Spalte
   (`columnPlan`, `totalsOfView`, `computeTotals(entries, limits)`), also auch

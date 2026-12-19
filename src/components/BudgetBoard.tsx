@@ -46,7 +46,7 @@ export function BudgetBoard({
   /** The household's savings accounts: a reserve can point to one (S4). */
   savingsAccounts?: SavingsAccountOption[] | null;
 }) {
-  const summary = budgetSummary(totals, carry, actuals ?? null);
+  const summary = budgetSummary(totals, carry, actuals ?? null, view.income);
   const share = totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
   return (
@@ -60,6 +60,8 @@ export function BudgetBoard({
           entries={view.income}
           plan={totals.income}
           actual={summary.ist?.income}
+          received={summary.ist?.incomeReceived}
+          missing={summary.ist?.incomeMissing}
           carry={carry}
           carryLabel={carryLabel}
           tracking={tracking}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { budgetSummary } from "./budget-summary";
+import { budgetSummary, countedIncome } from "./budget-summary";
 
 const totals = { income: 2812.05, ausgaben: 1497.86, ruecklagen: 400, restbetrag: 914.19 };
 
@@ -15,6 +15,14 @@ describe("budgetSummary", () => {
   it("adds the carry-over to the actual income, like the plan does", () => {
     const s = budgetSummary(totals, 120, { income: 2450, expenses: 1080.33, ruecklagen: 100 });
     expect(s.ist?.income).toBe(2570);
+    expect(s.ist?.incomeReceived).toBe(2570);
+  });
+
+  it("counts the planned salary before it arrives and names what is missing", () => {
+    const s = budgetSummary(totals, 120, { income: 0, expenses: 0, ruecklagen: 0 }, [{ amount: 2692.05, paid: 0 }]);
+    expect(s.ist?.income).toBe(2812.05);
+    expect(s.ist?.incomeReceived).toBe(120);
+    expect(s.ist?.incomeMissing).toBe(2692.05);
   });
 
   it("compares the planned parts with each other when the plan exceeds the income", () => {
@@ -26,5 +34,40 @@ describe("budgetSummary", () => {
   it("keeps an empty bar without income", () => {
     const s = budgetSummary({ income: 0, ausgaben: 0, ruecklagen: 0, restbetrag: 0 }, null, null);
     expect(s.split.every((x) => x.percent === 0)).toBe(true);
+  });
+});
+
+describe("countedIncome", () => {
+  it("counts the plan while nothing came in", () => {
+    expect(countedIncome([{ amount: 2500, paid: 0 }], 0)).toEqual({ counted: 2500, missing: 2500 });
+  });
+
+  it("counts the actual amount once it is there, even above the plan", () => {
+    expect(countedIncome([{ amount: 2500, paid: 2600 }], 2600)).toEqual({ counted: 2600, missing: 0 });
+  });
+
+  it("counts a smaller payment plus the rest still expected", () => {
+    expect(countedIncome([{ amount: 2500, paid: 2400 }], 2400)).toEqual({ counted: 2500, missing: 100 });
+  });
+
+  it("does not let an early side income hide the missing salary", () => {
+    const entries = [
+      { amount: 2500, paid: 0 },
+      { amount: 300, paid: 300 },
+    ];
+    expect(countedIncome(entries, 300)).toEqual({ counted: 2800, missing: 2500 });
+  });
+
+  it("adds money in without a plan entry on top of the missing salary", () => {
+    // Unplanned money in must not stand in for the salary.
+    expect(countedIncome([{ amount: 2500, paid: 0 }], 3000)).toEqual({ counted: 5500, missing: 2500 });
+  });
+
+  it("ignores entries without a positive amount", () => {
+    expect(countedIncome([{ amount: 0, paid: 0 }, { amount: -50, paid: 0 }], 10)).toEqual({ counted: 10, missing: 0 });
+  });
+
+  it("is the actual income when there are no entries", () => {
+    expect(countedIncome([], 123.45)).toEqual({ counted: 123.45, missing: 0 });
   });
 });
