@@ -12,7 +12,7 @@ import { SavingsTypeIcon } from "./SavingsTypeIcon";
 /**
  * The dashed "Neues Konto" tile at the end of the grid. A tap opens a sheet
  * where the person picks the account type; picking one creates the account at
- * once and opens it (named later via the pencil, like everywhere else).
+ * once and opens it (named later by tapping the name, like everywhere else).
  */
 export function NewAccountTile() {
   const [open, setOpen] = useState(false);

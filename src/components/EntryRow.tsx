@@ -41,7 +41,6 @@ export function EntryRow({
   const [, startTransition] = useTransition();
   // Every block that holds entry rows sits on bg-surface (blocks, sheet).
   const surface = "bg-surface";
-  const focusSurface = "focus:bg-surface";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   // Ob gerade IRGENDEIN Feld dieser Zeile den Fokus hat -> Haken statt Mülleimer.
@@ -143,7 +142,7 @@ export function EntryRow({
           onKeyDown={labelKey}
           aria-label="Bezeichnung"
           title={label}
-          className={`min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-2 text-sm text-ink outline-none hover:border-line focus:border-accent ${focusSurface}`}
+          className="min-w-0 flex-1 rounded-field bg-transparent px-2 py-2 text-sm text-ink outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
         />
         {/* Die Zelle: zeigt das Ergebnis, ist selbst nicht tippbar (readOnly) –
             getippt wird in der Formelzeile darunter. */}
@@ -162,7 +161,7 @@ export function EntryRow({
           inputMode="none"
           aria-label="Betrag in Euro – zum Bearbeiten anklicken"
           title={formula ? `Formel: ${formula}` : undefined}
-          className={`w-20 shrink-0 cursor-pointer rounded-md border border-transparent bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none hover:border-line focus:border-accent ${focusSurface}`}
+          className="w-20 shrink-0 cursor-pointer rounded-field bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
         />
 
         {rowFocused ? (
@@ -173,7 +172,7 @@ export function EntryRow({
             onMouseDown={(e) => e.preventDefault()}
             onClick={confirm}
             aria-label="Änderung übernehmen"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-accent transition hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <IconCheck className="h-4 w-4" />
           </button>
@@ -197,7 +196,7 @@ export function EntryRow({
       </div>
 
       {/* Status unter der Bezeichnung, bündig mit ihrem Text. */}
-      {status && !editing && <div className="-mt-2.5 min-w-0 px-2 pb-1">{status}</div>}
+      {status && !editing && !rowFocused && <div className="-mt-2.5 min-w-0 px-2 pb-1">{status}</div>}
 
       {/* Die aufklappende Formelzeile: breites Feld + Live-Ergebnis. */}
       {editing && (

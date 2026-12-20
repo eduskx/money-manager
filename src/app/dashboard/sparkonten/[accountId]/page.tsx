@@ -169,7 +169,6 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
                     action={renameSavingsAccount}
                     ariaLabel="Name des Kontos"
                     className="text-body font-bold text-ink"
-                    iconClassName="text-faint"
                   />
                 </div>
               </div>

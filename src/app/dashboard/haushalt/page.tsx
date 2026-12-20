@@ -47,7 +47,6 @@ export default async function HouseholdPage({
               action={renameHousehold}
               ariaLabel="Name des Haushalts"
               className="text-title text-ink"
-              iconClassName="text-muted"
             />
           ) : (
             <p className="text-title text-ink">{household.name}</p>

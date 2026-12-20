@@ -10,6 +10,7 @@ import type { SavingsAccountOption } from "@/lib/tagesgeld";
 import { formatEuro } from "@/lib/format";
 import { AddExpenseColumn } from "@/components/AddExpenseColumn";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
+import { SortableColumnGrid } from "@/components/budget/SortableColumnGrid";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
@@ -146,23 +147,30 @@ export function BudgetBoard({
             )}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 @min-[560px]:grid-cols-3 @min-[880px]:grid-cols-4">
-          {view.columns.map((c) => (
-            <ExpenseColumnTile
-              key={c.id}
-              monthId={monthId}
-              column={c}
-              plan={columnPlan(c)}
-              actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
-              income={totals.income}
-              tracking={tracking}
-              columns={columnOptions}
-            />
-          ))}
+        <SortableColumnGrid
+          monthId={monthId}
+          isTemplate={carry === null}
+          className="grid grid-cols-2 gap-3 @min-[560px]:grid-cols-3 @min-[880px]:grid-cols-4"
+          tiles={view.columns.map((c) => ({
+            id: c.id,
+            name: c.name,
+            tile: (
+              <ExpenseColumnTile
+                monthId={monthId}
+                column={c}
+                plan={columnPlan(c)}
+                actual={actuals ? (actuals.byColumn[c.id] ?? 0) : undefined}
+                income={totals.income}
+                tracking={tracking}
+                columns={columnOptions}
+              />
+            ),
+          }))}
+        >
           {view.columns.length < MAX_EXPENSE_COLUMNS && (
             <AddExpenseColumn monthId={monthId} />
           )}
-        </div>
+        </SortableColumnGrid>
       </section>
     </div>
   );

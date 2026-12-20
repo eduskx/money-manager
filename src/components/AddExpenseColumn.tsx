@@ -2,7 +2,7 @@ import { addExpenseColumn } from "@/lib/actions";
 import { IconPlus } from "@/components/icons";
 
 // Dashed tile at the end of the column grid: creates a column named
-// "Neue Spalte" right away (rule: create first, name via the pencil after).
+// "Neue Spalte" right away (rule: create first, name it by tapping it after).
 // BudgetBoard stops rendering it at MAX_EXPENSE_COLUMNS.
 export function AddExpenseColumn({ monthId }: { monthId: string }) {
   return (
