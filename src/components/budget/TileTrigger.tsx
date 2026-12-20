@@ -19,6 +19,7 @@ export function TileTrigger({
   onOpen,
   className,
   bare = false,
+  describedBy,
   children,
 }: {
   /** Fragment for the href, e.g. "spalte-abc". */
@@ -29,6 +30,8 @@ export function TileTrigger({
   className?: string;
   /** Only the link behavior, the caller styles it (Start rows). */
   bare?: boolean;
+  /** Id of a hint, e.g. how to move the tile. */
+  describedBy?: string;
   children: ReactNode;
 }) {
   function open(e: MouseEvent | KeyboardEvent) {
@@ -42,6 +45,7 @@ export function TileTrigger({
       role="button"
       aria-haspopup="dialog"
       aria-label={label}
+      aria-describedby={describedBy}
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === " ") open(e);

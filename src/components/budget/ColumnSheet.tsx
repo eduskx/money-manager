@@ -119,7 +119,6 @@ export function ColumnSheet({
             action={renameExpenseColumn}
             ariaLabel="Name der Kategorie"
             className="text-xl font-extrabold text-ink"
-            iconClassName="text-faint"
           />
         </div>
 

@@ -17,7 +17,8 @@ import { TileTrigger } from "./TileTrigger";
  * lead with what is still free ("140,88 € frei", Edu's pick A in simplify S1),
  * spent vs plan small underneath. A tap opens a
  * bottom sheet with the column's entries, where they are edited inline as
- * before (values directly, the name via the pencil).
+ * before (values directly, the name by tapping it). Held, the tile moves
+ * (`SortableColumnGrid`).
  *
  * `actual` is set for real months. The template has no actuals, so there the
  * ring shows the column's share of the income instead.
@@ -67,6 +68,7 @@ export function ExpenseColumnTile({
         anchor={`spalte-${column.id}`}
         label={`${column.name}: ${status.spoken}. Einträge anzeigen`}
         onOpen={() => setOpen(true)}
+        describedBy="sortier-hinweis"
         className="min-h-40"
       >
         {/* Fixed-width wrapper: keeps the ring left-aligned (it centers itself). */}

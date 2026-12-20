@@ -287,7 +287,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
   „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen legt an und öffnet
   das Konto. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
-  S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (Stift), Art,
+  S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (antippen), Art,
   Löschen.
 
 **Richtwerte (`src/lib/estimate.ts` pure, `estimate-db.ts`, Edu 2026-12-18)**
@@ -708,14 +708,23 @@ so CSV import and bank sync both get it.
   nehmen `requireEditableHousehold()` in `actions.ts`. Schreiben braucht
   **EDITOR**, VIEWER liest nur; ein Verstoß bricht still ab. Konto löschen
   entfernt nur Haushalte, in denen der User allein ist (`deleteSoleHouseholds`).
-- **Bearbeiten — eine Regel für die ganze App, Handy wie PC:**
-  - **Werte** (Zeilen-Bezeichnung, Betrag) → **direkt anklickbar**.
-  - **Namen/Überschriften** (Sparkonto, Ausgaben-Spalte, Block) → erst über das
-    **Stift-Icon** bearbeitbar. Dafür gibt es genau eine Komponente:
-    **`src/components/EditableName.tsx`** (nimmt die Server-Action als Prop).
-    Neue umbenennbare Namen IMMER darüber lösen, nicht neu bauen.
+- **Bearbeiten — eine Regel für die ganze App, Handy wie PC (S6, Edu's pick
+  A, 2026-12-20: no pencil any more):** values (label, amount) AND
+  names/headings (savings account, category, block, household) are edited by
+  tapping them. While editing they are a filled field (`bg-sunken`, accent
+  ring) with a round accent check; Enter/blur saves, Escape discards. Names
+  always go through **`src/components/EditableName.tsx`** (takes the server
+  action as a prop); never build a second one.
+- **Category order (S6):** hold a category tile in Budget, it lifts, drag it,
+  let go (`SortableColumnGrid`, pointer events, no library; a non-passive
+  `touchmove` listener stops scrolling while lifted). Keyboard: Alt + arrow
+  keys on a focused tile. Saved at once via `reorderColumns`
+  (`column-order-actions.ts`): this month, every later month and the
+  Standardplan, matched by name (`orderByNames` in `column-order.ts`; a
+  column the order doesn't know stays behind its predecessor). Toast with
+  „Rückgängig". Viewers (disabled fieldset) can't lift a tile.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
-  Konto", „Neuer Block"), benannt wird danach per Stift. Kein Namensfeld vorab.
+  Konto", „Neuer Block"), benannt wird danach per Tippen auf den Namen. Kein Namensfeld vorab.
 - **Neuer Eintrag** (`AddEntry`, Edu's pick A 2026-12-18): two visible
   fields „Name" + „Betrag", no plus button; the round check appears only
   once both are filled (`isNewEntryReady` in `new-entry.ts`), Enter saves or
@@ -857,7 +866,7 @@ kein `bg-gray-50`, kein `emerald`.
   `warning`), Ist, „von Plan", „x € frei/drüber" (`columnStatus`). In der
   Vorlage (kein Ist) zeigt der Ring den Anteil an den Einnahmen. Tippen öffnet
   ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
-  Stift, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
+  Tippen auf den Titel, Gedrückthalten verschiebt die Kachel, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
   `<a role=button>`: `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für
   VIEWER klickbar. „Neue Spalte" ist die getönte Kachel am Ende des Rasters.
 - **Budget-Kopf = Variante B** (Edu, 2026-12-17): `SaldoSummary` (schlanker

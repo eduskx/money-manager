@@ -20,7 +20,7 @@ function postenText(count: number) {
 /**
  * One block of a savings account as a tile (sum + count), like the expense
  * columns in Budget. A tap opens a sheet with the entries, edited inline:
- * values directly, the name of an own block via the pencil.
+ * values directly, the name of an own block by tapping it.
  *
  * `year` is set for Einnahmen/Ausgaben: they are kept per year, new entries
  * go into the shown year. `custom` blocks can be renamed and deleted and do
@@ -66,7 +66,6 @@ export function SavingsBlockTile({
               action={renameTagesgeldBlock}
               ariaLabel="Name des Blocks"
               className="text-xl font-extrabold text-ink"
-              iconClassName="text-faint"
             />
           </div>
         )}
