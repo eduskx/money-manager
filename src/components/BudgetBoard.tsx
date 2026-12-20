@@ -105,6 +105,7 @@ export function BudgetBoard({
           carry={carry}
           carryLabel={carryLabel}
           tracking={tracking}
+          columns={columnOptions}
         />
         <SectionTile
           section="RUECKLAGE"
@@ -115,6 +116,7 @@ export function BudgetBoard({
           share={share}
           tracking={tracking}
           savingsAccounts={savingsAccounts}
+          columns={columnOptions}
         />
       </div>
 
