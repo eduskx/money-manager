@@ -210,8 +210,10 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   marks a carry that came from actuals.
 - **Start point** (Edu, 2026-12-18, `Household.startYear/startMonth/
   openingBalance`, pure `budget-start.ts`, DB `budget-start-db.ts`,
-  actions `budget-start-actions.ts`, UI `BudgetStartRow` in Profil >
-  Budget, Edu's pick A): the chain begins at the first month from the
+  actions `budget-start-actions.ts`, UI `BudgetStartRow` in Einstellungen >
+  Budget, Edu's pick A; the start month is picked with `MonthPicker`, the
+  same year stepper + month grid as the `MonthChip` sheet, only months with
+  a plan selectable, S7 2026-12-20): the chain begins at the first month from the
   start on with NO carry (`carryIsOpening`; since 2026-12-18 the opening
   balance is no longer counted as income, only that month's real income); earlier months still chain among themselves but carry
   nothing over (`beforeStart`, Budget shows a "Vor deinem Start" note).
@@ -791,6 +793,12 @@ kein `bg-gray-50`, kein `emerald`.
   `bg-saldo` am selben Element, entscheidet die Reihenfolge im **erzeugten
   Stylesheet**, nicht die im `className` — daran ist die Saldo-Kachel schon
   einmal unsichtbar geworden. Nicht „aufräumen".
+- **Einstellungen (S7, Edu's pick A, 2026-12-20):** `/dashboard/profil`
+  is titled „Einstellungen“ and split by `SettingsTabs` (segmented control
+  of links, `replace`, so Back leaves the page): Darstellung · Budget ·
+  Bank (only with bank sync) · Konto. `ConsentHint` stays above the tabs;
+  reminders and push link to `?tab=bank`, the Standardplan back link to
+  `?tab=budget`. New settings go into one of these tabs.
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
   lesen dieselben Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
@@ -945,7 +953,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Name/Art/Löschen |
-| `/dashboard/profil` | Name / E-Mail / Passwort ändern, Abmelden, Konto löschen |
+| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|budget|bank|konto`, `settings-tabs.ts`): Darstellung, Standardplan + Startpunkt, Bankverbindungen, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
 | `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |
