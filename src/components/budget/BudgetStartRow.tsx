@@ -11,10 +11,10 @@ import type {
 import { parseAmount } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconChevronRight } from "@/components/icons";
+import { MonthPicker, MonthPickerLegend } from "@/components/MonthPicker";
 import {
   AmountField,
   Button,
-  Chip,
   cx,
   focusRing,
   Sheet,
@@ -31,7 +31,6 @@ const monthYear = new Intl.DateTimeFormat("de-DE", {
   month: "long",
   year: "numeric",
 });
-const monthShort = new Intl.DateTimeFormat("de-DE", { month: "short" });
 const dayMonth = new Intl.DateTimeFormat("de-DE", {
   day: "numeric",
   month: "numeric",
@@ -150,6 +149,9 @@ function BudgetStartSheet({
     });
   }
 
+  const findOption = (year: number, month: number) =>
+    options.find((o) => o.year === year && o.month === month);
+
   const s = chosen.suggestion;
   return (
     <Sheet open onClose={onClose} title="Startpunkt">
@@ -162,17 +164,21 @@ function BudgetStartSheet({
         <legend className="text-caption font-semibold text-muted">
           Startmonat
         </legend>
-        <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-          {options.map((o) => (
-            <Chip
-              key={`${o.year}-${o.month}`}
-              selected={sameMonth(chosen, o)}
-              onClick={() => pick(o)}
-              className="shrink-0"
-            >
-              {monthShort.format(asDate(o))} {o.year}
-            </Chip>
-          ))}
+        <MonthPicker
+          selected={chosen}
+          initialYear={chosen.year}
+          minYear={options[0].year}
+          maxYear={options[options.length - 1].year}
+          isLocked={(y, m) => findOption(y, m) === undefined}
+          isTinted={(y, m) => findOption(y, m) !== undefined}
+          tintLabel="mit Plan"
+          onPick={(y, m) => {
+            const o = findOption(y, m);
+            if (o) pick(o);
+          }}
+        />
+        <div className="mt-3">
+          <MonthPickerLegend>Getönt = Monat mit Plan, nur die sind wählbar</MonthPickerLegend>
         </div>
       </fieldset>
 

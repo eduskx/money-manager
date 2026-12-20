@@ -73,7 +73,7 @@ export async function sendTestPush(endpoint: unknown): Promise<boolean> {
   const outcome = await webPushSender(config)(sub, {
     title: "Mitteilungen sind an",
     body: "So sieht die Erinnerung aus, bevor eine Bankfreigabe endet.",
-    url: "/dashboard/profil",
+    url: "/dashboard/profil?tab=bank",
     tag: "push-test",
   });
   if (outcome === "gone") await prisma.pushSubscription.deleteMany({ where: { id: sub.id } });

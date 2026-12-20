@@ -39,8 +39,8 @@ export default async function VorlagePage() {
   return (
     <div className="mx-auto w-full max-w-[1600px]">
         <SubPageHeader
-          backHref="/dashboard/profil"
-          backLabel="Profil"
+          backHref="/dashboard/profil?tab=budget"
+          backLabel="Einstellungen"
           title="Standardplan"
           subtitle="Für den ersten Monat und Neustarts"
           action={

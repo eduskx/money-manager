@@ -14,7 +14,7 @@ import { connectionState } from "./status";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Where a reminder leads: the profile, where every consent can be renewed. */
-export const REMINDER_URL = "/dashboard/profil#bank-heading";
+export const REMINDER_URL = "/dashboard/profil?tab=bank";
 
 export type ReminderSummary = { due: number; sent: number; gone: number; failed: number };
 
