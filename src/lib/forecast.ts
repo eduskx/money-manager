@@ -30,12 +30,19 @@ const round = (n: number) => Math.round(n * 100) / 100;
  * A tick by hand only says the money is there (no "noch nicht da"), it never
  * lowers the income: the ticked entry still counts with max(plan, linked),
  * even when no booking is linked to it (Edu, 2026-12-19).
+ *
+ * A negative entry is a correction typed by hand (e.g. "Vormonat −74,98"):
+ * no booking ever pays it, so it always counts with its plan amount. Taking
+ * max(plan, linked) would turn it into 0 and inflate the income.
  */
 export function countedIncome(
   entries: readonly IncomeEntry[],
   actualIncome: number,
 ): { counted: number; missing: number } {
-  const uncovered = entries.reduce((sum, e) => sum + openAmount(e, e.linked ?? e.paid), 0);
+  const uncovered = entries.reduce(
+    (sum, e) => sum + (e.amount < 0 ? e.amount : openAmount(e, e.linked ?? e.paid)),
+    0,
+  );
   const missing = entries.reduce((sum, e) => sum + openAmount(e, e.paid), 0);
   return { counted: round(actualIncome + uncovered), missing: round(missing) };
 }

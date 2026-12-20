@@ -127,7 +127,7 @@ describe("countedIncome", () => {
     });
   });
 
-  it("ignores entries without a positive amount", () => {
+  it("counts zero and negative entries with their plan amount", () => {
     expect(
       countedIncome(
         [
@@ -136,7 +136,7 @@ describe("countedIncome", () => {
         ],
         10,
       ),
-    ).toEqual({ counted: 10, missing: 0 });
+    ).toEqual({ counted: -40, missing: 0 });
   });
 
   it("never lowers the income when a missing salary is ticked by hand", () => {
@@ -154,6 +154,17 @@ describe("countedIncome", () => {
     expect(
       countedIncome([{ amount: 2422, paid: 2422, linked: 2000 }], 2000),
     ).toEqual({ counted: 2422, missing: 0 });
+  });
+
+  it("subtracts a negative correction entry instead of counting it as 0", () => {
+    // July 2026: Gehalt 1.730,87 + Einstiegsgeld 281,50 (both linked) and a
+    // typed "Vormonat −74,98" no booking can ever pay.
+    const entries = [
+      { amount: 1730.87, paid: 1730.87 },
+      { amount: 281.5, paid: 281.5 },
+      { amount: -74.98, paid: 0 },
+    ];
+    expect(countedIncome(entries, 2012.37)).toEqual({ counted: 1937.39, missing: 0 });
   });
 
   it("is the actual income when there are no entries", () => {

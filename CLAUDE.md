@@ -890,7 +890,9 @@ kein `bg-gray-50`, kein `emerald`.
   (`budgetSummary`). **Geplante Einnahmen zählen sofort** (Edu,
   2026-12-19, `countedIncome`): Die Einnahmen-Kachel zeigt groß Übertrag +
   je Einnahme-Eintrag max(Plan, verknüpftes Ist) + Geldeingänge ohne Eintrag
-  (= Ist + offene Plan-Beträge). Ein früh eingegangenes Nebeneinkommen
+  (= Ist + offene Plan-Beträge). Negative entries (typed corrections such
+  as "Vormonat −74,98") always count with their plan amount (2026-12-21,
+  July diff). Ein früh eingegangenes Nebeneinkommen
   verdeckt so kein fehlendes Gehalt. Darunter „x € noch nicht da", solange
   etwas fehlt, sonst „von Plan"; das Sheet nennt „eingegangen" (nur Ist).
   Übertragskette und Start bleiben unverändert. Die Vorlage zeigt nur den
