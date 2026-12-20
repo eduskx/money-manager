@@ -20,20 +20,37 @@ export async function loadCategoryTransactions(
   columnId: string,
 ): Promise<CategoryTransaction[] | null> {
   const column = await prisma.expenseColumn.findFirst({
-    where: { id: columnId, month: { householdId } },
+    where: { id: columnId, month: { householdId, isTemplate: false } },
     select: { monthId: true, name: true },
   });
   if (!column) return null;
+  return loadBookings(householdId, column.monthId, { section: "EXPENSE", columnId }, { columnName: column.name });
+}
+
+/**
+ * The same list for Einnahmen or Rücklagen of a month (Granola 2026-12-20):
+ * every booking placed there, with or without a plan entry. Null when the
+ * month is not one of the household's real months.
+ */
+export async function loadSectionTransactions(
+  householdId: string,
+  monthId: string,
+  section: "INCOME" | "RUECKLAGE",
+): Promise<CategoryTransaction[] | null> {
+  const month = await prisma.month.findFirst({ where: { id: monthId, householdId, isTemplate: false }, select: { id: true } });
+  if (!month) return null;
+  return loadBookings(householdId, monthId, { section }, { section });
+}
+
+async function loadBookings(
+  householdId: string,
+  monthId: string,
+  place: { section: "EXPENSE" | "INCOME" | "RUECKLAGE"; columnId?: string },
+  rule: { columnName: string } | { section: "INCOME" | "RUECKLAGE" },
+): Promise<CategoryTransaction[]> {
   const [rows, names] = await Promise.all([
     prisma.transaction.findMany({
-      where: {
-        householdId,
-        columnId,
-        monthId: column.monthId,
-        section: "EXPENSE",
-        ignored: false,
-        currency: "EUR",
-      },
+      where: { householdId, monthId, ...place, ignored: false, currency: "EUR" },
       select: {
         id: true,
         counterparty: true,
@@ -51,17 +68,20 @@ export async function loadCategoryTransactions(
   const keys = [...new Set([...keyOf.values()].filter((k): k is string => k !== null))];
   const rules = keys.length
     ? await prisma.categoryRule.findMany({
-        where: { householdId, key: { in: keys }, ignore: false, columnName: column.name },
+        where: { householdId, key: { in: keys }, ignore: false, ...rule },
         select: { key: true },
       })
     : [];
   const here = new Set(rules.map((r) => r.key));
+  // Shown the way the sheet counts: money out positive in categories and
+  // Rücklagen, money in positive in Einnahmen.
+  const sign = place.section === "INCOME" ? 1 : -1;
   return rows.map((r) => ({
     id: r.id,
     merchant: transactionTitle(r, names),
     customTitle: r.customTitle,
     date: r.bookingDate.toISOString().slice(0, 10),
-    amount: Math.round(-Number(r.amount) * 100) / 100,
+    amount: Math.round(sign * Number(r.amount) * 100) / 100,
     bankText: [r.counterparty, r.purpose].filter(Boolean).join(" · ") || r.bookingText,
     key: keyOf.get(r.id) ?? null,
     ruleHere: here.has(keyOf.get(r.id) ?? ""),

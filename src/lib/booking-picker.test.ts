@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { groupPickerRows, isAtTarget, matchesPickerQuery, placeLabel, type PickerRow } from "@/lib/booking-picker";
+
+const row = (p: Partial<PickerRow>): PickerRow => ({
+  id: "x",
+  merchant: "Rewe",
+  date: "2026-11-10",
+  amount: -43.18,
+  group: "inbox",
+  place: null,
+  ...p,
+});
+
+describe("placeLabel", () => {
+  it("names sections and categories", () => {
+    expect(placeLabel("INCOME", null)).toBe("Einnahme");
+    expect(placeLabel("RUECKLAGE", null)).toBe("Rücklage");
+    expect(placeLabel("EXPENSE", "Fixkosten")).toBe("Fixkosten");
+    expect(placeLabel(null, null)).toBeNull();
+  });
+});
+
+describe("isAtTarget", () => {
+  const col = { kind: "column", columnId: "c1" } as const;
+  it("matches the same column or section only", () => {
+    expect(isAtTarget({ section: "EXPENSE", columnId: "c1", ignored: false }, col)).toBe(true);
+    expect(isAtTarget({ section: "EXPENSE", columnId: "c2", ignored: false }, col)).toBe(false);
+    expect(isAtTarget({ section: "INCOME", columnId: null, ignored: false }, { kind: "section", section: "INCOME" })).toBe(true);
+  });
+  it("never treats an ignored row as placed", () => {
+    expect(isAtTarget({ section: "EXPENSE", columnId: "c1", ignored: true }, col)).toBe(false);
+  });
+});
+
+describe("matchesPickerQuery", () => {
+  it("finds words in merchant or place", () => {
+    expect(matchesPickerQuery(row({ place: "Lebensmittel" }), "rewe leben")).toBe(true);
+    expect(matchesPickerQuery(row({}), "edeka")).toBe(false);
+    expect(matchesPickerQuery(row({}), "  ")).toBe(true);
+  });
+  it("finds an amount as typed, either direction", () => {
+    expect(matchesPickerQuery(row({}), "43,18")).toBe(true);
+    expect(matchesPickerQuery(row({}), "43.18 €")).toBe(true);
+    expect(matchesPickerQuery(row({ amount: 2365.77 }), "2365,77")).toBe(true);
+    expect(matchesPickerQuery(row({}), "43,19")).toBe(false);
+  });
+});
+
+describe("groupPickerRows", () => {
+  it("puts the inbox first, newest first, and drops empty groups", () => {
+    const groups = groupPickerRows([
+      row({ id: "a", group: "assigned", date: "2026-11-02" }),
+      row({ id: "b", group: "inbox", date: "2026-11-03" }),
+      row({ id: "c", group: "inbox", date: "2026-11-20" }),
+    ]);
+    expect(groups.map((g) => g.group)).toEqual(["inbox", "assigned"]);
+    expect(groups[0].rows.map((r) => r.id)).toEqual(["c", "b"]);
+  });
+});
