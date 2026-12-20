@@ -185,18 +185,6 @@ export function ColumnSheet({
           </div>
         </div>
 
-        {/* A Richtwert category of a real month lists its bookings (L3). */}
-        {mode === "limit" && actual !== undefined && tracking && (
-          <CategoryBookings
-            columnId={column.id}
-            active={open}
-            icon={column.emoji ?? fallbackIcon}
-            columns={columns}
-            entryCount={column.entries.length}
-            monthName={monthName ?? ""}
-          />
-        )}
-
         {/* The entries only under "Summe der Einträge": with an own limit they
             don't set the plan, and the sheet stays short (Edu's wish). */}
         {mode === "sum" && (
@@ -229,6 +217,20 @@ export function ColumnSheet({
               </div>
             )}
           </>
+        )}
+
+        {/* Every category of a real month lists its bookings (L3, since
+            Granola 2026-12-20 also fixed ones), with "Umsatz zuweisen". */}
+        {actual !== undefined && tracking?.active && (
+          <CategoryBookings
+            monthId={monthId}
+            target={{ kind: "column", columnId: column.id }}
+            active={open}
+            icon={column.emoji ?? fallbackIcon}
+            columns={columns}
+            entryCount={mode === "limit" ? column.entries.length : 0}
+            monthName={monthName ?? ""}
+          />
         )}
 
         {!column.fixed && (

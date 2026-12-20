@@ -10,12 +10,15 @@ import { IconCoin, IconShield } from "@/components/icons";
 import { Sheet } from "@/components/ui";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
+import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { TileTrigger } from "./TileTrigger";
 
 const SECTIONS = {
-  INCOME: { title: "Einnahmen", Icon: IconCoin, anchor: "einnahmen" },
-  RUECKLAGE: { title: "Rücklagen", Icon: IconShield, anchor: "ruecklagen" },
+  INCOME: { title: "Einnahmen", Icon: IconCoin, anchor: "einnahmen", emoji: "💶" },
+  RUECKLAGE: { title: "Rücklagen", Icon: IconShield, anchor: "ruecklagen", emoji: "🐷" },
 } as const;
+
+const MONTH_NAME = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" });
 
 function postenText(count: number) {
   return count === 1 ? "1 Eintrag" : `${count} Einträge`;
@@ -45,6 +48,7 @@ export function SectionTile({
   carryLabel = "Vormonat",
   tracking = null,
   savingsAccounts = null,
+  columns = [],
 }: {
   section: keyof typeof SECTIONS;
   monthId: string;
@@ -62,9 +66,11 @@ export function SectionTile({
   tracking?: EntryTracking;
   /** Rücklagen: the savings accounts a reserve can go to. */
   savingsAccounts?: SavingsAccountOption[] | null;
+  /** The month's categories: a booking can move to one. */
+  columns?: ColumnOption[];
 }) {
   const [open, setOpen] = useState(false);
-  const { title, Icon, anchor } = SECTIONS[section];
+  const { title, Icon, anchor, emoji } = SECTIONS[section];
   const count = entries.length + (carry !== null ? 1 : 0);
   const istText =
     received !== undefined
@@ -127,6 +133,17 @@ export function SectionTile({
             savingsAccounts={savingsAccounts}
           />
         </div>
+        {/* A real month lists what came in / went to Rücklagen (Granola 2026-12-20). */}
+        {actual !== undefined && tracking?.active && (
+          <CategoryBookings
+            monthId={monthId}
+            target={{ kind: "section", section }}
+            active={open}
+            icon={emoji}
+            columns={columns}
+            monthName={MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))}
+          />
+        )}
       </Sheet>
     </>
   );

@@ -317,6 +317,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Typed entries of such a category no longer count (the Richtwert is the
   plan), so a banner offers to remove them (`clearColumnEntries`, plan
   entries only, bookings stay). Fixed categories keep their entries.
+- **Bookings in every sheet + „Umsatz zuweisen"** (Granola 2026-12-20,
+  Edu's pick A, `booking-picker.ts` pure, `booking-picker-db.ts`, actions
+  in `category-transaction-actions.ts`, UI `CategoryBookings`): with bank
+  data every category sheet (fixed ones too, below the entries) and the
+  Einnahmen/Rücklagen sheets list their bookings of the month. A booking
+  moves to any category, Einnahme, Rücklage or Ignorieren of the SHEET's
+  month (`moveTransaction`), or „Aus ‹X› nehmen" sends it back to the inbox
+  (and drops the rule that sends it there while „immer hierhin" is on, else
+  the next sync puts it back). „Umsatz zuweisen" lists every booking that
+  counts for the month (inbox first, then placed elsewhere, then ignored;
+  savings-account rows, PayPal-paired bank rows and split originals left
+  out), multi-select, assigned as a manual decision WITHOUT learning a rule
+  (catching up old months must not redirect new bookings).
 
 **Verlauf (`src/lib/analytics.ts` pure, `analytics-db.ts`, Edu 2026-12-18,
 pick A + C)**
