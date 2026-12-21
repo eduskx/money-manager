@@ -20,7 +20,8 @@ import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
 import { EntryList, NotDueList } from "./EntryList";
-import { columnStatus } from "./column-status";
+import { categoryIcon, columnStatus } from "./column-status";
+import { GroupHeading } from "./GroupHeading";
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -83,13 +84,48 @@ export function ColumnSheet({
   );
   const [, startTransition] = useTransition();
   const entrySum = column.entries.reduce((sum, e) => sum + e.amount, 0);
-  const status = columnStatus({ plan, actual, income });
+  const status = columnStatus({ plan, actual, income, fixed: column.fixed });
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : plan;
-  const fallbackIcon = mode === "limit" ? "≈" : "🔒";
+  const fallbackIcon = categoryIcon({
+    emoji: null,
+    fixed: column.fixed,
+    budgetLimit: mode === "limit" ? 0 : null,
+  });
   const monthName = tracking
     ? MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))
     : null;
+
+  const bookingsShown = actual !== undefined && !!tracking?.active;
+  // The entries only under "Feste Beträge": with a Richtwert they don't set
+  // the plan, and the sheet stays short (Edu's wish).
+  const manual = mode === "sum" && (
+    <>
+      <div className="mt-5">
+        {(bookingsShown || column.notDue.length > 0) && (
+          <GroupHeading
+            label={bookingsShown ? "Von Hand" : tracking ? "Diesen Monat fällig" : "Jeden Monat"}
+            count={column.entries.length}
+          />
+        )}
+        <EntryList
+          entries={column.entries}
+          tracking={tracking}
+          recurring={column.fixed}
+        />
+      </div>
+      <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+      {column.notDue.length > 0 && (
+        <div className="mt-5">
+          <GroupHeading
+            label={tracking ? "Diesen Monat nicht fällig" : "Nicht jeden Monat"}
+            count={column.notDue.length}
+          />
+          <NotDueList entries={column.notDue} tracking={tracking} />
+        </div>
+      )}
+    </>
+  );
 
   function chooseMode(next: "sum" | "limit") {
     if (next === mode) return;
@@ -181,47 +217,19 @@ export function ColumnSheet({
                 ? `Plan ${formatEuro(plan)}`
                 : `Ist ${formatEuro(actual)} von ${formatEuro(plan)}`}
             </span>
-            <span className={status.toneClass}>{status.text}</span>
+            {status.over ? (
+              <span className="font-semibold text-warning">{status.over}</span>
+            ) : (
+              status.percent !== null && <span className="text-muted">{status.percent} %</span>
+            )}
           </div>
         </div>
 
-        {/* The entries only under "Summe der Einträge": with an own limit they
-            don't set the plan, and the sheet stays short (Edu's wish). */}
-        {mode === "sum" && (
-          <>
-            <div className="mt-3">
-              {column.notDue.length > 0 && (
-                <GroupHeading
-                  label={tracking ? "Diesen Monat fällig" : "Jeden Monat"}
-                  count={column.entries.length}
-                />
-              )}
-              <EntryList
-                entries={column.entries}
-                tracking={tracking}
-                recurring={column.fixed}
-              />
-            </div>
-            <AddEntry
-              monthId={monthId}
-              section="EXPENSE"
-              columnId={column.id}
-            />
-            {column.notDue.length > 0 && (
-              <div className="mt-5">
-                <GroupHeading
-                  label={tracking ? "Diesen Monat nicht fällig" : "Nicht jeden Monat"}
-                  count={column.notDue.length}
-                />
-                <NotDueList entries={column.notDue} tracking={tracking} />
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Every category of a real month lists its bookings (L3, since
-            Granola 2026-12-20 also fixed ones), with "Umsatz zuweisen". */}
-        {actual !== undefined && tracking?.active && (
+        {/* Bookings first, then what was typed by hand (S2, Edu's pick
+            2026-12-21): the goal is as few typed entries as possible. Every
+            category of a real month lists its bookings (L3, since Granola
+            2026-12-20 also fixed ones), with "Umsatz zuweisen" at the end. */}
+        {bookingsShown ? (
           <CategoryBookings
             monthId={monthId}
             target={{ kind: "column", columnId: column.id }}
@@ -230,7 +238,11 @@ export function ColumnSheet({
             columns={columns}
             entryCount={mode === "limit" ? column.entries.length : 0}
             monthName={monthName ?? ""}
-          />
+          >
+            {manual}
+          </CategoryBookings>
+        ) : (
+          manual
         )}
 
         {!column.fixed && (
@@ -249,15 +261,5 @@ export function ColumnSheet({
         </form>
         )}
       </Sheet>
-  );
-}
-
-/** "DIESEN MONAT FÄLLIG · 5" above a group of Fixkosten items. */
-function GroupHeading({ label, count }: { label: string; count: number }) {
-  return (
-    <h3 className="mx-1 mb-1 flex justify-between text-micro font-bold tracking-[0.12em] text-muted uppercase">
-      <span>{label}</span>
-      <span className="tabular-nums">{count}</span>
-    </h3>
   );
 }

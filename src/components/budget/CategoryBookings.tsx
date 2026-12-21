@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
 
 import {
   bookingDay,
@@ -62,6 +62,7 @@ export function CategoryBookings({
   columns,
   entryCount = 0,
   monthName,
+  children,
 }: {
   monthId: string;
   target: BookingTarget;
@@ -74,6 +75,8 @@ export function CategoryBookings({
   entryCount?: number;
   /** "Dezember". */
   monthName: string;
+  /** What sits between the bookings and "Umsatz zuweisen": the typed entries. */
+  children?: ReactNode;
 }) {
   const [items, setItems] = useState<CategoryTransaction[] | null>(null);
   const [selected, setSelected] = useState<CategoryTransaction | null>(null);
@@ -111,6 +114,7 @@ export function CategoryBookings({
   }
 
   return (
+    <>
     <section className="mx-1 mt-6" aria-label={`Umsätze im ${monthName}`}>
       {entryCount > 0 && (
         <div className="mb-5 flex items-center gap-3 rounded-tile bg-sunken p-4">
@@ -170,11 +174,16 @@ export function CategoryBookings({
           ))}
         </ul>
       )}
+    </section>
 
-      <Button variant="outline" block className="mt-3" onClick={() => setPicking(true)}>
-        <IconPlus className="h-4 w-4" />
-        Umsatz zuweisen
-      </Button>
+      {children}
+
+      <div className="mx-1 mt-5">
+        <Button variant="outline" block onClick={() => setPicking(true)}>
+          <IconPlus className="h-4 w-4" />
+          Umsatz zuweisen
+        </Button>
+      </div>
 
       {selected && (
         <BookingSheet
@@ -200,7 +209,7 @@ export function CategoryBookings({
           onAssigned={reload}
         />
       )}
-    </section>
+    </>
   );
 }
 

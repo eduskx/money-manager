@@ -11,6 +11,7 @@ import { Sheet } from "@/components/ui";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
+import { GroupHeading } from "./GroupHeading";
 import { TileTrigger } from "./TileTrigger";
 
 const SECTIONS = {
@@ -90,6 +91,34 @@ export function SectionTile({
           ? `${Math.round(share)} % der Einnahmen`
           : postenText(count);
 
+  const bookingsShown = actual !== undefined && !!tracking?.active;
+  const manual = (
+    <div className="mt-5">
+      {bookingsShown && <GroupHeading label="Von Hand" count={count} />}
+      {carry !== null && (
+        <div className="flex min-w-0 items-center gap-1">
+          <span
+            title={carryLabel}
+            className="min-w-0 flex-1 truncate px-2 py-2 text-sm text-faint"
+          >
+            {carryLabel}
+          </span>
+          <span className="w-20 shrink-0 px-2 py-2 text-right text-sm text-faint tabular-nums">
+            {formatEuro(carry)}
+          </span>
+          <span className="h-9 w-9 shrink-0" aria-hidden />
+        </div>
+      )}
+      <BudgetColumn
+        section={section}
+        entries={entries}
+        monthId={monthId}
+        tracking={tracking}
+        savingsAccounts={savingsAccounts}
+      />
+    </div>
+  );
+
   return (
     <>
       <TileTrigger
@@ -110,31 +139,10 @@ export function SectionTile({
           Plan {formatEuro(plan)}
           {istText && ` · ${istText}`}
         </p>
-        <div className="mt-3">
-          {carry !== null && (
-            <div className="flex min-w-0 items-center gap-1">
-              <span
-                title={carryLabel}
-                className="min-w-0 flex-1 truncate px-2 py-2 text-sm text-faint"
-              >
-                {carryLabel}
-              </span>
-              <span className="w-20 shrink-0 px-2 py-2 text-right text-sm text-faint tabular-nums">
-                {formatEuro(carry)}
-              </span>
-              <span className="h-9 w-9 shrink-0" aria-hidden />
-            </div>
-          )}
-          <BudgetColumn
-            section={section}
-            entries={entries}
-            monthId={monthId}
-            tracking={tracking}
-            savingsAccounts={savingsAccounts}
-          />
-        </div>
-        {/* A real month lists what came in / went to Rücklagen (Granola 2026-12-20). */}
-        {actual !== undefined && tracking?.active && (
+        {/* Bookings first, typed entries under "Von Hand" (S2, Edu's pick
+            2026-12-21). A real month lists what came in / went to
+            Rücklagen (Granola 2026-12-20). */}
+        {bookingsShown && tracking ? (
           <CategoryBookings
             monthId={monthId}
             target={{ kind: "section", section }}
@@ -142,7 +150,11 @@ export function SectionTile({
             icon={emoji}
             columns={columns}
             monthName={MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))}
-          />
+          >
+            {manual}
+          </CategoryBookings>
+        ) : (
+          manual
         )}
       </Sheet>
     </>

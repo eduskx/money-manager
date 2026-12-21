@@ -3,19 +3,18 @@
 import { useEffect, useState } from "react";
 
 import type { EntryTracking } from "@/lib/entry-pill";
-import { formatEuro } from "@/lib/format";
-import { progress } from "@/lib/progress";
 import { ProgressRing } from "@/components/ui";
 
 import type { ColumnOption } from "./CategoryBookings";
 import { ColumnSheet, type ColumnSheetColumn } from "./ColumnSheet";
-import { columnStatus } from "./column-status";
+import { categoryIcon, columnStatus } from "./column-status";
 import { TileTrigger } from "./TileTrigger";
 
 /**
- * One expense column as a tile (ring + name + plan vs actual). Real months
- * lead with what is still free ("140,88 € frei", Edu's pick A in simplify S1),
- * spent vs plan small underneath. A tap opens a
+ * One expense column as a tile: the emoji inside a ring that fills with what
+ * was spent, the name, the amount spent and "von y · x %" underneath (S2,
+ * Edu's pick 2026-12-21; no "x € frei"). Over an amount the user set, an
+ * amber "+x € drüber" pill. A tap opens a
  * bottom sheet with the column's entries, where they are edited inline as
  * before (values directly, the name by tapping it). Held, the tile moves
  * (`SortableColumnGrid`).
@@ -44,10 +43,10 @@ export function ExpenseColumnTile({
   columns?: ColumnOption[];
 }) {
   const [open, setOpen] = useState(false);
-  const status = columnStatus({ plan, actual, income });
+  const status = columnStatus({ plan, actual, income, fixed: column.fixed });
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : plan;
-  const ring = progress(ringValue, ringMax);
+  const icon = categoryIcon(column);
 
   // Start links to a category with #spalte-<id>: open its sheet right away.
   useEffect(() => {
@@ -71,47 +70,45 @@ export function ExpenseColumnTile({
         describedBy="sortier-hinweis"
         className="min-h-40"
       >
-        {/* Fixed-width wrapper: keeps the ring left-aligned (it centers itself). */}
-        <span className="w-[60px]">
-          <ProgressRing
-            value={ringValue}
-            max={ringMax}
-            label={status.ringLabel}
-            size={60}
-            thickness={7}
-            track="sunken"
+        {/* The emoji sits in the ring (S2, Edu's pick). Without an amount
+            there is nothing to fill, so just the emoji on a sunken disc. */}
+        {status.percent === null ? (
+          <span
+            aria-hidden
+            className="grid h-[60px] w-[60px] place-items-center rounded-full bg-sunken text-[26px]"
           >
-            <span aria-hidden className="text-[11px] font-bold tabular-nums">
-              {ring.percent} %
-            </span>
-          </ProgressRing>
-        </span>
+            {icon}
+          </span>
+        ) : (
+          // Fixed-width wrapper: keeps the ring left-aligned (it centers itself).
+          <span className="w-[60px]">
+            <ProgressRing
+              value={ringValue}
+              max={ringMax}
+              label={status.ringLabel}
+              size={60}
+              thickness={7}
+              track="sunken"
+            >
+              <span aria-hidden className="text-[24px] leading-none">
+                {icon}
+              </span>
+            </ProgressRing>
+          </span>
+        )}
         <span className="mt-3.5 line-clamp-2 text-[15px] font-bold leading-snug break-words">
-          {column.emoji && <span aria-hidden>{column.emoji} </span>}
           {column.name}
         </span>
-        {actual === undefined ? (
-          <>
-            <span className="mt-1 text-[15px] font-bold tabular-nums">
-              {formatEuro(plan)}
-            </span>
-            <span className="text-[13px] text-muted tabular-nums">
-              {status.text}
-            </span>
-          </>
-        ) : (
-          <>
-            <span
-              className={`mt-1 text-[15px] font-bold tabular-nums ${status.headlineTone}`}
-            >
-              {status.text}
-            </span>
-            {(plan > 0 || actual > 0) && (
-              <span className="text-[13px] text-muted tabular-nums">
-                {formatEuro(actual)} von {formatEuro(plan)}
-              </span>
-            )}
-          </>
+        <span className="mt-0.5 text-[19px] font-extrabold tabular-nums">
+          {status.headline}
+        </span>
+        <span className={`text-[13px] tabular-nums ${status.detailTone}`}>
+          {status.detail}
+        </span>
+        {status.over && (
+          <span className="mt-1.5 self-start rounded-full bg-warning/15 px-2 py-0.5 text-[12px] font-bold text-warning tabular-nums">
+            {status.over}
+          </span>
         )}
       </TileTrigger>
 

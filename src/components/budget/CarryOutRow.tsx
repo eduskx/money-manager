@@ -5,7 +5,6 @@ import { useState, useTransition } from "react";
 import { setCarryOverride } from "@/lib/actions";
 import { parseAmount } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
-import { IconChevronRight } from "@/components/icons";
 import { AmountField, Button, cx, focusRing, Sheet, Toast, useToast } from "@/components/ui";
 
 /** What a month passes on to the next existing month (Edu's pick B, 2026-12-21). */
@@ -22,36 +21,43 @@ export type CarryOut = {
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatEuro(Math.abs(n))}`;
 
 /**
- * "Geht in den ‹Monat›" under the Budget head: what really carries into the
- * next month. A tap opens a sheet to set it by hand, a quick fix for months
+ * "Geht in den ‹Monat›" under the Budget head: a tinted card with what
+ * really carries into the next month and an "Anpassen" pill (S2, Edu's pick
+ * 2026-12-21). A tap opens a sheet to set it by hand, a quick fix for months
  * whose bookings don't add up; the difference stays visible as a correction.
  */
 export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
   const { amount, computed, nextName } = carryOut;
-  const note =
-    computed === null
-      ? "antippen zum Korrigieren"
-      : `Korrektur ${signed(amount - computed)} von Hand`;
+  // Only a value set by hand needs a note; the card itself says it can be changed.
+  const note = computed === null ? null : `Korrektur ${signed(amount - computed)} von Hand`;
 
   return (
-    <div className="mt-3 border-t border-line pt-1">
+    <div className="mt-4">
+      {/* One button for the whole card: the "Anpassen" pill only shows that
+          it can be tapped (Granola 2026-12-21: make the correction obvious). */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         className={cx(
-          "-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-tile px-2 py-2.5 text-left",
-          "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken disabled:hover:bg-transparent",
+          "flex min-h-16 w-full items-center gap-3 rounded-tile bg-accent/12 px-4 py-3 text-left",
+          "transition-colors duration-(--motion-fast) ease-standard hover:bg-accent/18",
           focusRing,
         )}
       >
-        <span className="min-w-0 flex-1 text-callout font-semibold">
-          Geht in den {nextName}
-          <span className="block truncate text-caption font-normal text-muted">{note}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-caption font-bold text-accent">
+            Geht in den {nextName}
+          </span>
+          <span className="block text-headline font-extrabold tabular-nums">
+            {formatEuro(amount)}
+          </span>
+          {note && <span className="block truncate text-caption text-muted">{note}</span>}
         </span>
-        <span className="text-callout font-semibold tabular-nums">{formatEuro(amount)}</span>
-        <IconChevronRight className="h-5 w-5 shrink-0 text-faint" />
+        <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-surface px-3.5 text-callout font-bold text-accent">
+          Anpassen
+        </span>
       </button>
       {open && (
         <CarryOutSheet

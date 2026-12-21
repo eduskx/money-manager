@@ -3,39 +3,47 @@ import { describe, expect, it } from "vitest";
 import { columnStatus } from "./column-status";
 
 // formatEuro uses a narrow no-break space before "€"; compare loosely.
-const norm = (s: string) => s.replace(/\s/g, " ");
+const norm = (s: string | null) => s?.replace(/\s/g, " ") ?? null;
 
 describe("columnStatus", () => {
-  it("shows what is left when under plan", () => {
-    const s = columnStatus({ plan: 380, actual: 115.7, income: 2800 });
-    expect(norm(s.text)).toBe("264,30 € frei");
-    expect(s.toneClass).toBe("text-muted");
-    // As the tile's main number it reads in ink, not muted.
-    expect(s.headlineTone).toBe("text-ink");
+  it("leads with what was spent, the plan and percent underneath", () => {
+    const s = columnStatus({ plan: 350, actual: 191, income: 2800 });
+    expect(norm(s.headline)).toBe("191,00 €");
+    expect(norm(s.detail)).toBe("ausgegeben von 350,00 € · 55 %");
+    expect(s.percent).toBe(55);
+    expect(s.over).toBeNull();
   });
 
-  it("shows the overspend in warning amber, never red", () => {
-    const s = columnStatus({ plan: 250, actual: 268.4, income: 2800 });
-    expect(norm(s.text)).toBe("18,40 € drüber");
-    expect(s.toneClass).toBe("text-warning");
-    expect(s.headlineTone).toBe("text-warning");
+  it("says abgebucht for the Fixkosten", () => {
+    const s = columnStatus({ plan: 699, actual: 699, income: 2800, fixed: true });
+    expect(norm(s.detail)).toBe("von 699,00 € abgebucht · 100 %");
+    expect(s.over).toBeNull();
   });
 
-  it("handles a column without a plan", () => {
-    expect(columnStatus({ plan: 0, actual: 0, income: 2800 }).text).toBe(
-      "Noch kein Plan",
-    );
-    const spent = columnStatus({ plan: 0, actual: 12, income: 2800 });
-    expect(norm(spent.text)).toBe("12,00 € ohne Plan");
-    expect(spent.toneClass).toBe("text-warning");
+  it("shows the overspend as a pill, without a percent", () => {
+    const s = columnStatus({ plan: 120, actual: 142, income: 2800 });
+    expect(norm(s.over)).toBe("+22,00 € drüber");
+    expect(norm(s.detail)).toBe("ausgegeben von 120,00 €");
+    expect(norm(s.spoken)).toContain("22,00 € drüber");
   });
 
-  it("shows the share of income in the template (no actuals)", () => {
-    expect(columnStatus({ plan: 700, income: 2800 }).text).toBe(
-      "25 % der Einnahmen",
-    );
-    expect(columnStatus({ plan: 700, income: 0 }).text).toBe(
-      "0 % der Einnahmen",
-    );
+  it("shows only the spent amount without a plan, never a warning", () => {
+    const spent = columnStatus({ plan: 0, actual: 158, income: 2800 });
+    expect(norm(spent.headline)).toBe("158,00 €");
+    expect(spent.detail).toBe("ausgegeben");
+    expect(spent.percent).toBeNull();
+    expect(spent.over).toBeNull();
+    expect(spent.detailTone).toBe("text-muted");
+
+    const empty = columnStatus({ plan: 0, actual: 0, income: 2800 });
+    expect(empty.detail).toBe("noch nichts geplant");
+    expect(empty.detailTone).toBe("text-faint");
+  });
+
+  it("shows the plan and its share of income in the template", () => {
+    const s = columnStatus({ plan: 700, income: 2800 });
+    expect(norm(s.headline)).toBe("700,00 €");
+    expect(s.detail).toBe("25 % der Einnahmen");
+    expect(columnStatus({ plan: 700, income: 0 }).detail).toBe("0 % der Einnahmen");
   });
 });
