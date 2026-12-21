@@ -2,6 +2,7 @@ import { formatEuro } from "@/lib/format";
 import { cx } from "@/components/ui";
 
 import type { BudgetSummary } from "./budget-summary";
+import { CarryOutRow, type CarryOut } from "./CarryOutRow";
 
 // Colors of the split bar, all derived from the color world's roles.
 const SEGMENT_CLASS = {
@@ -16,7 +17,14 @@ const SEGMENT_CLASS = {
  * left. In a real month it is the same number as the Start hero; the
  * template shows the plan.
  */
-export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
+export function SaldoSummary({
+  summary,
+  carryOut = null,
+}: {
+  summary: BudgetSummary;
+  /** Real months with a next month: what carries over, tap to correct. */
+  carryOut?: CarryOut | null;
+}) {
   const { saldo, planOnly, over, split, account } = summary;
   const spoken = split
     .map((s) => `${s.label} ${formatEuro(s.amount)}`)
@@ -79,6 +87,7 @@ export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
           </li>
         ))}
       </ul>
+      {carryOut && <CarryOutRow carryOut={carryOut} />}
     </section>
   );
 }

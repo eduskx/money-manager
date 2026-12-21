@@ -105,7 +105,30 @@ describe("computeChain", () => {
       carryIsActual: false,
       carryIsOpening: false,
       beforeStart: false,
+      carryComputed: null,
     });
+  });
+
+  it("uses a carry set by hand and keeps the computed one for the correction", () => {
+    const chain = computeChain([
+      simpleMonth(2026, 7, 2000, 1500),
+      { ...simpleMonth(2026, 8, 2000, 1500), carryOverride: 487.6 },
+      simpleMonth(2026, 9, 2000, 1500),
+    ]);
+    expect(chain.get(monthKey(2026, 8))).toMatchObject({ carry: 487.6, carryComputed: 500 });
+    // The next month chains on from the corrected carry.
+    expect(chain.get(monthKey(2026, 9))?.carry).toBeCloseTo(987.6, 2);
+    expect(chain.get(monthKey(2026, 9))?.carryComputed).toBeNull();
+  });
+
+  it("ignores a carry set by hand without a previous month or with carry-over off", () => {
+    const first = computeChain([{ ...simpleMonth(2026, 7, 2000, 1500), carryOverride: 100 }]);
+    expect(first.get(monthKey(2026, 7))).toMatchObject({ carry: 0, carryComputed: null });
+    const off = computeChain(
+      [simpleMonth(2026, 7, 2000, 1500), { ...simpleMonth(2026, 8, 2000, 1500), carryOverride: 100 }],
+      false,
+    );
+    expect(off.get(monthKey(2026, 8))).toMatchObject({ carry: 0, carryComputed: null });
   });
 
   it("starts clean at the start point, earlier months and the opening balance do not count", () => {

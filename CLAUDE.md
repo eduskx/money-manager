@@ -208,6 +208,15 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `loadMonthActuals`); its own `restbetrag` stays the plan. Running,
   future and plan-only months pass on their plan rest. `carryIsActual`
   marks a carry that came from actuals.
+- **Carry set by hand** (Edu's pick B, 2026-12-21, quick fix for past
+  months whose bookings don't add up): `Month.carryOverride` on the
+  RECEIVING month replaces the computed carry in `computeChain` (only where
+  a carry exists: not the first month, not the start month, not with
+  carry-over off); `carryComputed` keeps the computed value. UI:
+  `CarryOutRow` under the Budget head („Geht in den ‹Monat›", sheet with
+  „Laut App berechnet", Korrektur, „Berechnung verwenden"), action
+  `setCarryOverride`. The next month's carry row reads „(von Hand)".
+  Tiles and „Übrig" of the month itself don't change.
 - **Start point** (Edu, 2026-12-18, `Household.startYear/startMonth/
   openingBalance`, pure `budget-start.ts`, DB `budget-start-db.ts`,
   actions `budget-start-actions.ts`, UI `BudgetStartRow` in Einstellungen >

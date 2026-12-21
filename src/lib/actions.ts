@@ -601,6 +601,26 @@ export async function setEntryMarkedPaid(id: string, markedPaid: boolean) {
   revalidateBudget();
 }
 
+/**
+ * Sets the carry INTO a real month by hand (Edu, 2026-12-21): the chain uses
+ * it instead of the computed carry, the difference shows as a correction.
+ * An empty input (or null) goes back to the computed carry.
+ */
+export async function setCarryOverride(monthId: string, input: string | null): Promise<boolean> {
+  const userId = await requireUserId();
+  const id = z.string().min(1).max(64).safeParse(monthId);
+  if (!id.success) return false;
+  const raw = (input ?? "").trim();
+  const amount = raw === "" ? null : parseAmount(raw);
+  if (raw !== "" && (amount === null || Math.abs(amount) >= 1e10)) return false;
+  const { count } = await prisma.month.updateMany({
+    where: { id: id.data, isTemplate: false, household: memberOf(userId, "EDITOR") },
+    data: { carryOverride: amount === null ? null : new Prisma.Decimal(amount.toFixed(2)) },
+  });
+  revalidateBudget();
+  return count > 0;
+}
+
 const recurrenceSchema = z.object({
   id: z.string().min(1),
   repeat: z.coerce.number().int(),

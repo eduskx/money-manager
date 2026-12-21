@@ -26,6 +26,7 @@ import { MonthChip } from "@/components/shell/MonthChip";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { loadAccountOptions } from "@/lib/tagesgeld";
 
+const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long" });
 const monthYear = new Intl.DateTimeFormat("de-DE", {
   month: "long",
   year: "numeric",
@@ -105,11 +106,42 @@ export default async function BudgetPage({
           carryIsActual: false,
           carryIsOpening: false,
           beforeStart: false,
+          carryComputed: null,
         }
       : null);
 
   // Welche Monate gibt es schon? Format „2026-7" – dasselbe wie monthKey().
   const generatedKeys = Array.from(chain.keys());
+
+  // "Geht in den ‹Monat›" (Edu's pick B, 2026-12-21): the next existing month
+  // whose carry comes from this one; the value set by hand is stored there.
+  const nextKey = budgetMonth
+    ? [...chain.entries()].find(
+        ([, c]) => c.carryFrom?.year === year && c.carryFrom?.month === month,
+      )
+    : undefined;
+  const nextMonth = nextKey
+    ? await prisma.month.findFirst({
+        where: {
+          householdId: household.id,
+          isTemplate: false,
+          year: Number(nextKey[0].split("-")[0]),
+          month: Number(nextKey[0].split("-")[1]),
+        },
+        select: { id: true, year: true, month: true },
+      })
+    : null;
+  const carryOut =
+    nextKey && nextMonth
+      ? {
+          nextMonthId: nextMonth.id,
+          nextName: (nextMonth.year === year ? monthLong : monthYear).format(
+            new Date(nextMonth.year as number, (nextMonth.month as number) - 1),
+          ),
+          amount: nextKey[1].carry,
+          computed: nextKey[1].carryComputed,
+        }
+      : null;
 
   // Beschriftung der Übertrags-Zeile. Kommt der Übertrag aus dem direkten
   // Kalender-Vormonat, heißt sie wie gewohnt „Vormonat". Kommt er über eine
@@ -172,7 +204,9 @@ export default async function BudgetPage({
               carryLabel={
                 comp.carryIsOpening
                   ? "Startguthaben"
-                  : comp.carryIsActual
+                  : comp.carryComputed !== null
+                    ? `${carryLabel ?? "Vormonat"} (von Hand)`
+                    : comp.carryIsActual
                     ? `${carryLabel ?? "Vormonat"} (Ist)`
                     : carryLabel
               }
@@ -184,6 +218,7 @@ export default async function BudgetPage({
               }}
               savingsAccounts={savingsAccounts}
               basis={active ? basis : null}
+              carryOut={carryOut}
             />
           ) : (
             <EmptyMonthTile

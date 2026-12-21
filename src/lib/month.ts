@@ -535,10 +535,17 @@ export type MonthComputation = Totals & {
   carryIsOpening: boolean;
   /** Before the start point: nothing of it carries into the start month. */
   beforeStart: boolean;
+  /**
+   * The carry was set by hand (`Month.carryOverride`): the computed carry it
+   * replaces, else null. Correction = carry − carryComputed.
+   */
+  carryComputed: number | null;
 };
 
 /** Actual money of a month ("Ist"), positive per section. */
 export type ChainActuals = { income: number; expenses: number; ruecklagen: number };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function monthKey(year: number, month: number): string {
   return `${year}-${month}`;
@@ -570,6 +577,8 @@ export function computeChain(
     limits?: ReadonlyMap<string, number>;
     /** Only for closed months with bank data: what really happened. */
     actuals?: ChainActuals | null;
+    /** Carry into this month set by hand; wins over the computed one. */
+    carryOverride?: number | null;
   }[],
   carryOver = true,
   start: BudgetStart | null = null,
@@ -591,7 +600,11 @@ export function computeChain(
     if (isOpening) opened = true;
     const previous = isOpening ? null : prev; // pro Durchlauf festhalten (bricht Typ-Zirkularität)
     const hasPrev: boolean = !isOpening && carryOver && previous !== null;
-    const carry: number = hasPrev && previous !== null ? previous.carryOut : 0;
+    const computed: number = hasPrev && previous !== null ? previous.carryOut : 0;
+    // A carry set by hand only replaces a real carry: never the opening
+    // month of a start point and never with "Vormonat übertragen" off.
+    const override = hasPrev && m.carryOverride != null ? m.carryOverride : null;
+    const carry: number = override ?? computed;
 
     const income = base.income + carry;
     const restbetrag = income - base.ausgaben - base.ruecklagen;
@@ -609,6 +622,7 @@ export function computeChain(
       carryIsActual: hasPrev && previous !== null && previous.fromActual,
       carryIsOpening: isOpening,
       beforeStart,
+      carryComputed: override === null ? null : round2(computed),
     });
 
     const a = m.actuals;
@@ -663,6 +677,7 @@ export async function loadMonthChain(
         m.columns.map((c) => ({ id: c.id, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) })),
       ),
       actuals: actuals.get(m.id) ?? null,
+      carryOverride: m.carryOverride === null ? null : Number(m.carryOverride),
     })),
     carryOver,
     household ? budgetStartOf(household) : null,
