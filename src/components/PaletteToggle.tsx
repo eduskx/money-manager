@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { setPalette } from "@/lib/actions";
 import { paletteAttr, PALETTE_LABELS, PALETTE_ORDER, type ActivePalette } from "@/lib/palette";
 import { IconCheck, IconPalette } from "@/components/icons";
+import { syncThemeColor } from "@/lib/theme-color";
 
 // Öffnet ein Menü mit allen Farbwelten – die aktive ist mit einem Haken
 // markiert. Früher schaltete der Knopf im Kreis eine weiter; das war schnell,
@@ -56,6 +57,7 @@ export function PaletteToggle({ palette }: { palette: ActivePalette }) {
     // Zuweisen an ein Objekt von außerhalb – nur so trägt es die
     // Immutability-Regel des React-Compilers mit. Wirkung ist dieselbe.
     document.documentElement.setAttribute("data-palette", paletteAttr(next));
+    syncThemeColor();
     startTransition(() => {
       setPalette(next);
     });

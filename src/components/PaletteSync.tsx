@@ -4,6 +4,7 @@ import { useLayoutEffect } from "react";
 
 import { DEFAULT_PALETTE, paletteAttr, type ActivePalette } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
+import { SYNC_THEME_COLOR_JS, syncThemeColor } from "@/lib/theme-color";
 
 // Puts the signed-in user's color world on <html>.
 //
@@ -22,6 +23,9 @@ import { InlineScript } from "@/components/InlineScript";
 //    inline scripts it renders, so the layout effect sets the attribute
 //    before the browser paints the new screen.
 //
+// Both paths also recolor the browser bar (meta theme-color) to the world's
+// canvas.
+//
 // Leaving the dashboard (sign out) restores the default, so /login looks
 // the same for everyone.
 export function PaletteSync({ palette }: { palette: ActivePalette }) {
@@ -29,17 +33,19 @@ export function PaletteSync({ palette }: { palette: ActivePalette }) {
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-palette", value);
+    syncThemeColor();
     return () => {
       document.documentElement.setAttribute(
         "data-palette",
         paletteAttr(DEFAULT_PALETTE),
       );
+      syncThemeColor();
     };
   }, [value]);
 
   return (
     <InlineScript
-      html={`document.documentElement.setAttribute("data-palette",${JSON.stringify(value)})`}
+      html={`document.documentElement.setAttribute("data-palette",${JSON.stringify(value)});${SYNC_THEME_COLOR_JS}`}
     />
   );
 }

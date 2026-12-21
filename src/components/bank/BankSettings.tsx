@@ -7,6 +7,8 @@ import type { ConnectionView } from "@/lib/bank/view";
 import { IconChevronRight } from "@/components/icons";
 import { Card, cx, focusRing } from "@/components/ui";
 
+import { ImportButton } from "@/components/transactions/ImportSheet";
+
 import { BankTile } from "./BankTile";
 import { RenewButton } from "./BankSync";
 import { ConnectSheet } from "./ConnectSheet";
@@ -117,6 +119,17 @@ export function BankSettings({
         )}
       </Card>
       <p className="mx-1 mt-3 text-callout text-muted">Bereits geholte Umsätze bleiben erhalten, wenn du trennst.</p>
+
+      {/* The only place left for CSV import (review 2026-12-21): new users
+          never see it, but PayPal's export is still what names the shop
+          behind a "PayPal Europe" booking. */}
+      <Card className="mt-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-body font-bold">Aus einer Datei</p>
+          <p className="text-callout text-muted">CSV-Export von PayPal oder der DKB</p>
+        </div>
+        <ImportButton />
+      </Card>
 
       {sheet && (
         <ConnectSheet

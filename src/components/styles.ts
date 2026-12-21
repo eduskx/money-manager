@@ -62,9 +62,10 @@ export const bigNumber =
 export const primaryButton =
   "inline-flex h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-on-accent transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60";
 
-// Der zurückhaltende Knopf daneben (Abmelden, Zweitweg).
+// Der zurückhaltende Knopf daneben (Abmelden, Zweitweg). Gefüllt statt
+// umrandet, wie die outline-Knöpfe in ui/ (dünne Ränder wirkten altmodisch).
 export const secondaryButton =
-  "inline-flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium text-ink transition hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60";
+  "inline-flex h-11 items-center justify-center rounded-lg bg-ink/7 px-4 text-sm font-medium text-ink transition hover:bg-ink/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60";
 
 // Ein echtes Eingabefeld mit sichtbarem Rahmen – anders als die Zeilen im
 // Budget, die erst beim Hovern einen bekommen.
