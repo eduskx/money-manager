@@ -15,11 +15,11 @@ import { Button, Chip, Stepper, TextField } from "@/components/ui";
 import { Group, OptionRow } from "./BookingRows";
 
 export const PLAN_FAILED: Record<string, string> = {
-  "not-found": "Aus diesem Umsatz kann kein fester Betrag werden.",
+  "not-found": "Dieser Umsatz kann sich nicht wiederholen.",
   "no-category": "Such zuerst eine Kategorie aus.",
   "estimate-category": "Diese Kategorie hat einen Richtwert. Such eine mit festen Beträgen aus.",
   "name-taken": "Einen Eintrag mit diesem Namen gibt es dort schon. Gib ihm einen anderen.",
-  "not-due": "Dieser Monat liegt außerhalb der Raten.",
+  "not-due": "In diesem Monat läuft die Rate nicht.",
   invalid: "Prüf bitte deine Angaben.",
   forbidden: "Du darfst hier nichts ändern.",
 };
@@ -73,7 +73,7 @@ export function BookingRepeat({
       const what = detail.entryLabel ? `„${detail.entryLabel}“` : "Den Eintrag";
       if (
         !window.confirm(
-          `${what} aus diesem Monat, allen späteren Monaten und der Monatsgrundlage entfernen? Die Umsätze bleiben.`,
+          `${what} ab diesem Monat und aus der Monatsgrundlage entfernen? Deine Umsätze bleiben.`,
         )
       ) {
         return;

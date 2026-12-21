@@ -11,6 +11,7 @@ import type { MerchantView } from "@/lib/merchant-names";
 import { MAX_MERCHANT_NAME } from "@/lib/transaction-rules";
 import { IconCheck, IconChevronRight, IconSearch } from "@/components/icons";
 import { Button, Card, cx, focusRing, Sheet, TextField, Toast, useLongPress, useToast } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 /** Show the search field from this many merchants on. */
 const SEARCH_FROM = 8;
@@ -106,7 +107,7 @@ export function MerchantList({
     startBusy(async () => {
       const count = await confirmMerchantNames(keys);
       if (count === 0) {
-        toast.show({ text: "Das ließ sich nicht speichern." });
+        toast.show({ text: FAILED });
         return;
       }
       setSelected(null);
@@ -409,7 +410,7 @@ export function RenameSheet({
     setError(null);
     startBusy(async () => {
       if (!(await confirmMerchantName(merchant.key))) {
-        setError("Das ließ sich nicht speichern.");
+        setError(FAILED);
         return;
       }
       onDone(`„${merchant.bankName}“ ist geprüft`);
@@ -423,10 +424,10 @@ export function RenameSheet({
     startBusy(async () => {
       const result = await setMerchantName(merchant.key, value);
       if (!result.ok) {
-        setError("Der Name ließ sich nicht speichern.");
+        setError(FAILED);
         return;
       }
-      onDone(result.own ? `Heißt jetzt überall „${result.name}“` : "Wieder der Name der Bank");
+      onDone(result.own ? `Heißt jetzt überall „${result.name}“` : "Heißt wieder wie bei der Bank");
       router.refresh();
     });
   }
@@ -465,7 +466,7 @@ export function RenameSheet({
           </div>
           {!merchant.checked && (
             <p className="mx-1 mt-2 text-caption text-muted">
-              „Passt so“ behält den Namen der Bank und hakt den Händler als geprüft ab.
+              Mit „Passt so“ bleibt der Name der Bank, und der Händler gilt als geprüft.
             </p>
           )}
           {merchant.own && (

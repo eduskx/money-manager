@@ -84,7 +84,7 @@ export async function importTransactions(
     if (error instanceof ImportFormatError) return { status: "error", message: error.message };
     // No file content in the log: it is someone's bank statement.
     console.error("CSV import failed", error instanceof Error ? error.name : "unknown");
-    return { status: "error", message: "Der Import hat nicht geklappt. Bitte versuche es noch einmal." };
+    return { status: "error", message: "Der Import hat nicht geklappt. Versuch es bitte noch einmal." };
   }
 }
 

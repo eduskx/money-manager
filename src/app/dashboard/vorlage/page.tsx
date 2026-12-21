@@ -46,27 +46,25 @@ export default async function VorlagePage() {
           action={
             <TemplateInfoButton>
               <p>
-                Ein neuer Monat übernimmt normalerweise den Plan des Vormonats.
-                Die Monatsgrundlage nimmst du, wenn es keinen Vormonat gibt oder
-                du bei einem leeren Monat{" "}
+                Neue Monate übernehmen normalerweise den Plan vom Monat davor.
+                Die Monatsgrundlage brauchst du nur, wenn es keinen gibt oder du
+                in einem leeren Monat{" "}
                 <strong className="text-ink">„Lieber mit der Monatsgrundlage starten“</strong>{" "}
-                wählst. Bestehende Monate bleiben unberührt: Änderungen hier
-                wirken nicht rückwirkend.
+                antippst. Monate, die es schon gibt, ändern sich dadurch nicht.
               </p>
               {/* Says what the switch currently does, so the text never
                   claims a rule that is switched off. */}
               {household.carryOver ? (
                 <p>
-                  <strong className="text-ink">Vormonat übertragen ist an:</strong>{" "}
-                  Was in einem Monat übrig bleibt, zählt im nächsten als
-                  Einnahme mit. Änderst du einen früheren Monat, ziehen alle
-                  folgenden automatisch nach.
+                  <strong className="text-ink">Rest mitnehmen ist an:</strong>{" "}
+                  Was am Monatsende übrig ist, nimmst du in den nächsten Monat mit.
+                  Änderst du einen älteren Monat, rechnet die App alle danach neu.
                 </p>
               ) : (
                 <p>
-                  <strong className="text-ink">Vormonat übertragen ist aus:</strong>{" "}
-                  Jeder Monat steht für sich. Es geht nichts verloren: Schaltest
-                  du wieder ein, ist alles wie zuvor.
+                  <strong className="text-ink">Rest mitnehmen ist aus:</strong>{" "}
+                  Jeder Monat fängt bei null an. Schaltest du es wieder ein, ist
+                  alles wie vorher.
                 </p>
               )}
               <p>

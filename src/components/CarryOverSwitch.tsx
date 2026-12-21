@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { setCarryOver } from "@/lib/actions";
 import { cx, focusRing } from "@/components/ui";
 
-// Chip for the carry-over ("Vormonat übertragen: an/aus") in the Vorlage head.
+// Chip for the carry-over ("Rest mitnehmen": on/off) in the Vorlage head.
 //
 // The chip flips at once and saving follows in a transition; otherwise it
 // would hang in the old state for a moment although it was already tapped.
@@ -49,7 +49,7 @@ export function CarryOverSwitch({ enabled }: { enabled: boolean }) {
           )}
         />
       </span>
-      Vormonat übertragen
+      Rest mitnehmen
     </button>
   );
 }

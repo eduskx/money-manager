@@ -43,14 +43,14 @@ import { tileHeading } from "@/components/styles";
  *
  * `carry`: the computed carry-over, `null` in the template. `totals.income`
  * and `totals.restbetrag` already include it. `carryLabel` names its row,
- * "Vormonat" by default, "Übertrag aus ‹Monat›" across a gap.
+ * "Rest" by default, "Rest aus ‹Monat›" in real months.
  */
 export function BudgetBoard({
   monthId,
   view,
   totals,
   carry = null,
-  carryLabel = "Vormonat",
+  carryLabel = "Rest",
   actuals,
   tracking = null,
   savingsAccounts = null,

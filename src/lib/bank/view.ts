@@ -134,5 +134,5 @@ export const CALLBACK_MESSAGE: Record<string, { text: string; ok: boolean }> = {
     text: "Keine freigegebenen Konten. Verknüpfe das Konto zuerst in deiner Enable-Banking-App.",
     ok: false,
   },
-  failed: { text: "Das Verbinden hat nicht geklappt. Bitte versuch es noch einmal.", ok: false },
+  failed: { text: "Das Verbinden hat nicht geklappt. Versuch es bitte noch einmal.", ok: false },
 };

@@ -10,6 +10,7 @@ import type { SearchMerchant } from "@/lib/transaction-search";
 import { RenameSheet } from "@/components/transactions/MerchantList";
 import { CategorySheet } from "@/components/transactions/SearchMerchantCard";
 import { Button, Card, Toast, useToast } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -48,7 +49,7 @@ export function MerchantHeader({
   function keep() {
     startBusy(async () => {
       if (!(await confirmMerchantName(m.key))) {
-        toast.show({ text: "Das ließ sich nicht speichern." });
+        toast.show({ text: FAILED });
         return;
       }
       toast.show({ text: `„${m.bankName}“ ist geprüft` });

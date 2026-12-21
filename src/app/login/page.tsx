@@ -119,8 +119,8 @@ export default function LoginPage() {
           {guestPending ? "Wird vorbereitet …" : "Als Gast anmelden"}
         </button>
         <p className="mt-2 text-center text-xs text-faint">
-          Ausprobieren ohne E-Mail. Du startest mit Beispieldaten, die du frei
-          verändern kannst.
+          Einfach ausprobieren, ganz ohne E-Mail. Mit den Beispieldaten kannst
+            du machen, was du willst.
         </p>
         {guestError && (
           <p className="mt-2 text-center text-sm text-red-600 dark:text-red-400">

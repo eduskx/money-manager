@@ -10,6 +10,7 @@ import {
 } from "@/lib/push/actions";
 import { currentSubscription, pushSupport, subscribe } from "@/lib/push/browser";
 import { Card, cx, focusRing, Switch } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 type State = "checking" | "off" | "on" | "denied" | "needs-install" | "unsupported";
 
@@ -66,7 +67,7 @@ export function PushOptIn({ publicKey }: { publicKey: string }) {
         const sub = await subscribe(publicKey).catch(() => null);
         if (sub === "denied") return setState("denied");
         if (!sub || !(await savePushSubscription(sub.toJSON()))) {
-          setNote("Das hat nicht geklappt. Bitte versuch es noch einmal.");
+          setNote(FAILED);
           return;
         }
         setEndpoint(sub.endpoint);

@@ -173,10 +173,10 @@ export function HighlightCard({ highlight, unit, href }: { highlight: Highlight;
       </span>
       <span className="min-w-0">
         <span className="block text-body font-bold">
-          {highlight.name} +{highlight.percent} % über deinem Schnitt
+          {highlight.name}: {highlight.percent} % mehr als sonst
         </span>
         <span className="mt-0.5 block text-callout text-muted tabular-nums">
-          {formatEuroWhole(highlight.amount)} statt Ø {formatEuroWhole(highlight.average)} {unit}
+          {formatEuroWhole(highlight.amount)} statt sonst etwa {formatEuroWhole(highlight.average)} {unit}
           {merchants && ` · vor allem ${merchants}`}
         </span>
       </span>

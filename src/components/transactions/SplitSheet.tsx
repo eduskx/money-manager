@@ -114,7 +114,7 @@ function SplitForm({
     : missing
       ? "Trag bei jeder Zeile außer der letzten einen Betrag ein."
       : rest <= 0
-        ? "Die Beträge sind zusammen größer als der Umsatz."
+        ? "Zusammen ist das mehr als der Umsatz."
         : null;
 
   const update = (i: number, patch: Partial<Row>) =>
@@ -211,7 +211,7 @@ function SplitForm({
           );
         })}
       </ul>
-      <p className="mx-1 mt-1.5 text-right text-caption text-muted">Der Rest rechnet sich selbst.</p>
+      <p className="mx-1 mt-1.5 text-right text-caption text-muted">Den Rest rechnet die App aus.</p>
 
       {rows.length < Math.min(MAX_SPLIT_PARTS, all.length) && (
         <Button variant="ghost" size="sm" className="mt-1 -ml-2" onClick={addRow} disabled={busy}>

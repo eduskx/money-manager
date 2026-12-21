@@ -70,7 +70,7 @@ export function ReserveAccountChip({
         title={`Wohin geht „${label}“?`}
       >
         <p className="mx-1 text-callout text-muted">
-          Gilt für diesen Monat, alle späteren und die Vorlage.
+          Gilt auch für spätere Monate und die Monatsgrundlage.
         </p>
         <ul className="mt-3">
           {options.map((o) => {

@@ -10,6 +10,7 @@ import { Toast, useToast } from "@/components/ui";
 import { BookingSheet, type BookingHead } from "./BookingSheet";
 import { SplitSheet, type SplitSheetTarget } from "./SplitSheet";
 import { ASSIGN_FAILED, choiceLabel } from "./labels";
+import { FAILED } from "@/lib/messages";
 
 export type AssignTarget = BookingHead & {
   /** Assigned already; false = still in "Zu prüfen". */
@@ -123,7 +124,7 @@ export function useAssign(onChanged?: () => unknown) {
               parts,
             });
             if (!result.ok) {
-              show({ text: ASSIGN_FAILED[result.reason] ?? "Das hat nicht geklappt." });
+              show({ text: ASSIGN_FAILED[result.reason] ?? FAILED });
               return;
             }
             setSplitSheet(null);

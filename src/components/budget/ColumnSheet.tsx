@@ -217,7 +217,7 @@ export function ColumnSheet({
             <span className="text-muted">
               {actual === undefined
                 ? `Plan ${formatEuro(plan)}`
-                : `Ist ${formatEuro(actual)} von ${formatEuro(plan)}`}
+                : `${formatEuro(actual)} von ${formatEuro(plan)} ausgegeben`}
             </span>
             {status.over ? (
               <span className="font-semibold text-warning">{status.over}</span>

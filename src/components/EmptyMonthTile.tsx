@@ -81,7 +81,7 @@ export async function EmptyMonthTile({
           </button>
         </form>
       )}
-      <p className="mt-1 max-w-xs text-caption text-faint">Danach passt du den Monat frei an.</p>
+      <p className="mt-1 max-w-xs text-caption text-faint">Du kannst danach alles ändern.</p>
     </div>
   );
 }

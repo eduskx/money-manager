@@ -12,6 +12,7 @@ import { Card, cx, focusRing, Toast, useToast } from "@/components/ui";
 import { rememberDeletedRule } from "./rule-undo";
 import { countLabel, targetLabel } from "./rule-labels";
 import { RuleSheet } from "./RuleList";
+import { FAILED } from "@/lib/messages";
 
 /**
  * Top of a rule's page: where the merchant's transactions land. Editors tap
@@ -37,7 +38,7 @@ export function RuleTargetCard({
       const res = await changeRuleTarget(rule.id, target);
       setOpen(false);
       if (!res.ok) {
-        toast.show({ text: "Das hat nicht geklappt." });
+        toast.show({ text: FAILED });
         return;
       }
       const where = targetLabel(target as RuleTarget);
@@ -50,7 +51,7 @@ export function RuleTargetCard({
       const deleted = await removeRule(rule.id);
       if (!deleted) {
         setOpen(false);
-        toast.show({ text: "Das hat nicht geklappt." });
+        toast.show({ text: FAILED });
         return;
       }
       rememberDeletedRule(deleted);

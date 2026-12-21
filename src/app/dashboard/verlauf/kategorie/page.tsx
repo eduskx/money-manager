@@ -91,7 +91,7 @@ export default async function VerlaufKategoriePage({
             </span>
           </p>
         ) : (
-          <p className="mt-2 text-callout text-muted">Noch zu wenig Umsätze für einen Schnitt.</p>
+          <p className="mt-2 text-callout text-muted">Für einen Durchschnitt sind es noch zu wenige Umsätze.</p>
         )}
         <CategoryBars periods={d.periods} values={d.values} estimate={d.estimate} unit={unit} />
       </Card>

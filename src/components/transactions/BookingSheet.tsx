@@ -385,7 +385,7 @@ export function BookingSheet({
 
           {detail.bankText && (
             <p className="mx-4 mt-3 line-clamp-3 text-caption break-words text-muted">
-              Text der Buchung: {detail.bankText}
+              {detail.source === "MANUAL" ? "Text der Buchung" : "So steht es bei der Bank"}: {detail.bankText}
             </p>
           )}
 
@@ -487,7 +487,7 @@ function TitleForm({
         placeholder={detail.merchant}
         enterKeyHint="done"
         onChange={(e) => setText(e.target.value)}
-        hint="Nur für diesen Umsatz. Leer lassen zeigt den Händler."
+        hint="Gilt nur für diesen Umsatz. Ohne Titel steht hier der Händler."
       />
       <Button type="submit" block className="mt-4" disabled={busy}>
         Speichern

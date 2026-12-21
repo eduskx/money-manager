@@ -372,7 +372,7 @@ function NewInstallment({
     <Sheet open onClose={onClose} title="Neue Rate">
       {columns.length === 0 ? (
         <p className="mx-1 text-callout text-muted">
-          Raten brauchen eine Kategorie mit festen Beträgen. Leg unter „Monat“ zuerst eine an.
+          Für Raten brauchst du eine Kategorie mit festen Beträgen. Leg unter „Monat“ zuerst eine an.
         </p>
       ) : (
         <form

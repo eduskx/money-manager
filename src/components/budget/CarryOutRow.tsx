@@ -6,6 +6,7 @@ import { setCarryOverride } from "@/lib/actions";
 import { parseAmount } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { AmountField, Button, cx, focusRing, Sheet, Toast, useToast } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 /** What a month passes on to the next existing month (Edu's pick B, 2026-12-21). */
 export type CarryOut = {
@@ -32,7 +33,7 @@ export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
   const toast = useToast();
   const { amount, computed, nextName } = carryOut;
   // Only a value set by hand needs a note; the card itself says it can be changed.
-  const note = computed === null ? null : `Korrektur ${signed(amount - computed)} von Hand`;
+  const note = computed === null ? null : `Von dir angepasst: ${signed(amount - computed)}`;
 
   return (
     <div className="mt-4">
@@ -124,7 +125,7 @@ function CarryOutSheet({
       </dl>
       {failed && (
         <p role="alert" className="mt-4 text-callout text-red-700 dark:text-red-400">
-          Das hat nicht geklappt. Bitte versuch es noch einmal.
+          {FAILED}
         </p>
       )}
       <Button
@@ -145,7 +146,7 @@ function CarryOutSheet({
           disabled={pending}
           onClick={() => save(null, "Übertrag wird wieder berechnet")}
         >
-          Berechnung verwenden
+          Wieder automatisch berechnen
         </Button>
       )}
     </Sheet>

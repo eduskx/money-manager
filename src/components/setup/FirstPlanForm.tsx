@@ -37,7 +37,7 @@ export function FirstPlanForm() {
           value={income}
           onChange={(e) => setIncome(e.target.value)}
           error={error?.field === "income" ? error.message : undefined}
-          hint="Mehrere Einkommen trägst du danach unter „Monat“ ein."
+          hint="Hast du mehrere Einkommen? Die trägst du danach unter „Monat“ ein."
         />
       </Card>
 
@@ -96,7 +96,7 @@ export function FirstPlanForm() {
         {pending ? "Wird angelegt …" : "Plan anlegen"}
       </Button>
       <p className="px-1 text-center text-caption text-muted">
-        Daraus entsteht dein Plan für diesen Monat. Jeder weitere Monat übernimmt den Plan des Vormonats.
+        Das wird dein Plan für diesen Monat. Neue Monate übernehmen ihn vom Monat davor.
       </p>
     </form>
   );

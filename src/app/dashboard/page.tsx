@@ -182,8 +182,8 @@ export default async function MonthPage({
           {comp.beforeStart && (
             <p className="mt-5 rounded-card bg-sunken px-4 py-3 text-callout">
               <b>Vor deinem Start.</b> {monthName.format(new Date(year, month - 1))}{" "}
-              zählt nicht mehr mit, nichts davon geht in die Monate danach. Du
-              kannst ihn ansehen oder löschen.
+              zählt nicht mit und ändert nichts an späteren Monaten. Ansehen oder
+              löschen kannst du ihn trotzdem.
             </p>
           )}
           <ReadOnlyScope readOnly={readOnly}>
@@ -227,7 +227,7 @@ export default async function MonthPage({
               <input type="hidden" name="year" value={year} />
               <input type="hidden" name="month" value={month} />
               <ConfirmSubmit
-                message={`„${monthYear.format(new Date(year, month - 1))}“ wirklich löschen? Alle Einträge dieses Monats gehen verloren. Du bleibst auf dem Monat und kannst den Plan neu übernehmen.`}
+                message={`${monthYear.format(new Date(year, month - 1))} löschen? Alle Einträge dieses Monats sind dann weg. Den Plan kannst du danach neu anlegen.`}
                 className={DELETE_CLASS}
               >
                 Diesen Monat löschen
@@ -237,7 +237,7 @@ export default async function MonthPage({
           {generatedKeys.length > 0 && (
             <form action={deleteAllMonths}>
               <ConfirmSubmit
-                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren, die Monatsgrundlage bleibt. Jeder Monat ist danach wieder leer; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
+                message="Wirklich alle Monate löschen? Alles, was du darin eingetragen hast, ist dann weg. Nur deine Monatsgrundlage bleibt."
                 className={DELETE_CLASS}
               >
                 Alle Monate löschen
@@ -256,21 +256,18 @@ type Comp = NonNullable<
 >;
 
 /**
- * Names the carry row in the Einnahmen sheet: "Vormonat" from the calendar
- * month before, "Übertrag aus ‹Monat Jahr›" across a gap, marked when it
- * came from actuals or was set by hand.
+ * Names the carry row in the Einnahmen sheet: "Rest aus November", with the
+ * year when a gap lies between, marked when it is only planned or was set by
+ * hand.
  */
-function carryLabel(comp: Comp, year: number, month: number): string | undefined {
+function carryLabel(comp: Comp, year: number, month: number): string {
   if (comp.carryIsOpening) return "Startguthaben";
   const prev = previousMonth(year, month);
-  const acrossGap =
-    comp.carryFrom &&
-    !(comp.carryFrom.year === prev.year && comp.carryFrom.month === prev.month)
-      ? `Übertrag aus ${monthYear.format(new Date(comp.carryFrom.year, comp.carryFrom.month - 1))}`
-      : undefined;
-  if (comp.carryComputed !== null) return `${acrossGap ?? "Vormonat"} (von Hand)`;
-  if (comp.carryIsActual) return `${acrossGap ?? "Vormonat"} (Ist)`;
-  return acrossGap;
+  const from = comp.carryFrom ?? prev;
+  const adjacent = from.year === prev.year && from.month === prev.month;
+  const label = `Rest aus ${(adjacent ? monthName : monthYear).format(new Date(from.year, from.month - 1))}`;
+  if (comp.carryComputed !== null) return `${label} (von dir angepasst)`;
+  return comp.carryIsActual ? label : `${label} (laut Plan)`;
 }
 
 /**
@@ -429,9 +426,9 @@ function Onboarding({ canInvite, canConnectBank }: { canInvite: boolean; canConn
       >
         <IconHome className="h-7 w-7" />
       </span>
-      <h1 className="mt-4 text-headline">Euer Haushalt ist bereit</h1>
+      <h1 className="mt-4 text-headline">Schön, dass du da bist</h1>
       <p className="mt-1.5 text-body text-muted">
-        {steps.length === 3 ? "Drei" : "Zwei"} Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
+        Noch {steps.length === 3 ? "drei" : "zwei"} Schritte, dann siehst du, was jeden Monat übrig bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
         {steps.map((step, i) => (

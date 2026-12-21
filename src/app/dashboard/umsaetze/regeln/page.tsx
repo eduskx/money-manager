@@ -40,7 +40,7 @@ export default async function RegelnPage() {
           </span>
           <h2 className="mt-4 text-section">Noch keine Regeln</h2>
           <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
-            Ordne einen Umsatz zu, dann merkt sich Monatsblick den Händler für die nächsten Male.
+            Ordne einen Umsatz zu, dann merkt sich Monatsblick den Händler fürs nächste Mal.
           </p>
         </Card>
       ) : (

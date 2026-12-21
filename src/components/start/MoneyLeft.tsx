@@ -44,7 +44,7 @@ export function MoneyLeftHero({
       className="hero-card relative overflow-hidden rounded-[32px] bg-accent px-6 pt-6 pb-5 text-on-accent"
     >
       <p className="text-caption font-semibold tracking-[0.08em] uppercase opacity-80">
-        {over ? "Über Plan" : label}
+        {over ? "Im Minus" : label}
       </p>
       <p className="mt-3 text-[64px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
         {over && "−"}
@@ -75,8 +75,7 @@ export function MoneyLeftHero({
       )}
       {account ? (
         <p className="mt-2.5 text-caption tabular-nums opacity-85">
-          Auf dem Konto {formatEuro(account.balance)} · noch offen{" "}
-          {formatEuro(account.open)}
+          {formatEuro(account.balance)} auf dem Konto · {formatEuro(account.open)} gehen noch raus
         </p>
       ) : (
         <div className="mt-2.5 flex items-baseline justify-between gap-3 text-caption tabular-nums">
@@ -108,8 +107,7 @@ export function HeldIncomeNote({
           Dein Geld für {monthName} ist da
         </span>
         <span className="block text-muted tabular-nums">
-          {formatEuro(amount)} zählen ab dem 1. {monthName} und stecken nicht in
-          der Zahl oben.
+          {formatEuro(amount)} sind für {monthName} und oben noch nicht mitgezählt.
         </span>
       </span>
     </p>

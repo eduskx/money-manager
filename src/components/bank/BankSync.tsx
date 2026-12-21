@@ -197,7 +197,7 @@ function ConnectPrompt({ hasCredential }: { hasCredential: boolean }) {
     <Card padding="lg" className="mt-4">
       <h2 className="text-section">Umsätze automatisch holen</h2>
       <p className="mt-1.5 text-callout text-muted">
-        Verbinde dein Bankkonto, dann landen neue Umsätze von selbst hier. Nur lesen, keine Überweisungen.
+        Verbinde dein Bankkonto, dann landen neue Umsätze von selbst hier. Die App kann nur lesen, nichts überweisen.
       </p>
       <Button size="lg" block className="mt-4" onClick={() => setOpen(true)}>
         Bank verbinden

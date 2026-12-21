@@ -135,7 +135,7 @@ export function ProfileSettings({
           </div>
           <div className="flex items-center gap-3">
             <button type="submit" disabled={namePending} className={primaryButton}>
-              {namePending ? "Speichern …" : "Speichern"}
+              {namePending ? "Wird gespeichert …" : "Speichern"}
             </button>
             <Feedback state={nameState} />
           </div>
@@ -151,7 +151,8 @@ export function ProfileSettings({
       {/* E-Mail */}
       <Card
         title="E-Mail-Adresse"
-        description="Die Änderung wird sofort wirksam (ohne Bestätigungs-Mail). Zur Sicherheit ist dein Passwort nötig."
+        description="Die neue Adresse gilt sofort, eine Bestätigungs-Mail bekommst du nicht.
+            Gib zur Sicherheit dein Passwort ein."
       >
         <form action={emailAction} className="space-y-3">
           <div>
@@ -183,7 +184,7 @@ export function ProfileSettings({
           </div>
           <div className="flex items-center gap-3">
             <button type="submit" disabled={emailPending} className={primaryButton}>
-              {emailPending ? "Ändern …" : "E-Mail ändern"}
+              {emailPending ? "Wird geändert …" : "E-Mail ändern"}
             </button>
             <Feedback state={emailState} />
           </div>
@@ -234,7 +235,7 @@ export function ProfileSettings({
           </div>
           <div className="flex items-center gap-3">
             <button type="submit" disabled={pwPending} className={primaryButton}>
-              {pwPending ? "Ändern …" : "Passwort ändern"}
+              {pwPending ? "Wird geändert …" : "Passwort ändern"}
             </button>
             <Feedback state={pwState} />
           </div>
@@ -247,8 +248,8 @@ export function ProfileSettings({
           Konto löschen
         </h2>
         <p className="mt-1 text-sm text-red-700/80 dark:text-red-400/80">
-          Löscht dein Konto samt allen Monaten, Einträgen und Tagesgeld-Daten
-          unwiderruflich. Zur Bestätigung ist dein Passwort nötig.
+          Damit löschst du dein Konto mit allen Monaten, Einträgen und Sparkonten.
+            Das lässt sich nicht rückgängig machen. Gib zur Bestätigung dein Passwort ein.
         </p>
         <form action={delAction} className="mt-4 space-y-3">
           <div>
@@ -269,7 +270,7 @@ export function ProfileSettings({
               message="Konto wirklich unwiderruflich löschen? Alle deine Daten gehen verloren."
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:opacity-60"
             >
-              {delPending ? "Löschen …" : "Konto löschen"}
+              {delPending ? "Wird gelöscht …" : "Konto löschen"}
             </ConfirmSubmit>
             <Feedback state={delState} />
           </div>

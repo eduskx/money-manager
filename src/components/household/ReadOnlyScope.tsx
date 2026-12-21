@@ -11,7 +11,7 @@ export function ReadOnlyScope({ readOnly, children }: { readOnly: boolean; child
   return (
     <>
       <p role="note" className="mt-4 rounded-field bg-sunken px-4 py-3 text-callout text-muted">
-        Du bist Betrachter in diesem Haushalt: Du siehst alles, änderst aber nichts.
+        Du bist hier Betrachter: Du kannst alles ansehen, aber nichts ändern.
       </p>
       <fieldset disabled className="contents">
         {children}

@@ -7,6 +7,7 @@ import type { AccountRole } from "@/lib/bank/roles";
 import type { AccountView } from "@/lib/bank/view";
 import { fieldClass } from "@/components/styles";
 import { Button, cx, Sheet } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 const NEW = "new";
 
@@ -99,7 +100,7 @@ export function AccountRoleSheet({
       )}
       {failed && (
         <p role="alert" className="mt-4 text-callout text-red-700 dark:text-red-400">
-          Das hat nicht geklappt. Bitte versuch es noch einmal.
+          {FAILED}
         </p>
       )}
       <Button size="lg" block className="mt-5" onClick={save} disabled={pending}>
