@@ -62,12 +62,20 @@ describe("loadSpendRows", () => {
     const rows = await loadSpendRows(householdId, "2026-12-30", { year: 2026, month: 12 });
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.merchant === "Vermieter")).toMatchObject({ year: 2027, month: 1, amount: 800 });
-    expect(rows.find((r) => r.category === "Essen")).toMatchObject({ amount: 40, merchantKey: "rewe" });
+    expect(rows.find((r) => r.category === "Essen")).toMatchObject({ amount: 40, merchantKey: "rewe", fixed: false });
   });
 
-  it("leaves out bookings older than the shown months and weeks", async () => {
-    const may = await monthWith(2026, 5, ["Essen"]);
-    await spend(may.id, may.columns[0], "2026-05-10", 40);
+  it("marks bookings of the locked Fixkosten category", async () => {
+    const dec = await monthWith(2026, 12, ["Fixkosten"]);
+    await prisma.expenseColumn.update({ where: { id: dec.columns[0] }, data: { fixed: true } });
+    await spend(dec.id, dec.columns[0], "2026-12-03", 9, { counterparty: "Amazon Prime" });
+    const rows = await loadSpendRows(householdId, "2026-12-18", { year: 2026, month: 12 });
+    expect(rows).toEqual([expect.objectContaining({ fixed: true, amount: 9 })]);
+  });
+
+  it("leaves out bookings older than the longest range and the weeks", async () => {
+    const old = await monthWith(2025, 12, ["Essen"]);
+    await spend(old.id, old.columns[0], "2025-12-10", 40);
     expect(await loadSpendRows(householdId, "2026-12-18", { year: 2026, month: 12 })).toEqual([]);
   });
 });

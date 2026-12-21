@@ -10,7 +10,7 @@ import { displayName, merchantKey, merchantNameKey } from "@/lib/transaction-rul
 
 /**
  * Expense bookings the history views can show for `selected`: they count
- * for one of the last months, or were booked in one of the last weeks.
+ * for one of the last `HISTORY_MONTHS` (the longest range), or were booked in one of the last weeks.
  * Ignored rows (PayPal's bank leg, split originals, own accounts) and
  * foreign currencies stay out, like in the month's actuals.
  */
@@ -50,7 +50,7 @@ export async function loadSpendRows(
         amount: true,
         counterparty: true,
         purpose: true,
-        column: { select: { name: true } },
+        column: { select: { name: true, fixed: true } },
         month: { select: { year: true, month: true } },
       },
     }),
@@ -70,6 +70,7 @@ export async function loadSpendRows(
         // The household's own merchant name wins (display only).
         merchant: (nameKey ? names.get(nameKey) : undefined) ?? displayName(r.counterparty, r.purpose),
         merchantKey: merchantKey(r.counterparty, r.purpose),
+        fixed: r.column.fixed,
       },
     ];
   });

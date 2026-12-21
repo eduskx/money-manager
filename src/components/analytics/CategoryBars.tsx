@@ -2,6 +2,8 @@ import type { Period } from "@/lib/analytics";
 import { formatEuroWhole } from "@/lib/format";
 import { cx } from "@/components/ui";
 
+import { barLabel, isDense } from "./History";
+
 /**
  * One bar per period for a single category, the Richtwert as a dashed
  * line. Bars above the Richtwert are amber (`warning`, never red); the
@@ -19,13 +21,14 @@ export function CategoryBars({
   unit: string;
 }) {
   const max = Math.max(...values, estimate ?? 0, 1);
+  const dense = isDense(periods);
   return (
     <figure className="mt-6">
       <figcaption className="sr-only">
         {periods.map((p, i) => `${p.label}: ${formatEuroWhole(values[i])}`).join(", ")}
         {estimate !== null && `. Richtwert ${formatEuroWhole(estimate)} ${unit}`}
       </figcaption>
-      <div aria-hidden className="relative flex h-40 items-end gap-2">
+      <div aria-hidden className={cx("relative flex h-40 items-end", dense ? "gap-1" : "gap-2")}>
         {estimate !== null && estimate > 0 && (
           <i
             className="absolute inset-x-0 z-10 block border-t-2 border-dashed border-ink/35"
@@ -48,10 +51,10 @@ export function CategoryBars({
           );
         })}
       </div>
-      <div aria-hidden className="mt-2 flex gap-2">
+      <div aria-hidden className={cx("mt-2 flex", dense ? "gap-1" : "gap-2")}>
         {periods.map((p) => (
           <span key={p.key} className="min-w-0 flex-1 text-center text-caption text-muted tabular-nums">
-            {p.label}
+            {barLabel(p, dense)}
           </span>
         ))}
       </div>

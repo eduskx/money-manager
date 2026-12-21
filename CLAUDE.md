@@ -353,6 +353,15 @@ pick A + C)**
   sparkline and ± %, top merchants. A running period shows a change only
   once it is above the average. Categories = the plan's (latest month up
   to the selected one), then names only bookings still carry.
+- **Range (P5, Edu's pick A + C's filter, 2026-12-21):** months view shows
+  3, 6 (default) or 12 months (`?monate=`, `HISTORY_RANGES`, `parseRange`),
+  picked with the „6 Monate ▾" pill in the card (`RangePicker`, sheet
+  „Zeitraum"), on the overview and the category page; weeks stay 8. The
+  average then compares with every earlier month of the range since
+  spending started („Ø Jul–Nov"). More than 8 bars use one-letter labels.
+  **Top merchants leave out Fixkosten bookings** (per booking via
+  `SpendRow.fixed` = `ExpenseColumn.fixed`, so a purchase at a merchant with
+  a contract still counts), shares are of the variable spending.
 - `/dashboard/verlauf/kategorie?name=` = one category: bars vs. the
   Richtwert (weekly amount or `budgetLimit`; amber above), merchants with
   share and Ø per period. Category → merchant only, no subcategories.
@@ -1034,7 +1043,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Redirect to `/dashboard` (keeps `?y=&m=`) |
-| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler (`?zeit=wochen`, `?y=&m=`) |
+| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler ohne Fixkosten (`?zeit=wochen`, `?y=&m=`, `?monate=3\|6\|12`) |
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |

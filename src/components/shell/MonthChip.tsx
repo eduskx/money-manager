@@ -35,6 +35,7 @@ export function MonthChip({
   maxYear,
   maxMonth,
   generatedKeys,
+  keepQuery,
 }: {
   year: number;
   month: number;
@@ -43,6 +44,8 @@ export function MonthChip({
   maxYear: number;
   maxMonth: number;
   generatedKeys: string[];
+  /** Other params of the page to keep when the month changes (`monate=12`). */
+  keepQuery?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -55,7 +58,7 @@ export function MonthChip({
   function go(y: number, m: number) {
     if (isBeyondMax(y, m)) return;
     setOpen(false);
-    router.push(`${pathname}?y=${y}&m=${m}`);
+    router.push(`${pathname}?y=${y}&m=${m}${keepQuery ? `&${keepQuery}` : ""}`);
   }
 
   function openSheet() {
