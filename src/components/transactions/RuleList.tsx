@@ -192,7 +192,7 @@ export function RuleSheet({
             )}
             {rule.columnMissing && (
               <p className="mx-1 mt-2 text-caption text-warning">
-                „{current}“ gibt es im aktuellen Monat nicht. Umsätze bleiben dann in „Zu prüfen“.
+                „{current}“ gibt es diesen Monat nicht. Solange landen die Umsätze unter „Zu prüfen“.
               </p>
             )}
           </fieldset>
@@ -219,7 +219,7 @@ export function RuleSheet({
           </fieldset>
 
           <p className="mx-1 mt-5 text-caption text-muted">
-            Bisher automatisch zugeordnete Umsätze ziehen mit. Was du von Hand zugeordnet hast, bleibt.
+            Was die App zugeordnet hat, zieht mit um. Was du selbst zugeordnet hast, bleibt.
           </p>
 
           <Button

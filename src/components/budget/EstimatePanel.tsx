@@ -209,8 +209,8 @@ export function EstimatePanel({
           <div className="text-body font-bold">Automatisch anpassen</div>
           <div className="text-caption text-muted">
             {insights?.average != null
-              ? `Aus deinen letzten ${insights.weeks.length} Wochen: Ø ${formatEuroWhole(insights.average)} pro Woche.`
-              : "Lernt aus deinen Umsätzen, sobald 4 Wochen da sind."}
+              ? `In den letzten ${insights.weeks.length} Wochen waren es im Schnitt ${formatEuroWhole(insights.average)} pro Woche.`
+              : "Klappt, sobald Umsätze aus 4 Wochen da sind."}
           </div>
         </div>
         <button
@@ -243,18 +243,16 @@ export function EstimatePanel({
       {expected !== null && month && actual !== undefined && (
         <p className="rounded-tile bg-accent/12 px-4 py-3 text-callout leading-snug">
           <b>{monthName.format(new Date(month.year, month.month - 1))}:</b>{" "}
-          {formatEuro(actual)} bisher
+          bisher {formatEuro(actual)}
           {daysLeft !== null && daysLeft > 0 && (
             <>
-              {" "}
-              + ≈ {formatEuroWhole(expected - actual)} für{" "}
+              , dazu etwa {formatEuroWhole(expected - actual)} für{" "}
               {daysLeft === 1
                 ? "den letzten Tag"
                 : `die restlichen ${daysLeft} Tage`}
             </>
-          )}{" "}
-          = <b>≈ {formatEuroWhole(expected)}</b>. Gibst du mehr aus, wächst der
-          Wert mit.
+          )}
+          . Das macht ungefähr <b>{formatEuroWhole(expected)}</b>. Gibst du mehr aus, steigt die Schätzung.
         </p>
       )}
 

@@ -143,7 +143,7 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
               <h2 id="custom-heading" className="px-1 text-section font-bold">
                 Weitere Werte
               </h2>
-              <p className="mx-1 mt-0.5 text-caption text-muted">Zählen nicht in den Kontostand.</p>
+              <p className="mx-1 mt-0.5 text-caption text-muted">Zählen nicht zum Kontostand.</p>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {customBlocks.map((b) => (
                   <SavingsBlockTile key={b.id} blockId={b.id} title={b.name} entries={b.entries} custom />
@@ -179,7 +179,7 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
                 <form action={deleteSavingsAccount} className="border-t border-line pt-3">
                   <input type="hidden" name="id" value={account.id} />
                   <ConfirmSubmit
-                    message={`Konto „${account.name}“ wirklich löschen? Alle Einträge dieses Kontos gehen unwiderruflich verloren.`}
+                    message={`Konto „${account.name}“ löschen? Alles, was du dort eingetragen hast, ist dann endgültig weg.`}
                     className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
                   >
                     <IconTrash className="h-4 w-4" />

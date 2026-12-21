@@ -20,6 +20,7 @@ import {
   unlinkEntryBooking,
 } from "@/lib/entry-link-actions";
 import type { LinkPicker, PickerBooking } from "@/lib/entry-manual-link";
+import { FAILED } from "@/lib/messages";
 
 type LinkEntry = {
   id: string;
@@ -79,7 +80,7 @@ export function EntryLinkSection({
       const result = await linkBookings(entry.id, ids);
       setPicking(false);
       if (!result.ok) {
-        toast.show({ text: "Das hat nicht geklappt." });
+        toast.show({ text: FAILED });
         return;
       }
       reload();
@@ -106,7 +107,7 @@ export function EntryLinkSection({
         <div className="mt-2 h-16 animate-pulse rounded-tile bg-sunken" />
       ) : linked.length === 0 ? (
         <p className="mt-2 rounded-tile bg-sunken px-3.5 py-3 text-callout text-muted">
-          Noch kein Umsatz verknüpft. Steht der Name nicht in der Buchung, wähle ihn hier aus.
+          Noch kein Umsatz verknüpft. Findet die App ihn nicht selbst, such ihn hier aus.
         </p>
       ) : (
         <ul className="mt-2 rounded-tile bg-sunken px-3.5">
@@ -141,7 +142,7 @@ export function EntryLinkSection({
             <div className="text-caption text-muted break-words">
               {entry.matchKey
                 ? `Erkannt an ${entry.matchName ?? linked[0]?.title ?? entry.matchKey.toUpperCase()}`
-                : "Buchungen dieses Absenders zahlen den Eintrag"}
+                : "Neue Umsätze von dort landen direkt hier"}
             </div>
           </div>
           <Switch

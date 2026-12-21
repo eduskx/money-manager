@@ -34,6 +34,13 @@ export const ROLE_HINT: Record<HouseholdRole, string> = {
   VIEWER: "Sieht alles, ändert nichts",
 };
 
+/** The same, said to the invited person. */
+export const ROLE_INVITE: Record<HouseholdRole, string> = {
+  OWNER: "Als Inhaber kannst du alles, auch Mitglieder verwalten.",
+  EDITOR: "Als Bearbeiter kannst du Monate, Monatsgrundlage und Sparkonten ändern.",
+  VIEWER: "Als Betrachter kannst du alles ansehen, aber nichts ändern.",
+};
+
 /** Roles an invite may grant. OWNER is only ever handed over by an owner. */
 export const INVITABLE_ROLES = ["EDITOR", "VIEWER"] as const satisfies readonly HouseholdRole[];
 export type InvitableRole = (typeof INVITABLE_ROLES)[number];

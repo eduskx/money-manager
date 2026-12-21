@@ -94,7 +94,7 @@ export function CategoryBookings({
   function clearEntries() {
     if (target.kind !== "column") return;
     const word = entryCount === 1 ? "Eintrag" : "Einträge";
-    if (!window.confirm(`${entryCount} getippte ${word} dieser Kategorie löschen? Die Umsätze bleiben.`)) return;
+    if (!window.confirm(`${entryCount} ${word} aus dieser Kategorie löschen? Deine Umsätze bleiben.`)) return;
     startClearing(async () => {
       await clearColumnEntries(target.columnId);
     });
@@ -107,9 +107,9 @@ export function CategoryBookings({
         <div className="mb-5 flex items-center gap-3 rounded-tile bg-sunken p-4">
           <p className="min-w-0 flex-1 text-callout">
             <span className="block font-bold">
-              {entryCount} getippte {entryCount === 1 ? "Eintrag doppelt" : "Einträge doppeln"} diese Umsätze
+              {entryCount} {entryCount === 1 ? "Eintrag" : "Einträge"} brauchst du nicht mehr
             </span>
-            <span className="text-muted">Sie zählen nicht mehr mit, die Umsätze reichen.</span>
+            <span className="text-muted">Hier zählen jetzt deine Umsätze.</span>
           </p>
           <Button variant="outline" size="sm" onClick={clearEntries} disabled={clearing}>
             Entfernen
@@ -266,7 +266,7 @@ function AssignSheet({
   return (
     <Sheet open onClose={onClose} title="Umsatz zuweisen">
       <p className="mx-1 -mt-1 text-caption text-muted">
-        Alle Umsätze im {monthName}. Ausgewählte landen in {hereName}.
+        Wähl aus, was zu {hereName} gehört. Hier stehen alle Umsätze im {monthName}.
       </p>
       <label htmlFor={searchId} className="sr-only">
         Suchen nach Name oder Betrag

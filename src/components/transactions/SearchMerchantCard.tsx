@@ -9,6 +9,7 @@ import { setMerchantCategoryAction } from "@/lib/merchant-category-actions";
 import type { SearchMerchant } from "@/lib/transaction-search";
 import { RenameSheet } from "@/components/transactions/MerchantList";
 import { Button, Card, Chip, Sheet, Switch, Toast, useToast } from "@/components/ui";
+import { FAILED } from "@/lib/messages";
 
 function summaryLine(m: SearchMerchant): string {
   const parts = [m.count === 1 ? "1 Umsatz" : `${m.count} Umsätze`];
@@ -122,7 +123,7 @@ export function CategorySheet({
     startBusy(async () => {
       const result = await setMerchantCategoryAction({ key, category, transactionIds: m.transactionIds, resort });
       if (!result.ok) {
-        setError("Das ließ sich nicht speichern.");
+        setError(FAILED);
         return;
       }
       const moved = result.moved === 1 ? "1 Umsatz umsortiert" : `${result.moved} Umsätze umsortiert`;

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { auth } from "@/auth";
 import { loadInvitePreview } from "@/lib/household";
-import { ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
+import { ROLE_INVITE } from "@/lib/household-roles";
 import { AcceptInviteForm } from "@/components/household/AcceptInviteForm";
 import { buttonClasses, Card } from "@/components/ui";
 
@@ -58,8 +58,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <>
             <h1 className="mt-4 text-headline">{invite.householdName}</h1>
             <p className="mt-1.5 text-body text-muted">
-              {invite.inviterName ?? "Jemand"} lädt dich ein, als {ROLE_LABEL[invite.role]}{" "}
-              mitzumachen. {ROLE_HINT[invite.role]}.
+              {invite.inviterName ?? "Jemand"} lädt dich ein. {ROLE_INVITE[invite.role]}
             </p>
             {session?.user ? (
               <AcceptInviteForm token={token} householdName={invite.householdName} />

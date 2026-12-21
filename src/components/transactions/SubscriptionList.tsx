@@ -15,6 +15,7 @@ import { IconChevronRight } from "@/components/icons";
 import { AmountField, Button, Card, cx, focusRing, SegmentedControl, Sheet, TextField, Toast, useToast } from "@/components/ui";
 
 import { formatCents } from "./labels";
+import { FAILED } from "@/lib/messages";
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthYearFormat = new Intl.DateTimeFormat("de-DE", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -82,7 +83,7 @@ export function SubscriptionList({ list, today, readOnly }: { list: List; today:
   function setHidden(s: Subscription, hidden: boolean) {
     startBusy(async () => {
       if (!(await setSubscriptionHidden(s.key, hidden))) {
-        toast.show({ text: "Das ließ sich nicht speichern." });
+        toast.show({ text: FAILED });
         return;
       }
       setDetail(null);
@@ -104,8 +105,8 @@ export function SubscriptionList({ list, today, readOnly }: { list: List; today:
     <>
       {list.shown.length === 0 ? (
         <Card padding="lg" className="mt-4 text-callout text-muted">
-          Noch nichts gefunden. Ein Abo erkennt die App, sobald derselbe Händler drei Monate in Folge einen ähnlichen
-          Betrag abbucht (oder zweimal im Abstand von einem Jahr). Du kannst es auch selbst eintragen.
+          Noch keine Abos gefunden. Bucht ein Händler drei Monate hintereinander ungefähr gleich viel ab (oder zweimal im
+          Abstand von einem Jahr), taucht er hier auf. Du kannst Abos auch selbst eintragen.
         </Card>
       ) : (
         <>
@@ -129,7 +130,7 @@ export function SubscriptionList({ list, today, readOnly }: { list: List; today:
 
       {(excluded || list.hidden.length > 0) && (
         <p className="mx-1.5 mt-4 text-caption text-muted">
-          {excluded && <>Nicht dabei: {excluded} (zählen in deinem Plan). </>}
+          {excluded && <>Ohne {excluded}. Die {list.excluded.length === 1 ? "steht" : "stehen"} schon in deinem Plan. </>}
           {list.hidden.length > 0 && (
             <button
               type="button"
@@ -142,8 +143,8 @@ export function SubscriptionList({ list, today, readOnly }: { list: List; today:
         </p>
       )}
       <p className="mx-1.5 mt-2 text-caption text-muted">
-        Gefunden in deinen Umsätzen: gleicher Händler, ähnlicher Betrag, regelmäßig. „ca.“, weil Banken an Wochenenden
-        später buchen.
+        Die App findet Abos an regelmäßigen, ähnlichen Abbuchungen. Die Termine sind ungefähr, weil Banken am Wochenende
+        nicht buchen.
       </p>
 
       <DetailSheet sub={detail} busy={busy} readOnly={readOnly} onClose={() => setDetail(null)} onHide={(s) => setHidden(s, true)} />
@@ -357,7 +358,7 @@ function FormSheet({
     startBusy(async () => {
       const ok = form.id ? await editOwnSubscription(form.id, input) : await createOwnSubscription(input);
       if (!ok) {
-        setError("Das ließ sich nicht speichern.");
+        setError(FAILED);
         return;
       }
       onDone(form.id ? "Gespeichert" : `${form.name.trim()} ist jetzt ein Abo`);
@@ -369,7 +370,7 @@ function FormSheet({
     const id = form.id;
     startBusy(async () => {
       if (!(await removeOwnSubscription(id))) {
-        setError("Das ließ sich nicht löschen.");
+        setError(FAILED);
         return;
       }
       onDone("Gelöscht");

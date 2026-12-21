@@ -54,6 +54,7 @@ import {
   reuseGuest,
   type GuestCredentials,
 } from "@/lib/guest";
+import { CHECK_INPUT } from "@/lib/messages";
 
 // ---------------------------------------------------------------------------
 // Registrierung
@@ -76,7 +77,7 @@ export async function register(
   });
 
   if (!parsed.success) {
-    return parsed.error.issues[0]?.message ?? "Ungültige Eingabe.";
+    return parsed.error.issues[0]?.message ?? CHECK_INPUT;
   }
 
   const { name, email, password } = parsed.data;
@@ -1129,7 +1130,7 @@ export async function updateProfileName(
 
   const parsed = NameSchema.safeParse({ name: formData.get("name") });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+    return { error: parsed.error.issues[0]?.message ?? CHECK_INPUT };
   }
 
   await prisma.user.update({
@@ -1179,7 +1180,7 @@ export async function updateEmail(
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+    return { error: parsed.error.issues[0]?.message ?? CHECK_INPUT };
   }
 
   const user = await prisma.user.findUnique({
@@ -1239,7 +1240,7 @@ export async function updatePassword(
     confirm: formData.get("confirm"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+    return { error: parsed.error.issues[0]?.message ?? CHECK_INPUT };
   }
 
   const user = await prisma.user.findUnique({
@@ -1280,7 +1281,7 @@ export async function deleteAccount(
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+    return { error: parsed.error.issues[0]?.message ?? CHECK_INPUT };
   }
 
   const user = await prisma.user.findUnique({

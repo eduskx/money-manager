@@ -27,10 +27,10 @@ export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
       <h2 id="saldo-heading" className="text-[13px] text-muted">
         {planOnly
           ? over
-            ? "Laut Plan zu viel verplant"
+            ? "Zu viel verplant"
             : "Laut Plan übrig"
           : over
-            ? "Über dem Budget"
+            ? "Im Minus"
             : "Übrig"}
       </h2>
       <p
@@ -43,8 +43,7 @@ export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
       </p>
       {account && (
         <p className="text-[13px] text-muted tabular-nums">
-          Auf dem Konto {formatEuro(account.balance)} · noch offen{" "}
-          {formatEuro(account.open)}
+          {formatEuro(account.balance)} auf dem Konto · {formatEuro(account.open)} gehen noch raus
         </p>
       )}
 

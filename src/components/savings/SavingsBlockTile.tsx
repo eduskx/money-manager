@@ -42,7 +42,7 @@ export function SavingsBlockTile({
   const [open, setOpen] = useState(false);
   const sum = entries.reduce((total, e) => total + e.amount, 0);
   const heading = year !== null ? `${title} ${year}` : title;
-  const meta = custom ? `${postenText(entries.length)} · nicht im Saldo` : postenText(entries.length);
+  const meta = custom ? `${postenText(entries.length)} · zählt nicht zum Kontostand` : postenText(entries.length);
 
   return (
     <>
@@ -71,7 +71,7 @@ export function SavingsBlockTile({
         )}
         <p className="mx-1 text-[13px] text-muted tabular-nums">
           Summe {formatEuro(sum)}
-          {custom && " · zählt nicht in den Kontostand"}
+          {custom && " · zählt nicht zum Kontostand"}
         </p>
 
         <div className="mt-3 space-y-0.5">

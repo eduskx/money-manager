@@ -54,7 +54,7 @@ const COPY: Record<PatternTarget, { row: string; title: string; hint: string }> 
   card: {
     row: "Muster der Karte",
     title: "Muster der Karte",
-    hint: "Für die große Karte auf Start. Gilt nur auf diesem Gerät.",
+    hint: "Für die große Karte im Monat. Gilt nur auf diesem Gerät.",
   },
 };
 

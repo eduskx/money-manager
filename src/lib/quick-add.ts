@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { readAmountInput } from "@/lib/calc";
+import { FAILED } from "@/lib/messages";
 
 export type QuickEntryKind = "EXPENSE" | "INCOME";
 
@@ -40,7 +41,7 @@ export function parseQuickEntry(
   const parsed = Raw.safeParse(input);
   if (!parsed.success) {
     const labelIssue = parsed.error.issues.find((i) => i.path[0] === "label");
-    return { ok: false, message: labelIssue?.message ?? "Das hat nicht geklappt. Bitte noch einmal." };
+    return { ok: false, message: labelIssue?.message ?? FAILED };
   }
   const { kind, year, month, label, columnId } = parsed.data;
 

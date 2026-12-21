@@ -199,8 +199,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   **vorhandenen** Monat weiter — **Lücken werden übersprungen** (Februar
   gelöscht → Januar-Rest fließt in den März). Ändert sich ein früherer Monat,
   ziehen alle folgenden automatisch nach. In der UI eine nicht-editierbare
-  Zeile im Einnahmen-Block; kommt der Übertrag über eine Lücke, heißt sie
-  nicht „Vormonat", sondern „Übertrag aus ‹Monat Jahr›" (`carryFrom`).
+  Zeile im Einnahmen-Block: „Rest aus ‹Monat›", über eine Lücke mit Jahr
+  (`carryFrom`), dahinter „(laut Plan)" oder „(von dir angepasst)".
 - **Closed months carry their actual rest** (Edu, 2026-12-17): a month
   before the current Berlin month WITH bank data (at least one assigned
   CSV/bank-sync booking) passes on carry + actual income − actual expenses
@@ -216,7 +216,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `CarryOutRow` under the Budget head (tinted card „Geht in den ‹Monat›" +
   „Anpassen" pill since S2, sheet with
   „Laut App berechnet", Korrektur, „Berechnung verwenden"), action
-  `setCarryOverride`. The next month's carry row reads „(von Hand)".
+  `setCarryOverride`. The next month's carry row reads „(von dir angepasst)".
   Tiles and „Übrig" of the month itself don't change.
 - **Start point** (Edu, 2026-12-18, `Household.startYear/startMonth/
   openingBalance`, pure `budget-start.ts`, DB `budget-start-db.ts`,
@@ -612,8 +612,8 @@ pick A + C)**
   `balance-left-db.ts`): Σ balance of BUDGET bank accounts − next month's
   income (money in during the month's last 7 days that counts for the next
   month, placed there or still in the inbox, not MANUAL) − what is still open (per category
-  max(0, plan − actual), then the Rücklagen). The hero line reads „Auf dem
-  Konto x · noch offen y", rows show „x € offen" under „Geht noch raus",
+  max(0, plan − actual), then the Rücklagen). The hero line reads „x auf dem
+  Konto · y gehen noch raus", rows show „x € offen" under „Geht noch raus",
   `HeldIncomeNote` says when next month's money is there; the Budget head
   shows the same number. Past/future months and households without a
   balance keep `moneyLeft`. Start point/opening balance no longer matter
@@ -844,6 +844,13 @@ so CSV import and bank sync both get it.
 
 ## Wording (simplify S1, Edu 2026-12-17)
 
+**Tone (Edu's approved before/after list, 2026-12-21):** write like a person
+talking to „du", in short sentences, and say what happens for the user.
+No „Ist", „unwiderruflich", „wird wirksam", „nicht rückwirkend". Name real
+money „ausgegeben", „eingegangen" or „überwiesen"; an overspent month is
+„Im Minus". A failure without a specific reason is always `FAILED`, refused
+input `CHECK_INPUT` (`src/lib/messages.ts`).
+
 One name per number, no spreadsheet words in the UI:
 - Start ring = **„noch frei"** (forecast). Budget head = **„Übrig"** in real
   months (= the Start hero, `moneyLeft`), **„Laut Plan übrig"** in the
@@ -1012,7 +1019,7 @@ kein `bg-gray-50`, kein `emerald`.
   (gespeichert beim Verlassen des Felds, nicht mitten im Tippen).
   `buildCopy` kopiert auch den geparkten Wert.
 - **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
-  Hintergrund), „Vormonat übertragen" (`CarryOverSwitch`) und „Vorlage
+  Hintergrund), „Rest mitnehmen" (`CarryOverSwitch`) und „Vorlage
   leeren" als Chips (beide auf Edus Wunsch behalten).
 - **Start**: Rücklagen stehen nicht als Balken („übrig" las sich wie
   Ausgabegeld), sondern als Zeile „laut Budget-Plan" mit Ist daneben. Der

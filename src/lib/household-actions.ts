@@ -30,6 +30,7 @@ import {
   MAX_HOUSEHOLDS,
   MAX_OPEN_INVITES,
 } from "@/lib/invites";
+import { CHECK_INPUT } from "@/lib/messages";
 
 export type HouseholdActionState = { error?: string; ok?: string };
 export type CreateInviteState = { error?: string; token?: string };
@@ -264,7 +265,7 @@ export async function changeMemberRole(
   const user = await requireUser();
   const membershipId = String(formData.get("membershipId") ?? "");
   const role = formData.get("role");
-  if (!membershipId || !isHouseholdRole(role)) return { error: "Ungültige Eingabe." };
+  if (!membershipId || !isHouseholdRole(role)) return { error: CHECK_INPUT };
 
   const target = await prisma.membership.findFirst({
     where: { id: membershipId, household: memberOf(user.id, "OWNER") },

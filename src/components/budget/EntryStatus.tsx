@@ -223,7 +223,7 @@ function DueSheet({
     <Sheet open={open} onClose={onClose} title={entry.label}>
       {tracking?.active && <EntryLinkSection entry={entry} open={open} recurring={false} />}
       <p className={cx("mx-1 text-callout text-muted", tracking?.active && "mt-5")}>
-        An welchem Tag wird der Eintrag jeden Monat fällig?
+        Wann ist das jeden Monat fällig?
       </p>
       <div
         role="group"
@@ -356,7 +356,7 @@ function RecurrenceSheet({
     ? null
     : monthly
       ? null
-      : `Zählt nur im ${named} und zieht dann ${formatEuro(entry.amount)} von „übrig“ ab. In den anderen Monaten zählt er mit 0 €.`;
+      : `Die ${formatEuro(entry.amount)} zählen nur im ${named}. In den anderen Monaten sind es 0 €.`;
 
   function save() {
     const fd = new FormData();
@@ -532,7 +532,7 @@ function RecurrenceSheet({
         <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">
           <strong className="font-semibold">{installmentSpan(installment)}</strong>, {count} ×{" "}
           {formatEuro(entry.amount)} = {formatEuro(Math.round(count * entry.amount * 100) / 100)}. Danach
-          zählt der Eintrag nicht mehr und neue Monate übernehmen ihn nicht.
+          ist alles abbezahlt und der Eintrag taucht in neuen Monaten nicht mehr auf.
         </p>
       )}
       {others && (

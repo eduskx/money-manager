@@ -60,7 +60,7 @@ export function CategoryBars({
       </div>
       {estimate !== null && (
         <p className="mt-3 text-caption text-muted">
-          <span aria-hidden>- - - </span>Richtwert {formatEuroWhole(estimate)} · darüber in Bernstein
+          <span aria-hidden>- - - </span>Richtwert {formatEuroWhole(estimate)} · orange heißt drüber
         </p>
       )}
     </figure>
