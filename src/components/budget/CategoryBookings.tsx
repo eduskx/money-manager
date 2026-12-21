@@ -166,7 +166,17 @@ export function CategoryBookings({
                       </span>
                     )}
                   </span>
-                  <span className="block truncate text-caption text-muted">{bookingSubline(t)}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-caption text-muted">
+                    <span className="truncate">{bookingSubline(t)}</span>
+                    {t.entryLabel && (
+                      <span
+                        title={`Bezahlt den Eintrag ${t.entryLabel}`}
+                        className="min-w-0 truncate rounded-full bg-accent/12 px-2 py-px font-semibold text-accent"
+                      >
+                        {t.entryLabel}
+                      </span>
+                    )}
+                  </span>
                 </span>
                 <span className="shrink-0 text-body font-bold tabular-nums">{formatEuro(t.amount)}</span>
               </button>

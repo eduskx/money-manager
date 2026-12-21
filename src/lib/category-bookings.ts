@@ -17,6 +17,8 @@ export type CategoryTransaction = {
   key: string | null;
   /** A rule already sends this merchant to this category. */
   ruleHere: boolean;
+  /** The plan entry this booking pays ("Miete"), shown as a pill. */
+  entryLabel: string | null;
 };
 
 export const MAX_CUSTOM_TITLE = 60;

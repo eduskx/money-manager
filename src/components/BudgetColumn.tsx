@@ -15,6 +15,7 @@ export function BudgetColumn({
   monthId,
   tracking = null,
   savingsAccounts = null,
+  split = false,
 }: {
   section: Section;
   entries: EntryView[];
@@ -22,12 +23,15 @@ export function BudgetColumn({
   tracking?: EntryTracking;
   /** Rücklagen: the accounts a reserve can go to (chip under each row). */
   savingsAccounts?: SavingsAccountOption[] | null;
+  /** Bookings are listed above: show only what is still expected. */
+  split?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col">
       <EntryList
         entries={entries}
         tracking={tracking}
+        split={split}
         extra={
           savingsAccounts
             ? (e) => (

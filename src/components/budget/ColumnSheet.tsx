@@ -102,9 +102,9 @@ export function ColumnSheet({
   const manual = mode === "sum" && (
     <>
       <div className="mt-5">
-        {(bookingsShown || column.notDue.length > 0) && (
+        {!bookingsShown && column.notDue.length > 0 && (
           <GroupHeading
-            label={bookingsShown ? "Von Hand" : tracking ? "Diesen Monat fällig" : "Jeden Monat"}
+            label={tracking ? "Diesen Monat fällig" : "Jeden Monat"}
             count={column.entries.length}
           />
         )}
@@ -112,6 +112,7 @@ export function ColumnSheet({
           entries={column.entries}
           tracking={tracking}
           recurring={column.fixed}
+          split={bookingsShown}
         />
       </div>
       <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />

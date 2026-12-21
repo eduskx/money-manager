@@ -60,6 +60,7 @@ async function loadBookings(
         bookingDate: true,
         amount: true,
         customTitle: true,
+        entry: { select: { label: true } },
       },
       orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
     }),
@@ -86,6 +87,7 @@ async function loadBookings(
     bankText: [r.counterparty, r.purpose].filter(Boolean).join(" · ") || r.bookingText,
     key: keyOf.get(r.id) ?? null,
     ruleHere: here.has(keyOf.get(r.id) ?? ""),
+    entryLabel: r.entry?.label.trim() || null,
   }));
 }
 
