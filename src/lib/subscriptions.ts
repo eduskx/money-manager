@@ -59,12 +59,13 @@ function toTime(iso: string): number {
   return Date.parse(`${iso}T00:00:00Z`);
 }
 
-function daysBetween(a: string, b: string): number {
+/** Whole days from `a` to `b` (both `YYYY-MM-DD`). */
+export function daysBetween(a: string, b: string): number {
   return Math.round((toTime(b) - toTime(a)) / DAY_MS);
 }
 
-/** Similar amount: within 1 € or the cadence's share, whichever is larger. */
-function similar(a: number, b: number, tolerance: number): boolean {
+/** Similar amount (cents): within 1 € or the cadence's share, whichever is larger. */
+export function similarAmount(a: number, b: number, tolerance: number = RULES.monthly.tolerance): boolean {
   return Math.abs(a - b) <= Math.max(100, Math.round(Math.max(a, b) * tolerance));
 }
 
@@ -86,7 +87,7 @@ function trailingRun(charges: readonly Charge[], cadence: Cadence): Charge[] {
   for (let i = charges.length - 2; i >= 0; i--) {
     const newer = run[0];
     const gap = daysBetween(charges[i].date, newer.date);
-    if (gap < minGap || gap > maxGap || !similar(charges[i].cents, newer.cents, tolerance)) break;
+    if (gap < minGap || gap > maxGap || !similarAmount(charges[i].cents, newer.cents, tolerance)) break;
     run.unshift(charges[i]);
   }
   return run;
