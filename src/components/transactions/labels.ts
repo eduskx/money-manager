@@ -13,6 +13,15 @@ export const SOURCE_LABEL: Record<TransactionSource, string> = {
   SPLIT: "Aufgeteilt",
 };
 
+/** Why an assignment or a split was refused. */
+export const ASSIGN_FAILED: Record<string, string> = {
+  "not-found": "Diesen Umsatz gibt es nicht mehr.",
+  "no-month": "Dieser Monat hat noch keinen Plan. Leg ihn zuerst unter „Monat“ an.",
+  "no-column": "Diese Kategorie gibt es in dem Monat nicht.",
+  sum: "Die Beträge ergeben nicht den ganzen Umsatz.",
+  duplicate: "Jede Kategorie nur einmal.",
+};
+
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
 const shortDayFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });

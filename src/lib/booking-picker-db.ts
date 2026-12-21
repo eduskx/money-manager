@@ -154,8 +154,8 @@ export async function takeOutBooking(
 ): Promise<boolean> {
   return prisma.$transaction(async (db) => {
     const t = await db.transaction.findFirst({
-      where: { id, householdId, ignored: false, section: { not: null }, ...MOVABLE },
-      select: { counterparty: true, purpose: true, section: true, column: { select: { name: true } } },
+      where: { id, householdId, OR: [{ ignored: true }, { section: { not: null } }], ...MOVABLE },
+      select: { counterparty: true, purpose: true, ignored: true, section: true, column: { select: { name: true } } },
     });
     if (!t) return false;
     await db.transaction.update({
@@ -168,8 +168,12 @@ export async function takeOutBooking(
         where: {
           householdId,
           key,
-          ignore: false,
-          ...(t.section === "EXPENSE" ? { columnName: t.column?.name ?? "" } : { section: t.section }),
+          ignore: t.ignored,
+          ...(t.ignored
+            ? {}
+            : t.section === "EXPENSE"
+              ? { columnName: t.column?.name ?? "" }
+              : { section: t.section }),
         },
       });
     }

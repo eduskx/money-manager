@@ -4,27 +4,26 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 
 import { assignTransaction, splitTransaction, unassignTransaction, unsplitTransaction } from "@/lib/transaction-actions";
-import type { ColumnOption, ManualChoice } from "@/lib/transactions";
+import type { ColumnOption, ManualChoice, SplitPartView } from "@/lib/transactions";
 import { Toast, useToast } from "@/components/ui";
 
-import { AssignSheet, type AssignTarget } from "./AssignSheet";
+import { BookingSheet, type BookingHead } from "./BookingSheet";
 import { SplitSheet, type SplitSheetTarget } from "./SplitSheet";
-import { choiceLabel } from "./labels";
+import { ASSIGN_FAILED, choiceLabel } from "./labels";
 
-const FAILED: Record<string, string> = {
-  "not-found": "Diesen Umsatz gibt es nicht mehr.",
-  "no-month": "Dieser Monat hat noch keinen Plan. Leg ihn zuerst unter „Monat“ an.",
-  "no-column": "Diese Kategorie gibt es in dem Monat nicht.",
-  sum: "Die Beträge ergeben nicht den ganzen Umsatz.",
-  duplicate: "Jede Kategorie nur einmal.",
+export type AssignTarget = BookingHead & {
+  /** Assigned already; false = still in "Zu prüfen". */
+  assigned: boolean;
+  /** Set when it is split: the split sheet opens instead. */
+  split?: { year: number; month: number; columns: ColumnOption[] | null; parts: SplitPartView[] } | null;
 };
 
 /**
  * Assigning, shared by the inbox and the list: runs the action, hides the
- * row right away, and shows a toast with "Rückgängig". Also owns the sheet
- * with all options.
+ * row right away, and shows a toast with "Rückgängig". Also owns the detail
+ * sheet of a booking. `onChanged` reloads lists the page itself doesn't.
  */
-export function useAssign() {
+export function useAssign(onChanged?: () => unknown) {
   const router = useRouter();
   const toast = useToast();
   const { show } = toast;
@@ -57,14 +56,14 @@ export function useAssign() {
       id: string,
       choice: ManualChoice,
       columns: readonly ColumnOption[] | null,
-      opts: { month?: { year: number; month: number }; hideRow?: boolean } = {},
+      opts: { month?: { year: number; month: number }; learn?: boolean } = {},
     ) => {
-      if (opts.hideRow !== false) hide(id, true);
+      hide(id, true);
       startBusy(async () => {
-        const result = await assignTransaction({ transactionId: id, choice, month: opts.month });
+        const result = await assignTransaction({ transactionId: id, choice, ...opts });
         if (!result.ok) {
           hide(id, false);
-          show({ text: FAILED[result.reason] });
+          show({ text: ASSIGN_FAILED[result.reason] });
           return;
         }
         setSheet(null);
@@ -80,33 +79,33 @@ export function useAssign() {
     [router, show, undo],
   );
 
+  const changed = () => {
+    onChanged?.();
+    router.refresh();
+  };
+
   const sheetUi = (
     <>
-      <AssignSheet
-        key={sheet?.id ?? "none"}
-        target={sheet}
-        busy={busy}
-        onClose={() => setSheet(null)}
-        onChoose={(choice, month) => {
-          if (!sheet) return;
-          assign(sheet.id, choice, sheet.columns, { month, hideRow: !sheet.assigned });
-        }}
-        onSplit={(month, columns) => {
-          if (!sheet) return;
-          setSheet(null);
-          setSplitSheet({ ...sheet, ...month, columns, split: sheet.split ?? null });
-        }}
-        onUnassign={() => {
-          if (!sheet) return;
-          const id = sheet.id;
-          setSheet(null);
-          startBusy(async () => {
-            await unassignTransaction(id);
-            show({ text: "Zurück bei „Zu prüfen“" });
-            router.refresh();
-          });
-        }}
-      />
+      {sheet && (
+        <BookingSheet
+          key={sheet.id}
+          head={sheet}
+          open={!sheet.assigned}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onPlace={(choice, { columns, ...opts }) => assign(sheet.id, choice, columns, opts)}
+          onSplit={(month) => {
+            setSheet(null);
+            setSplitSheet({ ...sheet, ...month, split: null });
+          }}
+          onChanged={changed}
+          onDone={(text) => {
+            setSheet(null);
+            show({ text });
+            changed();
+          }}
+        />
+      )}
       <SplitSheet
         target={splitSheet}
         busy={busy}
@@ -121,12 +120,12 @@ export function useAssign() {
               parts,
             });
             if (!result.ok) {
-              show({ text: FAILED[result.reason] ?? "Das hat nicht geklappt." });
+              show({ text: ASSIGN_FAILED[result.reason] ?? "Das hat nicht geklappt." });
               return;
             }
             setSplitSheet(null);
             show({ text: `Aufgeteilt in ${parts.length} Kategorien` });
-            router.refresh();
+            changed();
           });
         }}
         onUndo={() => {
@@ -136,7 +135,7 @@ export function useAssign() {
             await unsplitTransaction(id);
             setSplitSheet(null);
             show({ text: "Aufteilung aufgehoben" });
-            router.refresh();
+            changed();
           });
         }}
       />
@@ -144,10 +143,12 @@ export function useAssign() {
     </>
   );
 
-  /** A split transaction opens straight into its parts; any other into the options. */
+  /** A split transaction opens straight into its parts; any other into its details. */
   const open = useCallback((target: AssignTarget) => {
-    if (target.split) setSplitSheet({ ...target, split: target.split });
-    else setSheet(target);
+    if (target.split) {
+      const { parts, ...month } = target.split;
+      setSplitSheet({ ...target, ...month, split: parts });
+    } else setSheet(target);
   }, []);
 
   return { assign, hidden, openSheet: open, busy, ui: sheetUi };

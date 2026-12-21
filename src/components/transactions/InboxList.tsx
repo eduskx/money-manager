@@ -62,9 +62,6 @@ function sheetTarget(item: InboxItem) {
     amount: item.amount,
     currency: item.currency,
     date: item.date,
-    year: item.year,
-    month: item.month,
-    columns: item.columns,
     assigned: false,
   };
 }

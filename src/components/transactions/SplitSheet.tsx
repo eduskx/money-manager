@@ -83,7 +83,7 @@ export function SplitSheet({
   onUndo: () => void;
 }) {
   return (
-    <Sheet open={target !== null} onClose={onClose} title="Aufteilen">
+    <Sheet open={target !== null} onClose={onClose} title="Auf Kategorien aufteilen">
       {target && <SplitForm key={target.id} t={target} busy={busy} onSave={onSave} onUndo={onUndo} />}
     </Sheet>
   );

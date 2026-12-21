@@ -6,8 +6,6 @@ import {
   bookingDay,
   bookingHeading,
   bookingSubline,
-  cleanCustomTitle,
-  MAX_CUSTOM_TITLE,
   type CategoryTransaction,
 } from "@/lib/category-bookings";
 import {
@@ -23,33 +21,21 @@ import {
   clearColumnEntries,
   loadAssignableBookings,
   loadTargetTransactions,
-  moveTransaction,
-  renameTransaction,
-  takeOutTransaction,
 } from "@/lib/category-transaction-actions";
 import { formatEuro } from "@/lib/format";
 import { IconCheck, IconPlus, IconSearch } from "@/components/icons";
-import { Button, Chip, Sheet, Skeleton, Switch, TextField } from "@/components/ui";
+import { useAssign } from "@/components/transactions/useAssign";
+import { Button, Sheet, Skeleton } from "@/components/ui";
 import { cx, focusRing } from "@/components/ui";
 
 export type ColumnOption = { id: string; name: string; emoji: string | null };
 
-type Place = BookingTarget | { kind: "ignore" };
-
 const SECTION_NAME = { INCOME: "Einnahmen", RUECKLAGE: "Rücklagen" } as const;
-
-function sameplace(a: Place, b: Place): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === "column" && b.kind === "column") return a.columnId === b.columnId;
-  if (a.kind === "section" && b.kind === "section") return a.section === b.section;
-  return true;
-}
 
 /**
  * The bookings of a budget sheet in a real month: a category (L3, since
  * Granola 2026-12-20 every category, not only Richtwerte), Einnahmen or
- * Rücklagen. A tap opens a booking: own title, where it belongs, "‹Händler›
- * immer hierhin", take it out. "Umsatz zuweisen" pulls in any booking of
+ * Rücklagen. A tap opens the booking's detail sheet (T1, the same everywhere). "Umsatz zuweisen" pulls in any booking of
  * the month (Edu's pick A).
  *
  * Loads when the sheet opens (`active`), not with the page.
@@ -69,7 +55,7 @@ export function CategoryBookings({
   active: boolean;
   /** Shown on every row: the category's emoji, or the section's sign. */
   icon: string;
-  /** The month's categories, for moving a booking. */
+  /** The month's categories (names the target). */
   columns: ColumnOption[];
   /** Richtwert only: typed entries that now count twice (banner). */
   entryCount?: number;
@@ -79,7 +65,6 @@ export function CategoryBookings({
   children?: ReactNode;
 }) {
   const [items, setItems] = useState<CategoryTransaction[] | null>(null);
-  const [selected, setSelected] = useState<CategoryTransaction | null>(null);
   const [picking, setPicking] = useState(false);
   const [clearing, startClearing] = useTransition();
   const targetKey = target.kind === "column" ? target.columnId : target.section;
@@ -91,6 +76,8 @@ export function CategoryBookings({
     // `target` is identified by targetKey; the object is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthId, targetKey]);
+
+  const { openSheet, ui } = useAssign(reload);
 
   useEffect(() => {
     if (!active) return;
@@ -148,7 +135,17 @@ export function CategoryBookings({
             <li key={t.id}>
               <button
                 type="button"
-                onClick={() => setSelected(t)}
+                onClick={() =>
+                  openSheet({
+                    id: t.id,
+                    title: bookingHeading(t),
+                    // The list counts money out as positive, the sheet shows it signed.
+                    amount: target.kind === "section" && target.section === "INCOME" ? t.amount : -t.amount,
+                    currency: "EUR",
+                    date: t.date,
+                    assigned: true,
+                  })
+                }
                 className={cx(
                   "flex min-h-16 w-full min-w-0 items-center gap-3 rounded-field py-2 text-left",
                   focusRing,
@@ -195,19 +192,7 @@ export function CategoryBookings({
         </Button>
       </div>
 
-      {selected && (
-        <BookingSheet
-          key={selected.id}
-          booking={selected}
-          icon={icon}
-          monthId={monthId}
-          here={target}
-          hereName={hereName}
-          columns={columns}
-          onClose={() => setSelected(null)}
-          onChanged={reload}
-        />
-      )}
+      {ui}
 
       {picking && (
         <AssignSheet
@@ -220,167 +205,6 @@ export function CategoryBookings({
         />
       )}
     </>
-  );
-}
-
-function BookingSheet({
-  booking,
-  icon,
-  monthId,
-  here,
-  hereName,
-  columns,
-  onClose,
-  onChanged,
-}: {
-  booking: CategoryTransaction;
-  icon: string;
-  monthId: string;
-  here: BookingTarget;
-  hereName: string;
-  columns: ColumnOption[];
-  onClose: () => void;
-  onChanged: () => Promise<void>;
-}) {
-  const [title, setTitle] = useState(booking.customTitle ?? "");
-  const [saved, setSaved] = useState(booking.customTitle ?? "");
-  const [place, setPlace] = useState<Place>(here);
-  const [always, setAlways] = useState(booking.ruleHere);
-  const [busy, startTransition] = useTransition();
-  const valid = cleanCustomTitle(title) !== undefined;
-
-  const places: { place: Place; label: string; emoji: string | null }[] = [
-    ...columns.map((c) => ({ place: { kind: "column", columnId: c.id } as Place, label: c.name, emoji: c.emoji })),
-    { place: { kind: "section", section: "INCOME" }, label: "Einnahme", emoji: null },
-    { place: { kind: "section", section: "RUECKLAGE" }, label: "Rücklage", emoji: null },
-    { place: { kind: "ignore" }, label: "Ignorieren", emoji: null },
-  ];
-  const placeName = places.find((p) => sameplace(p.place, place))?.label ?? "";
-  const stillHere = sameplace(place, here);
-
-  // Saves the title once, on blur, Enter and when the sheet closes (a
-  // closing sheet takes the focus away without a blur we could rely on).
-  function saveTitle() {
-    if (!valid || title.trim() === saved.trim()) return;
-    setSaved(title);
-    startTransition(async () => {
-      if (await renameTransaction(booking.id, title)) await onChanged();
-    });
-  }
-
-  function move(next: Place, learn: boolean) {
-    startTransition(async () => {
-      if (await moveTransaction(booking.id, monthId, next, learn)) await onChanged();
-    });
-  }
-
-  function choose(next: Place) {
-    if (sameplace(next, place)) return;
-    setPlace(next);
-    move(next, always && next.kind !== "ignore");
-  }
-
-  function chooseAlways(next: boolean) {
-    setAlways(next);
-    // Switching on teaches the rule now; off only stops the next move from
-    // learning (the existing rule stays, it can be changed under Regeln).
-    if (next) move(place, true);
-  }
-
-  function takeOut() {
-    startTransition(async () => {
-      // A rule that sends the merchant here would put it straight back.
-      if (await takeOutTransaction(booking.id, always)) {
-        await onChanged();
-        onClose();
-      }
-    });
-  }
-
-  function close() {
-    saveTitle();
-    onClose();
-  }
-
-  return (
-    <Sheet open onClose={close} title={booking.merchant} hideTitle>
-      <div className="mx-1 flex min-w-0 items-start gap-3">
-        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-xl">
-          {icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-headline font-extrabold break-words">{booking.merchant}</p>
-          <p className="text-caption text-muted break-words">
-            {bookingDay(booking.date)}
-            {booking.bankText ? ` · ${booking.bankText}` : ""}
-          </p>
-        </div>
-        <p className="shrink-0 text-headline font-extrabold tabular-nums">{formatEuro(booking.amount)}</p>
-      </div>
-
-      <TextField
-        label="Eigener Titel"
-        className="mx-1 mt-5"
-        value={title}
-        maxLength={MAX_CUSTOM_TITLE}
-        placeholder={booking.merchant}
-        enterKeyHint="done"
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={saveTitle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            saveTitle();
-            e.currentTarget.blur();
-          }
-        }}
-        hint="Nur für diesen Umsatz. Leer lassen zeigt den Händler."
-      />
-
-      <fieldset className="mx-1 mt-5">
-        <legend className="text-caption font-semibold text-muted">Gehört zu</legend>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          {places.map((p) => (
-            <Chip key={p.label} selected={sameplace(p.place, place)} onClick={() => choose(p.place)}>
-              {p.emoji && <span aria-hidden className="mr-1.5">{p.emoji}</span>}
-              {p.label}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-
-      {booking.key && place.kind !== "ignore" && (
-        <div className="mx-1 mt-5 flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p id={`always-${booking.id}`} className="text-body font-semibold">
-              {booking.merchant} immer hierhin
-            </p>
-            <p className="text-caption text-muted">
-              Neue {booking.merchant}-Umsätze landen automatisch in {placeName}.
-            </p>
-          </div>
-          <Switch checked={always} onChange={chooseAlways} aria-labelledby={`always-${booking.id}`} />
-        </div>
-      )}
-
-      {stillHere && (
-        <div className="mx-1 mt-6">
-          <Button
-            variant="outline"
-            block
-            disabled={busy}
-            onClick={takeOut}
-            className="text-red-600 dark:text-red-400"
-          >
-            Aus {hereName} nehmen
-          </Button>
-          <p className="mt-1.5 text-center text-caption text-muted">
-            Der Umsatz kommt zurück zu „Zu prüfen“.
-            {always && booking.key ? ` Die Regel „${booking.merchant} immer hierhin“ fällt weg.` : ""}
-          </p>
-        </div>
-      )}
-    </Sheet>
   );
 }
 

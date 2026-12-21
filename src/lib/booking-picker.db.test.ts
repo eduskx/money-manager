@@ -23,7 +23,6 @@ import {
   assignBookingsTo,
   loadAssignableBookings,
   loadTargetTransactions,
-  moveTransaction,
   takeOutTransaction,
 } from "@/lib/category-transaction-actions";
 import { prisma } from "@/lib/prisma";
@@ -151,18 +150,6 @@ describe("assign and take out", () => {
     await prisma.transaction.update({ where: { id: a.id }, data: { monthId: nov, section: "EXPENSE", columnId: fix } });
     expect(await takeOutTransaction(a.id, true)).toBe(true);
     expect(await prisma.categoryRule.count()).toBe(0);
-  });
-
-  it("moves within the sheet's month even when the booking date is in another", async () => {
-    const dec = await prisma.month.create({
-      data: { householdId: home.id, year: 2026, month: 12, columns: { create: [{ name: "Fixkosten", position: 0 }] } },
-      include: { columns: true },
-    });
-    // Booked 28 Nov, placed in December by hand.
-    const a = await booking(28, -20, { monthId: dec.id, section: "EXPENSE", columnId: dec.columns[0].id });
-    expect(await moveTransaction(a.id, dec.id, { kind: "section", section: "RUECKLAGE" }, false)).toBe(true);
-    const after = await prisma.transaction.findUniqueOrThrow({ where: { id: a.id } });
-    expect([after.monthId, after.section]).toEqual([dec.id, "RUECKLAGE"]);
   });
 
   it("lets a viewer read but not change", async () => {

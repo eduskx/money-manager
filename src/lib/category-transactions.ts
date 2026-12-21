@@ -6,7 +6,7 @@
 import { keepLinkedBookings } from "@/lib/entry-delete";
 import { prisma } from "@/lib/prisma";
 import { loadMerchantNames } from "@/lib/merchant-names";
-import { merchantKey, transactionTitle } from "@/lib/transaction-rules";
+import { transactionTitle } from "@/lib/transaction-rules";
 import { cleanCustomTitle, type CategoryTransaction } from "@/lib/category-bookings";
 
 export type { CategoryTransaction } from "@/lib/category-bookings";
@@ -22,10 +22,10 @@ export async function loadCategoryTransactions(
 ): Promise<CategoryTransaction[] | null> {
   const column = await prisma.expenseColumn.findFirst({
     where: { id: columnId, month: { householdId, isTemplate: false } },
-    select: { monthId: true, name: true },
+    select: { monthId: true },
   });
   if (!column) return null;
-  return loadBookings(householdId, column.monthId, { section: "EXPENSE", columnId }, { columnName: column.name });
+  return loadBookings(householdId, column.monthId, { section: "EXPENSE", columnId });
 }
 
 /**
@@ -40,14 +40,13 @@ export async function loadSectionTransactions(
 ): Promise<CategoryTransaction[] | null> {
   const month = await prisma.month.findFirst({ where: { id: monthId, householdId, isTemplate: false }, select: { id: true } });
   if (!month) return null;
-  return loadBookings(householdId, monthId, { section }, { section });
+  return loadBookings(householdId, monthId, { section });
 }
 
 async function loadBookings(
   householdId: string,
   monthId: string,
   place: { section: "EXPENSE" | "INCOME" | "RUECKLAGE"; columnId?: string },
-  rule: { columnName: string } | { section: "INCOME" | "RUECKLAGE" },
 ): Promise<CategoryTransaction[]> {
   const [rows, names] = await Promise.all([
     prisma.transaction.findMany({
@@ -66,15 +65,6 @@ async function loadBookings(
     }),
     loadMerchantNames(householdId),
   ]);
-  const keyOf = new Map(rows.map((r) => [r.id, merchantKey(r.counterparty, r.purpose)]));
-  const keys = [...new Set([...keyOf.values()].filter((k): k is string => k !== null))];
-  const rules = keys.length
-    ? await prisma.categoryRule.findMany({
-        where: { householdId, key: { in: keys }, ignore: false, ...rule },
-        select: { key: true },
-      })
-    : [];
-  const here = new Set(rules.map((r) => r.key));
   // Shown the way the sheet counts: money out positive in categories and
   // Rücklagen, money in positive in Einnahmen.
   const sign = place.section === "INCOME" ? 1 : -1;
@@ -84,9 +74,6 @@ async function loadBookings(
     customTitle: r.customTitle,
     date: r.bookingDate.toISOString().slice(0, 10),
     amount: Math.round(sign * Number(r.amount) * 100) / 100,
-    bankText: [r.counterparty, r.purpose].filter(Boolean).join(" · ") || r.bookingText,
-    key: keyOf.get(r.id) ?? null,
-    ruleHere: here.has(keyOf.get(r.id) ?? ""),
     entryLabel: r.entry?.label.trim() || null,
   }));
 }
