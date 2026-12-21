@@ -11,12 +11,6 @@ export type CategoryTransaction = {
   date: string;
   /** Money out is positive (a refund negative), like the category's actual. */
   amount: number;
-  /** Booking text for the detail sheet ("REWE SAGT DANKE 4265…"). */
-  bankText: string | null;
-  /** Merchant key a rule can learn ("Rewe immer hierhin"), null without one. */
-  key: string | null;
-  /** A rule already sends this merchant to this category. */
-  ruleHere: boolean;
   /** The plan entry this booking pays ("Miete"), shown as a pill. */
   entryLabel: string | null;
 };

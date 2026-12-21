@@ -100,9 +100,6 @@ describe("category bookings", () => {
     await booking(home.id, monthId, food, 5, 9, { counterparty: "REWE Markt GmbH" }); // refund
     await booking(home.id, monthId, food, -50, 10, { ignored: true }); // split original
     await booking(home.id, monthId, fix, -30, 3);
-    await prisma.categoryRule.create({
-      data: { householdId: home.id, key: "rewe", label: "REWE Markt GmbH", section: "EXPENSE", columnName: "Lebensmittel" },
-    });
 
     const rows = await loadColumnTransactions(food);
     expect(rows?.map((r) => [r.date, r.amount])).toEqual([
@@ -111,7 +108,6 @@ describe("category bookings", () => {
       ["2026-12-07", 104.26],
     ]);
     expect(rows?.[0].merchant).toBe("REWE Markt GmbH");
-    expect(rows?.[0]).toMatchObject({ key: "rewe", ruleHere: true });
   });
 
   it("keeps an own title per booking, empty clears it", async () => {

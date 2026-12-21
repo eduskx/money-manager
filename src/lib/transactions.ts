@@ -519,6 +519,7 @@ export const VIEW_SELECT = {
   counterparty: true,
   purpose: true,
   bookingText: true,
+  customTitle: true,
   amount: true,
   currency: true,
   bookingDate: true,
@@ -553,7 +554,7 @@ export function toView(t: ViewRow, names: MerchantNames = NO_NAMES): Transaction
     );
     return {
       id: t.id,
-      title: transactionTitle(t, names),
+      title: t.customTitle ?? transactionTitle(t, names),
       amount: Number(t.amount),
       currency: t.currency,
       date: dateToIso(t.bookingDate),
@@ -574,7 +575,7 @@ export function toView(t: ViewRow, names: MerchantNames = NO_NAMES): Transaction
         : null;
   return {
     id: t.id,
-    title: transactionTitle(t, names),
+    title: t.customTitle ?? transactionTitle(t, names),
     amount: Number(t.amount),
     currency: t.currency,
     date: dateToIso(t.bookingDate),

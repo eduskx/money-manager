@@ -75,11 +75,8 @@ export function TransactionList({
                         amount: t.amount,
                         currency: t.currency,
                         date: t.date,
-                        year,
-                        month,
-                        columns,
                         assigned: true,
-                        split: t.split,
+                        split: t.split && { year, month, columns, parts: t.split },
                       })
                     }
                     className={cx(

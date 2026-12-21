@@ -86,7 +86,12 @@ function merchantKeyWhere(key: string): Prisma.TransactionWhereInput {
 
 function textWhere(q: string, names: MerchantNames): Prisma.TransactionWhereInput {
   const contains = { contains: q, mode: "insensitive" } as const;
-  const or: Prisma.TransactionWhereInput[] = [{ counterparty: contains }, { purpose: contains }, { bookingText: contains }];
+  const or: Prisma.TransactionWhereInput[] = [
+    { customTitle: contains },
+    { counterparty: contains },
+    { purpose: contains },
+    { bookingText: contains },
+  ];
   // "Domino's" finds the merchant the household named so.
   const wanted = q.toLocaleLowerCase("de-DE");
   for (const [key, name] of names) {
