@@ -530,6 +530,19 @@ pick A + C)**
   counts by month, not by bank payment. UI: pill + one segment per
   installment under the entry, `InstallmentsRow` („N Raten laufen“, sheet
   with what is left) under the Einnahmen/Rücklagen tiles.
+- **From a booking to a plan entry (T2, 2026-12-21, logic only, UI
+  pending):** `suggestPlanEntries` (`plan-suggestions.ts` pure) finds steady
+  charges (rhythm of `subscriptions.ts`, per merchant, else per merchant +
+  exact amount) and installments ("Rate 3 von 12" in the bank text, one
+  booking is enough) that no entry covers by key, name or linked booking.
+  BEFORE_PLAN rows prove a rhythm but can't be converted. `planFromBooking`
+  (`plan-from-booking.ts`, action `createPlanFromBooking`) uses the linked
+  entry, else an open one of that name, else creates it; links the booking
+  (`entryManual`) and, unlike `setEntryRecurrence`, also ADDS the entry to
+  later months and the Monatsgrundlage where it is missing (not after the
+  last installment, not in Richtwert categories). A merchant whose bookings
+  mostly cost something else (Amazon) is not learned and the default name
+  becomes "Amazon Rate", because entries also attract bookings by name.
 - **Counting month** (`salary-month.ts` pure, `loadCountingMonth` in
   `entry-links.ts`; Edu 2026-12-19, "Vom Vormonatsgehalt leben", replaced
   the strict calendar month of 2026-12-18 for salary): every booking counts
