@@ -22,7 +22,6 @@ vi.mock("next/navigation", () => ({
 
 import { setColumnLimit } from "@/lib/actions";
 import { loadSpendRows } from "@/lib/analytics-db";
-import { loadColumnInsights } from "@/lib/estimate-actions";
 import { createMonth, loadMonthView, totalsOfView } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
@@ -111,7 +110,7 @@ describe("Richtwert kept across the mode switch", () => {
 });
 
 describe("own merchant names everywhere", () => {
-  it("reach Verlauf, the Richtwert sheet and the entry's Erkannt an", async () => {
+  it("reach Verlauf and the entry's Erkannt an", async () => {
     const { month, column } = await decWithEssen();
     await prisma.merchantName.create({ data: { householdId: home.id, key: "rewe", name: "Rewe" } });
     await prisma.categoryRule.create({
@@ -134,7 +133,6 @@ describe("own merchant names everywhere", () => {
 
     const rows = await loadSpendRows(home.id, "2026-12-18", { year: 2026, month: 12 });
     expect(rows.map((r) => r.merchant)).toEqual(["Rewe"]);
-    expect((await loadColumnInsights(column.id))?.merchants).toEqual(["Rewe"]);
     const view = await loadMonthView(month.id);
     expect(view.columns[0].entries[0]).toMatchObject({ matchKey: "rewe", matchName: "Rewe" });
   });

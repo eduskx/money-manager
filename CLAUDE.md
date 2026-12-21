@@ -314,8 +314,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Monday weeks (by column NAME across months, from the first booking on,
   at least 4 weeks). Typing an amount turns auto off.
 - Sheet (`EstimatePanel`): amount + "pro Woche | pro Monat", auto switch,
-  month projection, last weeks as bars (`loadColumnInsights`), "Erkannt an"
-  = rule labels of the category. `ExpenseColumn.emoji` (`EmojiPicker`,
+  month projection (`loadColumnInsights` only feeds the auto line's
+  average). No week bars and no "Erkannt an" pills any more (P4, Edu
+  2026-12-21: Verlauf shows the history). `ExpenseColumn.emoji` (`EmojiPicker`,
   `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
 - **Bookings in a Richtwert category** (L3, Edu's pick C, 2026-12-19,
   `category-bookings.ts` pure, `category-transactions.ts` DB, actions
@@ -577,8 +578,8 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   matching, autocat and the stored bank data keep the original text.
   `transactionTitle` applies it in every `TransactionView` (pass the map to
   `toView`), the subscriptions and the rules page; since S3 (2026-12-19)
-  also Verlauf merchants (`loadSpendRows`), „Erkannt an" in the Richtwert
-  sheet (rule key) and in the due-day sheet (`EntryView.matchName`), and
+  also Verlauf merchants (`loadSpendRows`) and „Erkannt an" in the due-day
+  sheet (`EntryView.matchName`), and
   bank bookings on a linked savings account. New places that show a
   merchant must use the own name too. Search finds a merchant
   by its own name (every word of the key in counterparty/purpose). Empty
