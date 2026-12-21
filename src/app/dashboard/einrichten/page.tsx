@@ -19,7 +19,7 @@ export default async function EinrichtenPage() {
     prisma.month.count({ where: { householdId: household.id, isTemplate: false } }),
     templateHasEntries(household.id),
   ]);
-  if (months > 0 || hasTemplate || !hasRole(household.role, "EDITOR")) redirect("/dashboard/budget");
+  if (months > 0 || hasTemplate || !hasRole(household.role, "EDITOR")) redirect("/dashboard");
 
   return (
     <div className="mx-auto w-full max-w-[640px]">

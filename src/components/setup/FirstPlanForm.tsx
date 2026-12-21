@@ -37,7 +37,7 @@ export function FirstPlanForm() {
           value={income}
           onChange={(e) => setIncome(e.target.value)}
           error={error?.field === "income" ? error.message : undefined}
-          hint="Mehrere Einkommen trägst du danach im Budget ein."
+          hint="Mehrere Einkommen trägst du danach unter „Monat“ ein."
         />
       </Card>
 
