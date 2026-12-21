@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { buildOverview } from "@/lib/analytics";
+import { buildOverview, DEFAULT_RANGE } from "@/lib/analytics";
 import { loadPlanCategories, loadSpendRows } from "@/lib/analytics-db";
 import { berlinToday } from "@/lib/entry-pill";
 import { formatEuroWhole } from "@/lib/format";
@@ -22,7 +22,7 @@ import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { Card } from "@/components/ui";
 
-import { parseMode, verlaufHref } from "./params";
+import { parseMode, parseRange, verlaufHref } from "./params";
 
 const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long" });
 
@@ -32,7 +32,7 @@ const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long" });
 export default async function VerlaufPage({
   searchParams,
 }: {
-  searchParams: Promise<{ y?: string; m?: string; zeit?: string }>;
+  searchParams: Promise<{ y?: string; m?: string; zeit?: string; monate?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -40,9 +40,10 @@ export default async function VerlaufPage({
   const sp = await searchParams;
   const now = new Date();
   const mode = parseMode(sp.zeit);
+  const range = parseRange(sp.monate);
   const selected = parseMonthParams(sp, now);
   const max = maxSelectableMonth();
-  if (isMonthAfter(selected.year, selected.month, max)) redirect(verlaufHref(mode, max));
+  if (isMonthAfter(selected.year, selected.month, max)) redirect(verlaufHref(mode, max, undefined, range));
 
   const household = await getActiveHousehold(session.user.id);
   const today = berlinToday(now);
@@ -51,7 +52,7 @@ export default async function VerlaufPage({
     loadPlanCategories(household.id, selected),
     loadMonthChain(household.id, household.carryOver),
   ]);
-  const o = buildOverview(mode, rows, plan, today, selected);
+  const o = buildOverview(mode, rows, plan, today, selected, range);
 
   const weeks = mode === "wochen";
   const lastPeriod = o.periods[o.periods.length - 1];
@@ -77,6 +78,7 @@ export default async function VerlaufPage({
               maxYear={max.year}
               maxMonth={max.month}
               generatedKeys={Array.from(chain.keys())}
+              keepQuery={range === DEFAULT_RANGE ? undefined : `monate=${range}`}
             />
           )
         }
@@ -132,7 +134,7 @@ export default async function VerlaufPage({
             <HighlightCard
               highlight={o.highlight}
               unit={unit}
-              href={verlaufHref(mode, selected, o.highlight.name)}
+              href={verlaufHref(mode, selected, o.highlight.name, range)}
             />
           )}
 
@@ -140,7 +142,7 @@ export default async function VerlaufPage({
             <CategoryTrendList
               categories={o.categories}
               averageLabel={averageLabel}
-              href={(c) => verlaufHref(mode, selected, c.name)}
+              href={(c) => verlaufHref(mode, selected, c.name, range)}
             />
           </section>
 

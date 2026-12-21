@@ -10,12 +10,20 @@ import { AVERAGE_DAYS_IN_MONTH, weekStart } from "@/lib/estimate";
 
 export type AnalyticsMode = "monate" | "wochen";
 
-/** Months shown in the month view, the selected one last. */
-export const HISTORY_MONTHS = 6;
+/** Month ranges the view offers (Edu, 2026-12-21), the selected month last. */
+export const HISTORY_RANGES = [3, 6, 12] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+/** Months shown when no range is chosen. */
+export const DEFAULT_RANGE: HistoryRange = 6;
+/** The longest range: what the DB side loads at most. */
+export const HISTORY_MONTHS = 12;
 /** Weeks shown in the week view, the running one last. */
 export const HISTORY_WEEKS = 8;
-/** Earlier periods the average compares with. */
-const AVERAGE_OF = { monate: 3, wochen: 4 } as const;
+/**
+ * Earlier periods the average compares with: every earlier month of the
+ * range (Edu's range filter, 2026-12-21), the 4 weeks before in weeks.
+ */
+const averageOf = (mode: AnalyticsMode, range: HistoryRange) => (mode === "wochen" ? 4 : range - 1);
 /** Top merchants listed in the overview. */
 const TOP_MERCHANTS = 5;
 /** Merchants listed for one category. */
@@ -39,6 +47,8 @@ export type SpendRow = {
   merchant: string | null;
   /** Grouping key of the merchant (`merchantKey`), null if unknown. */
   merchantKey: string | null;
+  /** Sits in the locked Fixkosten category: left out of the top merchants. */
+  fixed: boolean;
 };
 
 /** A category of the plan, for order, emoji and Richtwert. */
@@ -144,6 +154,7 @@ export function periodsOf(
   mode: AnalyticsMode,
   today: string,
   selected: { year: number; month: number },
+  range: HistoryRange = DEFAULT_RANGE,
 ): Period[] {
   if (mode === "wochen") {
     const current = weekStart(today);
@@ -155,8 +166,8 @@ export function periodsOf(
   const [ty, tm] = today.split("-").map(Number);
   const last =
     selected.year * 12 + selected.month > ty * 12 + tm ? { year: ty, month: tm } : selected;
-  return Array.from({ length: HISTORY_MONTHS }, (_, i) => {
-    const index = last.year * 12 + (last.month - 1) - (HISTORY_MONTHS - 1 - i);
+  return Array.from({ length: range }, (_, i) => {
+    const index = last.year * 12 + (last.month - 1) - (range - 1 - i);
     const year = Math.floor(index / 12);
     const month = (index % 12) + 1;
     return {
@@ -267,13 +278,14 @@ export function buildOverview(
   plan: readonly CategoryInfo[],
   today: string,
   selected: { year: number; month: number },
+  range: HistoryRange = DEFAULT_RANGE,
 ): Overview {
-  const periods = periodsOf(mode, today, selected);
+  const periods = periodsOf(mode, today, selected, range);
   const keys = new Set(periods.map((p) => p.key));
   const inView = rows.filter((r) => keys.has(periodKey(mode, r)));
   const last = periods[periods.length - 1];
   const running = last.running;
-  const count = AVERAGE_OF[mode];
+  const count = averageOf(mode, range);
 
   const categories: CategoryTrend[] = [];
   const stacks: Overview["stacks"] = [];
@@ -310,7 +322,13 @@ export function buildOverview(
     changePercent: change(total, average, running),
     categories,
     highlight: pickHighlight(categories, lastRows),
-    merchants: merchantsOf(lastRows, total, TOP_MERCHANTS),
+    // Rent and contracts would always lead; the list is about what varies.
+    // Per booking: Amazon Prime in Fixkosten stays out, a purchase does not.
+    merchants: merchantsOf(
+      lastRows.filter((r) => !r.fixed),
+      round2(lastRows.reduce((s, r) => s + (r.fixed ? 0 : r.amount), 0)),
+      TOP_MERCHANTS,
+    ),
   };
 }
 
@@ -347,8 +365,9 @@ export function buildCategoryDetail(
   info: CategoryInfo,
   today: string,
   selected: { year: number; month: number },
+  range: HistoryRange = DEFAULT_RANGE,
 ): CategoryDetail {
-  const periods = periodsOf(mode, today, selected);
+  const periods = periodsOf(mode, today, selected, range);
   const keys = new Set(periods.map((p) => p.key));
   const key = categoryKey(info.name);
   const own = rows.filter((r) => categoryKey(r.category) === key && keys.has(periodKey(mode, r)));

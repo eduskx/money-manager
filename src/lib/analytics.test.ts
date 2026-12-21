@@ -16,8 +16,19 @@ const plan: CategoryInfo[] = [
 
 function row(date: string, category: string, amount: number, merchant: string | null = null): SpendRow {
   const [year, month] = date.split("-").map(Number);
-  return { date, year, month, category, amount, merchant, merchantKey: merchant?.toLowerCase() ?? null };
+  return {
+    date,
+    year,
+    month,
+    category,
+    amount,
+    merchant,
+    merchantKey: merchant?.toLowerCase() ?? null,
+    fixed: category === "Fixkosten",
+  };
 }
+
+const round = (n: number) => Math.round(n * 100) / 100;
 
 describe("isoWeek", () => {
   it("numbers weeks like the calendar", () => {
@@ -42,6 +53,14 @@ describe("periodsOf", () => {
       "Jan",
       "Feb",
     ]);
+  });
+
+  it("lists the chosen range of months", () => {
+    const sel = { year: 2026, month: 12 };
+    expect(periodsOf("monate", "2026-12-18", sel, 3).map((p) => p.label)).toEqual(["Okt", "Nov", "Dez"]);
+    const year = periodsOf("monate", "2026-12-18", sel, 12);
+    expect(year).toHaveLength(12);
+    expect(year[0].key).toBe("2026-01");
   });
 
   it("lists eight Monday weeks ending with the running one", () => {
@@ -104,11 +123,30 @@ describe("buildOverview", () => {
     expect(buildOverview("monate", calm, plan, "2026-12-31", { year: 2026, month: 12 }).highlight).toBeNull();
   });
 
-  it("lists the top merchants of the period with their share", () => {
+  it("lists the top merchants of the period without Fixkosten bookings", () => {
     const o = buildOverview("monate", rows, plan, "2026-12-31", { year: 2026, month: 12 });
-    expect(o.merchants[0]).toMatchObject({ name: "Vermieter", amount: 800, category: "Fixkosten" });
-    expect(o.merchants[1]).toMatchObject({ name: "REWE", amount: 230 });
-    expect(o.merchants[1].share).toBe(19);
+    expect(o.merchants.map((m) => m.name)).toEqual(["REWE", "Lieferando", "Kino"]);
+    // Share of the variable spending (380 + 30), not of the rent.
+    expect(o.merchants[0]).toMatchObject({ amount: 230, share: 56 });
+  });
+
+  it("judges Fixkosten per booking, not per merchant", () => {
+    const amazon = [
+      { ...row("2026-12-03", "Fixkosten", 9, "Amazon"), fixed: true },
+      row("2026-12-05", "Einkäufe", 60, "Amazon"),
+    ];
+    const o = buildOverview("monate", amazon, plan, "2026-12-31", { year: 2026, month: 12 });
+    expect(o.merchants).toEqual([expect.objectContaining({ name: "Amazon", amount: 60, share: 100 })]);
+  });
+
+  it("averages every earlier month of the range", () => {
+    const year = [3, 4, 5, 6, 7, 8, 9, 10, 11].map((m) => row(`2026-${String(m).padStart(2, "0")}-05`, "Einkäufe", 100));
+    const o12 = buildOverview("monate", [...year, ...rows], plan, "2027-01-02", { year: 2026, month: 12 }, 12);
+    // March to November: 100 € each, plus REWE's 300 € in October and November.
+    expect(o12.periods).toHaveLength(12);
+    expect(o12.categories.find((c) => c.name === "Einkäufe")?.average).toBe(round((9 * 100 + 600) / 9));
+    const o3 = buildOverview("monate", [...year, ...rows], plan, "2027-01-02", { year: 2026, month: 12 }, 3);
+    expect(o3.categories.find((c) => c.name === "Einkäufe")?.average).toBe(400);
   });
 });
 
@@ -125,6 +163,11 @@ describe("buildCategoryDetail", () => {
     expect(d.average).toBe(120); // complete weeks since the first booking
     expect(d.estimate).toBe(90);
     expect(d.merchants[0]).toMatchObject({ name: "REWE", amount: 230, perPeriod: 77 });
+  });
+
+  it("follows the chosen range", () => {
+    const d = buildCategoryDetail("monate", [], plan[1], "2026-12-18", { year: 2026, month: 12 }, 12);
+    expect(d.periods).toHaveLength(12);
   });
 
   it("has no Richtwert line for fixed categories", () => {

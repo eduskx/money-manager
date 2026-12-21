@@ -12,14 +12,14 @@ import { MerchantList, PeriodSwitch } from "@/components/analytics/History";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { Card } from "@/components/ui";
 
-import { parseMode, verlaufHref } from "../params";
+import { parseMode, parseRange, verlaufHref } from "../params";
 
 // One category over time (Edu's pick C, 2026-12-18): its weeks or months
 // against the Richtwert, and the merchants it goes to.
 export default async function VerlaufKategoriePage({
   searchParams,
 }: {
-  searchParams: Promise<{ y?: string; m?: string; zeit?: string; name?: string }>;
+  searchParams: Promise<{ y?: string; m?: string; zeit?: string; name?: string; monate?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -29,6 +29,7 @@ export default async function VerlaufKategoriePage({
   if (!name) notFound();
   const now = new Date();
   const mode = parseMode(sp.zeit);
+  const range = parseRange(sp.monate);
   const selected = parseMonthParams(sp, now);
   const household = await getActiveHousehold(session.user.id);
   const today = berlinToday(now);
@@ -42,7 +43,7 @@ export default async function VerlaufKategoriePage({
     monthlyEstimate: null,
     weeklyEstimate: null,
   };
-  const d = buildCategoryDetail(mode, rows, info, today, selected);
+  const d = buildCategoryDetail(mode, rows, info, today, selected, range);
 
   const weeks = mode === "wochen";
   const span = weeks ? `letzte ${d.periods.length} Wochen` : `letzte ${d.periods.length} Monate`;
@@ -55,7 +56,7 @@ export default async function VerlaufKategoriePage({
   return (
     <div className="mx-auto max-w-[640px]">
       <SubPageHeader
-        backHref={verlaufHref(mode, selected)}
+        backHref={verlaufHref(mode, selected, undefined, range)}
         backLabel="Verlauf"
         title={
           <span className="flex items-center gap-3">
