@@ -22,7 +22,7 @@ export function FreeAmountPeriodToggle({ period }: { period: FreeAmountPeriod })
 
   return (
     <SegmentedControl
-      label="Frei verfügbar anzeigen"
+      label="Übrig anzeigen"
       options={OPTIONS}
       value={value}
       onChange={(next) => {

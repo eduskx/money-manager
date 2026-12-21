@@ -18,10 +18,6 @@ import { BankSettings } from "@/components/bank/BankSettings";
 import { ConsentHint } from "@/components/bank/ConsentHint";
 import { loadConsentAttention } from "@/lib/bank/attention";
 import { pushConfig } from "@/lib/push/config";
-import { prisma } from "@/lib/prisma";
-import { getActiveHousehold } from "@/lib/household";
-import { loadStartSettings } from "@/lib/budget-start-db";
-import { BudgetStartRow } from "@/components/budget/BudgetStartRow";
 
 export default async function ProfilPage({
   searchParams,
@@ -34,15 +30,12 @@ export default async function ProfilPage({
   // Kostet keine eigene Abfrage – siehe getSessionUser.
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const household = await getActiveHousehold(session.user.id);
   const [bank, attention, params] = await Promise.all([
     loadBankStatus(),
     loadConsentAttention(),
     searchParams,
   ]);
   const tab = parseSettingsTab(params.tab, bank.enabled);
-  // Only the Budget tab needs the start point (it sums bookings per month).
-  const startSettings = tab === "budget" ? await loadStartSettings(prisma, household.id) : null;
 
   // Ablaufdatum eines Gast-Kontos. Bewusst hier formatiert und als Text
   // weitergegeben: Der Server kennt die Zeitzone, der Client würde beim
@@ -81,7 +74,7 @@ export default async function ProfilPage({
             <PatternPicker target="card" />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <span className="text-body">Frei verfügbar anzeigen</span>
+            <span className="text-body">Übrig anzeigen</span>
             <FreeAmountPeriodToggle period={user.freeAmountPeriod} />
           </div>
         </Card>
@@ -89,19 +82,16 @@ export default async function ProfilPage({
 
       {/* The standard plan sits here (simplify S3): new months copy the
           previous month, so it is a setting, not a daily screen. */}
-      {tab === "budget" && startSettings && (
+      {/* The start point left this tab (review 2026-12-21): it confused new
+          users, and "Geht in den ‹Monat›" in Budget now corrects a carry. */}
+      {tab === "budget" && (
         <>
           <h2 className="sr-only">Budget</h2>
           <LinkRows className="mt-4">
             <LinkRow href="/dashboard/vorlage">
               Standardplan
-              <span className="block truncate text-caption text-muted">Für den ersten Monat und Neustarts</span>
+              <span className="block truncate text-caption text-muted">Die Grundlage für neue Monate</span>
             </LinkRow>
-            <BudgetStartRow
-              start={startSettings.start}
-              options={startSettings.options}
-              readOnly={household.role === "VIEWER"}
-            />
           </LinkRows>
         </>
       )}

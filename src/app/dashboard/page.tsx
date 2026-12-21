@@ -29,6 +29,7 @@ import {
 import { balanceLeft, moneyLeft } from "@/lib/forecast";
 import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
 import { prisma } from "@/lib/prisma";
+import { loadBankStatus } from "@/lib/bank/actions";
 import { daysInMonth } from "@/lib/estimate";
 import {
   balanceBar,
@@ -114,7 +115,10 @@ export default async function StartPage({
     return (
       <div className="mx-auto max-w-[640px]">
         {header}
-        <Onboarding canInvite={household.role === "OWNER"} />
+        <Onboarding
+          canInvite={household.role === "OWNER"}
+          canConnectBank={(await loadBankStatus()).enabled}
+        />
       </div>
     );
   }
@@ -340,7 +344,21 @@ function InboxTeaser({
   );
 }
 
-function Onboarding({ canInvite }: { canInvite: boolean }) {
+// Bank sync is the only way bookings come in (CSV import left the visible
+// app, review 2026-12-21), so "Bank verbinden" is a step only for members
+// who may use it.
+function Onboarding({ canInvite, canConnectBank }: { canInvite: boolean; canConnectBank: boolean }) {
+  const steps = [
+    { href: "/dashboard/einrichten", title: "Plan anlegen", hint: "Einnahmen und Kategorien festlegen" },
+    ...(canConnectBank
+      ? [{ href: "/dashboard/umsaetze/bank", title: "Bank verbinden", hint: "Umsätze kommen dann von selbst" }]
+      : []),
+    {
+      href: canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt",
+      title: "Mitglieder einladen",
+      hint: "Link per Messenger teilen, Rolle wählen",
+    },
+  ];
   return (
     <Card padding="lg" className="mt-6">
       <span
@@ -351,30 +369,12 @@ function Onboarding({ canInvite }: { canInvite: boolean }) {
       </span>
       <h1 className="mt-4 text-headline">Euer Haushalt ist bereit</h1>
       <p className="mt-1.5 text-body text-muted">
-        Drei Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
+        {steps.length === 3 ? "Drei" : "Zwei"} Schritte, dann zeigt Monatsblick, was euch jeden Monat bleibt.
       </p>
       <ol className="mt-5 flex flex-col gap-2">
-        <Step
-          n={1}
-          href="/dashboard/einrichten"
-          title="Plan anlegen"
-          hint="Einnahmen und Kategorien festlegen"
-          current
-        />
-        <Step
-          n={2}
-          href="/dashboard/umsaetze"
-          title="Umsätze holen"
-          hint="CSV-Export deiner Bank importieren"
-        />
-        <Step
-          n={3}
-          href={
-            canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt"
-          }
-          title="Mitglieder einladen"
-          hint="Link per Messenger teilen, Rolle wählen"
-        />
+        {steps.map((step, i) => (
+          <Step key={step.href} n={i + 1} {...step} current={i === 0} />
+        ))}
       </ol>
     </Card>
   );

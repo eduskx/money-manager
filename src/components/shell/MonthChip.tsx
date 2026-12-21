@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { MonthPicker, MonthPickerLegend } from "@/components/MonthPicker";
+import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -11,8 +12,9 @@ const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numer
 
 /**
  * The month chip in the header ("Dez. 2026", prototype C). A tap opens the
- * "Monat wählen" sheet: a year stepper and the month grid. No arrows for the
- * neighbouring months, the grid already does that job. The choice goes into
+ * "Monat wählen" sheet: a year stepper and the month grid. Arrows on both
+ * sides step one month back or ahead (review 2026-12-21: the fast way for the
+ * neighbouring month, the sheet for jumps). The choice goes into
  * the URL (?y=&m=) of the current page, so Start and Budget keep the month.
  *
  * "Aktueller Monat" jumps back to today; it only shows while another month
@@ -61,22 +63,33 @@ export function MonthChip({
 
   const current = monthLong.format(new Date(year, month - 1));
   const isToday = year === today.year && month === today.month;
+  const prev = month === 1 ? { y: year - 1, m: 12 } : { y: year, m: month - 1 };
+  const next = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
+  const hasNext = !isBeyondMax(next.y, next.m);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={openSheet}
-        aria-haspopup="dialog"
-        aria-label={`Monat: ${current}. Monat wählen`}
-        className={cx(
-          "min-h-11 shrink-0 rounded-full bg-surface px-4 text-callout font-semibold tabular-nums text-ink",
-          "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken",
-          focusRing,
-        )}
-      >
-        {MONTH_SHORT[month - 1]}. {year}
-      </button>
+      <div className="flex shrink-0 items-center rounded-full bg-surface">
+        <StepButton label="Vorheriger Monat" onClick={() => go(prev.y, prev.m)}>
+          <IconChevronLeft className="h-5 w-5" />
+        </StepButton>
+        <button
+          type="button"
+          onClick={openSheet}
+          aria-haspopup="dialog"
+          aria-label={`Monat: ${current}. Monat wählen`}
+          className={cx(
+            "min-h-11 rounded-full px-1.5 text-callout font-semibold tabular-nums text-ink",
+            "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken",
+            focusRing,
+          )}
+        >
+          {MONTH_SHORT[month - 1]}. {year}
+        </button>
+        <StepButton label="Nächster Monat" onClick={() => go(next.y, next.m)} disabled={!hasNext}>
+          <IconChevronRight className="h-5 w-5" />
+        </StepButton>
+      </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Monat wählen">
         <MonthPicker
@@ -99,5 +112,34 @@ export function MonthChip({
         </div>
       </Sheet>
     </>
+  );
+}
+
+function StepButton({
+  label,
+  onClick,
+  disabled = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={cx(
+        "grid h-11 w-11 place-items-center rounded-full text-muted",
+        "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken hover:text-ink",
+        "disabled:pointer-events-none disabled:opacity-30",
+        focusRing,
+      )}
+    >
+      {children}
+    </button>
   );
 }

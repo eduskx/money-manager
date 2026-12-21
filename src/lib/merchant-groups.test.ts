@@ -3,9 +3,26 @@ import { describe, expect, it } from "vitest";
 import { groupMerchants } from "./merchant-groups";
 
 describe("groupMerchants", () => {
-  const m = (name: string, count: number, monthCount: number) => ({ name, count, monthCount });
+  const m = (name: string, count: number, monthCount: number, checked = true) => ({
+    name,
+    count,
+    monthCount,
+    checked,
+  });
 
-  it("puts merchants of the selected month first, by that month's bookings", () => {
+  it("puts unchecked merchants first, whatever month they are in", () => {
+    const { unchecked, inMonth, other } = groupMerchants([
+      m("Rewe", 9, 1),
+      m("Neuer Laden", 1, 0, false),
+      m("EDEKA Beispiel", 5, 3, false),
+      m("Spotify AB", 2, 0),
+    ]);
+    expect(unchecked.map((x) => x.name)).toEqual(["EDEKA Beispiel", "Neuer Laden"]);
+    expect(inMonth.map((x) => x.name)).toEqual(["Rewe"]);
+    expect(other.map((x) => x.name)).toEqual(["Spotify AB"]);
+  });
+
+  it("puts checked merchants of the selected month before the others, by that month's bookings", () => {
     const { inMonth, other } = groupMerchants([
       m("Spotify AB", 2, 0),
       m("Rewe", 9, 1),

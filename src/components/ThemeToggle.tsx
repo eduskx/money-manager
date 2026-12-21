@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { IconMoon, IconSun } from "@/components/icons";
-import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
+import { syncThemeColor } from "@/lib/theme-color";
 
 // Ob der Dark-Mode aktiv ist, steht als `dark`-Klasse auf <html>. Das ist ein
 // „externer" Zustand außerhalb von React – dafür ist useSyncExternalStore
@@ -33,9 +33,7 @@ export function ThemeToggle() {
   function toggle() {
     const next = !dark;
     document.documentElement.classList.toggle("dark", next);
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
-      meta.content = next ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
-    });
+    syncThemeColor();
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {

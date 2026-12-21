@@ -43,8 +43,8 @@ export function merchantHref(key: string): string {
 }
 
 /**
- * Every merchant of the household: those with bookings in the selected month
- * first, then the others, each by number of bookings (`groupMerchants`).
+ * Every merchant of the household: unchecked ones first, then those with
+ * bookings in the selected month, then the others (`groupMerchants`).
  * Checked merchants carry a tick on the avatar. A tap opens the merchant's
  * page with its bookings, renaming, "Passt so" and "immer in Kategorie" (S5,
  * Edu's pick A). Holding an unchecked merchant (or "Auswählen") starts a
@@ -66,8 +66,7 @@ export function MerchantList({
   const [busy, startBusy] = useTransition();
   const toast = useToast();
   const visible = useMemo(() => merchants.filter((m) => matches(m, query)), [merchants, query]);
-  const { inMonth, other } = useMemo(() => groupMerchants(visible), [visible]);
-  const unchecked = useMemo(() => visible.filter((m) => !m.checked), [visible]);
+  const { unchecked, inMonth, other } = useMemo(() => groupMerchants(visible), [visible]);
   const monthName = MONTHS[month.month - 1];
   const selecting = selected !== null;
 
@@ -140,6 +139,7 @@ export function MerchantList({
       ) : (
         <>
           {[
+            { title: "Noch nicht geprüft", items: unchecked },
             { title: `Im ${monthName} ${month.year}`, items: inMonth },
             { title: "Andere Monate", items: other },
           ]

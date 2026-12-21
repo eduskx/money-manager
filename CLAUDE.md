@@ -219,10 +219,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Tiles and „Übrig" of the month itself don't change.
 - **Start point** (Edu, 2026-12-18, `Household.startYear/startMonth/
   openingBalance`, pure `budget-start.ts`, DB `budget-start-db.ts`,
-  actions `budget-start-actions.ts`, UI `BudgetStartRow` in Einstellungen >
-  Budget, Edu's pick A; the start month is picked with `MonthPicker`, the
-  same year stepper + month grid as the `MonthChip` sheet, only months with
-  a plan selectable, S7 2026-12-20): the chain begins at the first month from the
+  **no UI any more** (review 2026-12-21: it confused new users; the carry is
+  corrected with „Geht in den ‹Monat›" instead; the logic stays until a
+  contract PR removes it, a start point already set still applies): the chain begins at the first month from the
   start on with NO carry (`carryIsOpening`; since 2026-12-18 the opening
   balance is no longer counted as income, only that month's real income); earlier months still chain among themselves but carry
   nothing over (`beforeStart`, Budget shows a "Vor deinem Start" note).
@@ -258,8 +257,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Monatsgrenze (`maxSelectableMonth`, seit 2026-12-17): **das ganze laufende
   Jahr**, im **Dezember zusätzlich das ganze Folgejahr**; `isMonthAfter` als
   serverseitiger Guard + UI (Jahr-vor-Knopf im `MonthChip`-Sheet ab dem
-  Grenzjahr gesperrt). Das Sheet hat keine Vor/Zurück-Pfeile mehr, nur
-  Jahres-Stepper + Monatsraster, dazu der Chip „Aktueller Monat" neben der
+  Grenzjahr gesperrt). Der Chip hat links/rechts Pfeile für den Vor-/
+  Folgemonat (Review 2026-12-21, „weiter" ab der Grenze gesperrt); das Sheet
+  hat Jahres-Stepper + Monatsraster, dazu der Chip „Aktueller Monat" neben der
   Legende (nur sichtbar, wenn ein anderer Monat gewählt ist; `today` kommt
   vom Server).
 - **Selected month follows across tabs** (Edu, 2026-12-17): tab bar, sidebar
@@ -590,7 +590,9 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   next to Speichern; it stores a `MerchantName` row with `name = null`
   (`keepMerchantName`, `confirmMerchantName`), so the merchant counts as
   checked without an own name; checked merchants carry a tick on the
-  avatar, resetting a name unchecks it. The list (Edu, 2026-12-19) groups
+  avatar, resetting a name unchecks it. The list puts unchecked merchants first
+  ("Noch nicht geprüft", review 2026-12-21, so a new merchant is on top),
+  then groups the checked ones (Edu, 2026-12-19)
   "Im ‹Monat Jahr›" (bookings counting for the month selected in Umsätze,
   `?y=&m=`, passed by its LinkRow) before "Andere Monate", each by bookings,
   most first (`groupMerchants`, `MerchantView.monthCount`).
@@ -810,7 +812,10 @@ kein `bg-gray-50`, kein `emerald`.
   `globals.css`), keine Migration.
 - **Hell/Dunkel** liegt dagegen in `localStorage` (hängt am Gerät, nicht am
   Geschmack). Nie umgeschaltet → **hell**, nicht die Systemeinstellung
-  (Edu, 2026-12-17). `meta theme-color` folgt der Wahl (`theme-color.ts`).
+  (Edu, 2026-12-17). `meta theme-color` = das `--canvas` der aktiven Welt und des Modus
+  (`syncThemeColor` / `SYNC_THEME_COLOR_JS` in `theme-color.ts`, aufgerufen
+  von `PaletteSync`, `PaletteToggle`, `ThemeToggle`; seit 2026-12-21, vorher
+  nur Morgen/Abend).
 - **`@theme inline`** ist Pflicht: Nur dadurch erzeugt Tailwind
   `color: var(--ink)` statt einer Indirektion — und nur dadurch funktioniert
   **`.saldo-scope`**, das die Rollen im Teilbaum der gefüllten Saldo-Kachel
@@ -839,9 +844,12 @@ kein `bg-gray-50`, kein `emerald`.
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
-- **„+ Umsatz" in Umsätze** (replaced the FAB and the sidebar button when
-  Verlauf became the fifth tab, Edu 2026-12-18; „CSV importieren" left the
-  Umsätze header too, it stays in the empty state): `QuickAddSheet` legt seit
+- **CSV import only in Einstellungen > Bank** (review 2026-12-21): Umsätze,
+  its empty state and onboarding no longer offer it (onboarding step 2 is
+  „Bank verbinden", only for bank-sync members). Kept for PayPal's export,
+  which names the shop behind „PayPal Europe".
+- **„+ Umsatz" left the Umsätze tab** (review 2026-12-21; Edu wants manual
+  bookings only from the Budget sheets, wiring pending): `QuickAddSheet` legt seit
   Session 7 einen **manuellen Umsatz** (`source = MANUAL`, Ist) im Monat der
   Seite an (`?y=&m=`, sonst aktueller Monat), schon zugeordnet: Ausgabe in eine
   Spalte oder Einnahme. Der Plan bleibt unberührt. Buchungsdatum über
@@ -970,7 +978,7 @@ kein `bg-gray-50`, kein `emerald`.
 | Route | Inhalt |
 |---|---|
 | `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
-| `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, CSV-Import, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
+| `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
 | `/dashboard/umsaetze/suche` | Suche über alle Monate (`?q=&typ=&kat=&zeit=`) |
@@ -986,7 +994,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Name/Art/Löschen |
-| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|budget|bank|konto`, `settings-tabs.ts`): Darstellung, Standardplan + Startpunkt, Bankverbindungen, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
+| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|budget|bank|konto`, `settings-tabs.ts`): Darstellung, Standardplan, Bankverbindungen + CSV-Import, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
 | `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |

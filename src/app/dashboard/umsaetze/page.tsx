@@ -17,8 +17,6 @@ import { BankSync } from "@/components/bank/BankSync";
 import { IconBank, IconChevronRight, IconList, IconPencil, IconSearch } from "@/components/icons";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
-import { AddTransactionButton } from "@/components/transactions/AddTransactionButton";
-import { ImportButton } from "@/components/transactions/ImportSheet";
 import { InboxStack } from "@/components/transactions/InboxList";
 import { SubscriptionTile } from "@/components/transactions/SubscriptionTile";
 import { formatMonthName, formatSigned } from "@/components/transactions/labels";
@@ -46,13 +44,12 @@ export default async function UmsaetzePage({
 
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, user, bank, ruleCount, subs, ownNames] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, bank, ruleCount, subs, ownNames] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
     hasTransactions(household.id),
-    prisma.user.findUnique({ where: { id: session.user.id }, select: { isGuest: true } }),
     // Only members allowed to use bank sync get anything back here.
     canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
     countRules(household.id),
@@ -66,7 +63,6 @@ export default async function UmsaetzePage({
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       })
     : null;
-  const isGuest = Boolean(user?.isGuest);
   // Net of what counts (EUR, like the plan): ignored rows stay out.
   const netCents = list.reduce(
     (sum, t) => (t.ignored || t.currency !== "EUR" ? sum : sum + Math.round(t.amount * 100)),
@@ -88,10 +84,7 @@ export default async function UmsaetzePage({
           />
         }
       />
-      <div className="mx-1 mt-6 flex items-center justify-between gap-3">
-        <h1 className="text-title">Umsätze</h1>
-        {canEdit && <AddTransactionButton />}
-      </div>
+      <h1 className="mx-1 mt-6 text-title">Umsätze</h1>
 
       {!any ? (
         <>
@@ -102,13 +95,10 @@ export default async function UmsaetzePage({
             </span>
             <h2 className="mt-4 text-section">Noch keine Umsätze</h2>
             <p className="mx-auto mt-1.5 max-w-xs text-callout text-muted">
-              Hol sie aus deiner Bank, dann musst du nichts mehr abtippen.
+              {bank.enabled
+                ? "Verbinde deine Bank, dann kommen sie von selbst."
+                : "Hier erscheinen die Umsätze deiner Bank."}
             </p>
-            {canEdit && (
-              <div className="mt-5">
-                <ImportButton variant={bank.enabled ? "outline" : "primary"} block showSample={isGuest} />
-              </div>
-            )}
           </Card>
         </>
       ) : (
