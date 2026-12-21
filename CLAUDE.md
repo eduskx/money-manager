@@ -660,6 +660,17 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   days apart, yearly = 2 charges 340–390 days apart, similar amount
   (±max(1 €, 20/25 %)), still running (45/400 days). Shows next date and
   the latest price change. Outgoing EUR only, transfers (ignored) left out.
+  **Editable (P6, Edu's pick A, 2026-12-21):** only the choices are stored:
+  `HiddenSubscription` (merchant key, „Kein Abo“) and `OwnSubscription`
+  (name, amount, MONTHLY|YEARLY, `anchorDate`; next date rolled forward by
+  `nextOnRhythm`). `applySubscriptionChoices` merges them (an own one gives
+  way once bookings show the same merchant key or name). A merchant with a
+  rent charge (`isRentText` on purpose or linked entry label) or a charge
+  linked to an installment entry never counts (`excluded`, footer „Nicht
+  dabei“). UI `SubscriptionList`: tap = sheet with last charges + „Kein
+  Abo“ (toast undo), own ones open their form, „+ Abo hinzufügen“, hidden
+  ones behind „N ausgeblendet“. DB in `subscription-choices.ts`, actions in
+  `subscription-actions.ts`; the Umsätze tile shows even with none found.
 
 **Reconciliation (session 9, `src/lib/reconcile.ts` pure,
 `src/lib/transaction-reconcile.ts` DB)** — runs inside `insertTransactions`,

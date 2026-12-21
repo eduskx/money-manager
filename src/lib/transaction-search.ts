@@ -5,7 +5,16 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { periodRange, searchAmount, type SearchFilters } from "@/lib/search-filters";
-import { detectSubscriptions, type Charge, type Subscription } from "@/lib/subscriptions";
+import {
+  applySubscriptionChoices,
+  detectSubscriptions,
+  excludedMerchants,
+  isRentText,
+  type Charge,
+  type Subscription,
+  type SubscriptionList,
+} from "@/lib/subscriptions";
+import { loadSubscriptionChoices } from "@/lib/subscription-choices";
 import { loadMerchantNames } from "@/lib/merchant-names";
 import { NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { summarizeMerchant } from "@/lib/search-merchant";
@@ -230,29 +239,66 @@ export async function loadCategoryNames(householdId: string): Promise<string[]> 
 /** How far back the subscription detection looks (a yearly charge needs two). */
 const SUBSCRIPTION_LOOKBACK_DAYS = 400;
 
-/** Running subscriptions and contracts found in the household's outgoing payments. */
-export async function loadSubscriptions(householdId: string, today = new Date()): Promise<Subscription[]> {
+/**
+ * "Abos & Verträge": running subscriptions found in the household's outgoing
+ * payments, with the household's choices applied ("Kein Abo", own ones).
+ * Merchants paying rent or an installment entry never count.
+ */
+export async function loadSubscriptionList(householdId: string, today = new Date()): Promise<SubscriptionList> {
   const since = new Date(today.getTime() - SUBSCRIPTION_LOOKBACK_DAYS * 86_400_000);
-  const [rows, names] = await Promise.all([
+  const [rows, names, choices] = await Promise.all([
     prisma.transaction.findMany({
-    where: {
-      householdId,
-      ...LISTED,
-      currency: "EUR",
-      amount: { lt: 0 },
-      bookingDate: { gte: since },
-      // Ignored rows are transfers and the like; a split original still is a charge.
-      OR: [{ ignored: false }, { splitParts: { some: {} } }],
-    },
-    select: { counterparty: true, purpose: true, amount: true, bookingDate: true },
+      where: {
+        householdId,
+        ...LISTED,
+        currency: "EUR",
+        amount: { lt: 0 },
+        bookingDate: { gte: since },
+        // Ignored rows are transfers and the like; a split original still is a charge.
+        OR: [{ ignored: false }, { splitParts: { some: {} } }],
+      },
+      select: {
+        counterparty: true,
+        purpose: true,
+        amount: true,
+        bookingDate: true,
+        entry: { select: { label: true, installmentCount: true } },
+      },
     }),
     loadMerchantNames(householdId),
+    loadSubscriptionChoices(householdId),
   ]);
   const charges = rows.flatMap((r): Charge[] => {
     const key = merchantNameKey(r.counterparty, r.purpose);
     const name = (key ? names.get(key) : undefined) ?? displayName(r.counterparty, r.purpose);
     if (!key || !name) return [];
-    return [{ key, name, date: r.bookingDate.toISOString().slice(0, 10), cents: -Math.round(Number(r.amount) * 100) }];
+    const excluded =
+      isRentText(r.purpose) || isRentText(r.entry?.label)
+        ? "rent"
+        : r.entry?.installmentCount != null
+          ? "installment"
+          : undefined;
+    return [
+      {
+        key,
+        name,
+        date: r.bookingDate.toISOString().slice(0, 10),
+        cents: -Math.round(Number(r.amount) * 100),
+        ...(excluded ? { excluded } : {}),
+      },
+    ];
   });
-  return detectSubscriptions(charges, today.toISOString().slice(0, 10));
+  const day = today.toISOString().slice(0, 10);
+  return applySubscriptionChoices(
+    detectSubscriptions(charges, day),
+    choices.own,
+    choices.hiddenKeys,
+    day,
+    excludedMerchants(charges),
+  );
+}
+
+/** The subscriptions that count (the list without hidden ones). */
+export async function loadSubscriptions(householdId: string, today = new Date()): Promise<Subscription[]> {
+  return (await loadSubscriptionList(householdId, today)).shown;
 }

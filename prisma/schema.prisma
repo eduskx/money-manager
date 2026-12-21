@@ -139,16 +139,18 @@ model Household {
   openingBalance Decimal? @db.Decimal(12, 2)
   createdAt      DateTime @default(now())
 
-  memberships     Membership[]
-  months          Month[]
-  savingsAccounts SavingsAccount[]
-  invites         HouseholdInvite[]
-  activeFor       User[]            @relation("ActiveHousehold")
-  transactions    Transaction[]
-  categoryRules   CategoryRule[]
-  merchantGuesses MerchantGuess[]
-  merchantNames   MerchantName[]
-  bankConnections BankConnection[]
+  memberships         Membership[]
+  months              Month[]
+  savingsAccounts     SavingsAccount[]
+  invites             HouseholdInvite[]
+  activeFor           User[]               @relation("ActiveHousehold")
+  transactions        Transaction[]
+  categoryRules       CategoryRule[]
+  merchantGuesses     MerchantGuess[]
+  merchantNames       MerchantName[]
+  hiddenSubscriptions HiddenSubscription[]
+  ownSubscriptions    OwnSubscription[]
+  bankConnections     BankConnection[]
 }
 
 // Verbindet einen Nutzer mit einem Haushalt, samt Rolle.
@@ -276,12 +278,12 @@ model Entry {
   // Day of the month the item is due (1..31, clamped to the month's last
   // day). A booking up to EARLY_DAYS before the due date of the NEXT month
   // counts for that month (rent paid on 30.12 for January).
-  dueDay       Int?
+  dueDay               Int?
   // How often the item is due: every 1 (null = monthly), 3, 6 or 12 months.
-  repeatMonths Int?
+  repeatMonths         Int?
   // One calendar month (1..12) the item is due in; with repeatMonths it gives
   // every due month (repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov).
-  dueMonth     Int?
+  dueMonth             Int?
   // Installments (Raten, P7): paid installmentCount times, monthly, from
   // installmentFromYear/-Month on. Counts only inside that range; a month
   // after the last installment no longer copies the entry. Null = no
@@ -292,12 +294,12 @@ model Entry {
   // Ticked as paid by hand (tap on the status icon) for this month only,
   // when the booking arrived but was not linked. Shown as paid; never copied
   // to other months, never changes a total.
-  markedPaid   Boolean  @default(false)
+  markedPaid           Boolean       @default(false)
   // Merchant key (merchantKey()) of the booking that pays this item,
   // learned from the first linked transaction and copied from the Vorlage.
-  matchKey     String?
+  matchKey             String?
   // Transactions that paid this item (Ist per entry: paid / open).
-  transactions Transaction[]
+  transactions         Transaction[]
 
   // Only for section = RUECKLAGE: the savings account this reserve goes to.
   // Deleting the account keeps the plan entry (SetNull).
@@ -424,15 +426,15 @@ model Transaction {
 
   // The plan entry this transaction pays (same month, section and column).
   // Set automatically by linkEntries (src/lib/entry-links.ts).
-  entryId String?
-  entry   Entry?  @relation(fields: [entryId], references: [id], onDelete: SetNull)
+  entryId     String?
+  entry       Entry?  @relation(fields: [entryId], references: [id], onDelete: SetNull)
   // The link was chosen by a person ("Umsatz auswählen"): linkEntries keeps
   // it as long as the booking stays in the entry's month, section and column.
   entryManual Boolean @default(false)
 
   // The rule that assigned it, if any (shown as "automatisch zugeordnet").
-  ruleId String?
-  rule   CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  ruleId      String?
+  rule        CategoryRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
   // Own title in the category sheet ("Wocheneinkauf 1"), display only.
   customTitle String?
 
@@ -724,4 +726,43 @@ model TagesgeldEntry {
   block   TagesgeldBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
 
   @@index([blockId])
+}
+
+// "Abos & Verträge" choices (P6, Edu 2026-12-21). Detection stays on the
+// fly (src/lib/subscriptions.ts); only what the user decided is stored.
+
+// A detected merchant the user marked "Kein Abo", by merchant key.
+model HiddenSubscription {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, key])
+}
+
+enum SubscriptionCadence {
+  MONTHLY
+  YEARLY
+}
+
+// A subscription the user added by hand. Once the bookings show the same
+// merchant (merchantKey or name), the detected one replaces it in the list.
+model OwnSubscription {
+  id          String              @id @default(cuid())
+  name        String
+  amount      Decimal             @db.Decimal(12, 2)
+  cadence     SubscriptionCadence @default(MONTHLY)
+  // A charge date the rhythm runs from (next charges = + n months/years).
+  anchorDate  DateTime            @db.Date
+  merchantKey String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
 }

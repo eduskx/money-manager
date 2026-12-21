@@ -163,9 +163,8 @@ export default async function UmsaetzePage({
             )}
           </section>
 
-          {subs.length > 0 && (
-            <SubscriptionTile subs={subs} monthlyCents={subscriptionTotals(subs).monthly} />
-          )}
+          {/* Always there: own subscriptions are added on its page (P6). */}
+          <SubscriptionTile subs={subs} monthlyCents={subscriptionTotals(subs).monthly} />
 
           <LinkRows className="mt-4">
             {bank.enabled &&

@@ -16,10 +16,20 @@ export type Charge = {
   date: string;
   /** Money out, positive, in cents. */
   cents: number;
+  /**
+   * Set when the charge pays rent or an installment (P6, Edu 2026-12-21):
+   * such a merchant never counts as a subscription.
+   */
+  excluded?: ExcludeReason;
 };
 
+export type ExcludeReason = "rent" | "installment";
+
 export type Subscription = {
+  /** Merchant key; for an own subscription `own:<id>`. */
   key: string;
+  /** Detected from bookings, or added by the user. */
+  source: "detected" | "own";
   name: string;
   cadence: Cadence;
   /** Latest charge, cents. */
@@ -34,6 +44,8 @@ export type Subscription = {
   count: number;
   /** Latest price change inside the run, if any. */
   change: { deltaCents: number; since: string } | null;
+  /** The newest charges of the run, newest first (at most 3; none when own). */
+  recent: { date: string; cents: number }[];
 };
 
 const RULES: Record<Cadence, { minGap: number; maxGap: number; minCount: number; staleAfter: number; tolerance: number }> = {
@@ -97,6 +109,7 @@ function detect(charges: readonly Charge[], cadence: Cadence, today: string): Su
   }
   return {
     key: last.key,
+    source: "detected",
     name: last.name,
     cadence,
     cents: last.cents,
@@ -105,6 +118,10 @@ function detect(charges: readonly Charge[], cadence: Cadence, today: string): Su
     next: addMonths(last.date, cadence === "monthly" ? 1 : 12),
     count: run.length,
     change,
+    recent: run
+      .slice(-3)
+      .reverse()
+      .map((c) => ({ date: c.date, cents: c.cents })),
   };
 }
 
@@ -115,8 +132,9 @@ function detect(charges: readonly Charge[], cadence: Cadence, today: string): Su
  */
 export function detectSubscriptions(charges: readonly Charge[], today: string): Subscription[] {
   const byKey = new Map<string, Charge[]>();
+  const excluded = new Set(charges.filter((c) => c.excluded).map((c) => c.key));
   for (const c of charges) {
-    if (c.cents <= 0) continue;
+    if (c.cents <= 0 || excluded.has(c.key)) continue;
     const list = byKey.get(c.key) ?? [];
     list.push(c);
     byKey.set(c.key, list);
@@ -128,6 +146,102 @@ export function detectSubscriptions(charges: readonly Charge[], today: string): 
     if (sub) found.push(sub);
   }
   return found.sort((a, b) => b.monthlyCents - a.monthlyCents || a.name.localeCompare(b.name, "de"));
+}
+
+/** Merchants left out because they pay rent or an installment, by name. */
+export function excludedMerchants(charges: readonly Charge[]): { key: string; name: string; reason: ExcludeReason }[] {
+  const byKey = new Map<string, { key: string; name: string; reason: ExcludeReason }>();
+  for (const c of charges) {
+    if (!c.excluded) continue;
+    const known = byKey.get(c.key);
+    // Rent wins: "Miete" reads clearer than "Rate" when both show up.
+    if (!known || (known.reason === "installment" && c.excluded === "rent")) {
+      byKey.set(c.key, { key: c.key, name: c.name, reason: c.excluded });
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+const RENT = /(?:^|[^a-zäöüß])(?:kalt|warm|wohnungs|nettokalt)?miete(?:[^a-zäöüß]|$)/i;
+
+/** Whether a purpose or entry label names rent ("Miete", "Kaltmiete Dez"). */
+export function isRentText(text: string | null | undefined): boolean {
+  return !!text && RENT.test(text);
+}
+
+/** A subscription the user added by hand. */
+export type OwnSubscription = {
+  id: string;
+  name: string;
+  cadence: Cadence;
+  cents: number;
+  /** A charge date the rhythm runs from, `YYYY-MM-DD`. */
+  anchor: string;
+  /** Merchant key when added from a booking, so the detected one replaces it. */
+  merchantKey: string | null;
+};
+
+/** The first date on the rhythm from `anchor` that is today or later. */
+export function nextOnRhythm(anchor: string, cadence: Cadence, today: string): string {
+  const step = cadence === "monthly" ? 1 : 12;
+  if (anchor >= today) return anchor;
+  const [ay, am] = anchor.split("-").map(Number);
+  const [ty, tm] = today.split("-").map(Number);
+  // Jump close to today, then step; addMonths clamps from the anchor each time.
+  let n = Math.max(0, Math.floor(((ty - ay) * 12 + (tm - am)) / step) - 1);
+  let next = addMonths(anchor, n * step);
+  while (next < today) next = addMonths(anchor, ++n * step);
+  return next;
+}
+
+function normalize(name: string): string {
+  return name.toLocaleLowerCase("de").replace(/[^a-z0-9äöüß]+/g, " ").trim();
+}
+
+export type SubscriptionList = {
+  /** What counts, sorted by cost per month. */
+  shown: Subscription[];
+  /** Detected ones the user marked "Kein Abo". */
+  hidden: Subscription[];
+  /** Merchants left out as rent or installment. */
+  excluded: { key: string; name: string; reason: ExcludeReason }[];
+};
+
+/**
+ * Applies the household's choices to the detected list: "Kein Abo" hides a
+ * detected merchant, own subscriptions join it. An own one that the bookings
+ * now show (same merchant key, or the same name) gives way to the detected
+ * one, which knows the real amount and date.
+ */
+export function applySubscriptionChoices(
+  detected: readonly Subscription[],
+  own: readonly OwnSubscription[],
+  hiddenKeys: ReadonlySet<string>,
+  today: string,
+  excluded: SubscriptionList["excluded"] = [],
+): SubscriptionList {
+  const shown = detected.filter((s) => !hiddenKeys.has(s.key));
+  const hidden = detected.filter((s) => hiddenKeys.has(s.key));
+  const keys = new Set(detected.map((s) => s.key));
+  const names = new Set(detected.map((s) => normalize(s.name)));
+  for (const o of own) {
+    if ((o.merchantKey && keys.has(o.merchantKey)) || names.has(normalize(o.name))) continue;
+    shown.push({
+      key: `own:${o.id}`,
+      source: "own",
+      name: o.name,
+      cadence: o.cadence,
+      cents: o.cents,
+      monthlyCents: o.cadence === "monthly" ? o.cents : Math.round(o.cents / 12),
+      since: o.anchor,
+      next: nextOnRhythm(o.anchor, o.cadence, today),
+      count: 0,
+      change: null,
+      recent: [],
+    });
+  }
+  shown.sort((a, b) => b.monthlyCents - a.monthlyCents || a.name.localeCompare(b.name, "de"));
+  return { shown, hidden, excluded };
 }
 
 /** Sum per month and per year of the found subscriptions, cents. */
