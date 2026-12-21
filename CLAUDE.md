@@ -760,10 +760,15 @@ so CSV import and bank sync both get it.
   2026-12-21) opens two fields „Name" + „0,00 €" (Edu's pick A 2026-12-18);
   the round check appears only once both are filled (`isNewEntryReady` in
   `new-entry.ts`), Enter saves or jumps to the empty field.
-- **Sheet order (S2):** with bank data every budget sheet lists the bookings
-  first („Umsätze im ‹Monat›"), then the typed entries under „Von Hand"
-  (carry row included), then „Umsatz zuweisen" (`CategoryBookings` takes the
-  entries as `children`). Without bank data / in the Vorlage only the entries.
+- **Sheet order (S2) + Plan und Ist in einer Liste (Edu's pick B,
+  2026-12-21):** with bank data every budget sheet lists the bookings
+  first („Umsätze im ‹Monat›"), each with the label of the entry it pays as
+  a pill (`CategoryTransaction.entryLabel`), then only the entries still
+  expected under „Noch erwartet · x €" (`EntryList split`, `splitPaid` in
+  `entry-pill.ts`), the paid ones behind „N bezahlte Einträge bearbeiten",
+  then „Umsatz zuweisen" (`CategoryBookings` takes the entries as
+  `children`). So no amount shows twice. Without bank data / in the Vorlage
+  only the entries.
 - **Nichts klappt mehr:** Budget und Sparkonten bestehen aus Kacheln mit
   Sheets. Der frühere Klapp-Hook `useCollapse` (localStorage `collapse:…`) ist
   seit Session 7 entfernt; alte Schlüssel im Browser sind harmlos.

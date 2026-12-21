@@ -75,6 +75,23 @@ export function openTotal(entries: StatusEntry[], tracking: EntryTracking): numb
     .reduce((sum, e) => sum + openAmount(e, e.paid), 0);
 }
 
+/**
+ * Splits a sheet's entries for "Plan und Ist in einer Liste" (Edu's pick B,
+ * 2026-12-21): with bank data a paid entry is shown only as the pill on its
+ * booking, so the sheet lists just what is still expected. Each part keeps
+ * the household's own order. Without bank data everything is expected.
+ */
+export function splitPaid<T extends StatusEntry>(
+  entries: T[],
+  tracking: EntryTracking,
+): { expected: T[]; paid: T[] } {
+  if (!tracking || !tracking.active) return { expected: entries, paid: [] };
+  const expected: T[] = [];
+  const paid: T[] = [];
+  for (const e of entries) (entryStatusView(e, tracking).kind === "paid" ? paid : expected).push(e);
+  return { expected, paid };
+}
+
 /** Today's date in Berlin as `YYYY-MM-DD`. */
 export function berlinToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(now);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entryStatusView, openTotal } from "./entry-pill";
+import { entryStatusView, openTotal, splitPaid } from "./entry-pill";
 
 const dec = { month: { year: 2026, month: 12 }, today: "2026-12-17", active: true };
 const rent = { section: "EXPENSE", amount: 850, dueDay: 1, paid: 0 };
@@ -53,5 +53,20 @@ describe("openTotal", () => {
   it("is null without bank data and in the Vorlage", () => {
     expect(openTotal(items, null)).toBeNull();
     expect(openTotal(items, { ...dec, active: false })).toBeNull();
+  });
+});
+
+describe("splitPaid", () => {
+  const internet = { ...rent, amount: 40, dueDay: 3, paid: 40 };
+  const power = { ...rent, amount: 78, dueDay: 28, paid: 20 };
+  const paidRent = { ...rent, paid: 850 };
+
+  it("keeps only what is still expected, in the household's order", () => {
+    expect(splitPaid([paidRent, power, internet], dec)).toEqual({ expected: [power], paid: [paidRent, internet] });
+  });
+
+  it("expects everything without bank data", () => {
+    expect(splitPaid([paidRent, power], null)).toEqual({ expected: [paidRent, power], paid: [] });
+    expect(splitPaid([paidRent], { ...dec, active: false }).paid).toEqual([]);
   });
 });

@@ -11,7 +11,6 @@ import { cx, focusRing, Sheet } from "@/components/ui";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
-import { GroupHeading } from "./GroupHeading";
 import { TileTrigger } from "./TileTrigger";
 
 const SECTIONS = {
@@ -134,7 +133,6 @@ export function SectionTile({
   const bookingsShown = actual !== undefined && !!tracking?.active;
   const manual = (
     <div className="mt-5">
-      {bookingsShown && <GroupHeading label="Von Hand" count={count} />}
       {carry !== null && (
         <div className="flex min-w-0 items-center gap-1">
           <span
@@ -155,6 +153,7 @@ export function SectionTile({
         monthId={monthId}
         tracking={tracking}
         savingsAccounts={savingsAccounts}
+        split={bookingsShown}
       />
     </div>
   );
