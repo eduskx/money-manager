@@ -800,8 +800,8 @@ One name per number, no spreadsheet words in the UI:
 - Start (S2, Edu's pick A): the inbox is ONE row „N Umsätze prüfen" →
   `/dashboard/umsaetze/pruefen` (the sort cards live in Umsätze only);
   „Plan und Ist" stays compact: one row per category with the `columnStatus`
-  text + bar, Rücklagen as „Ist von Plan". The household title shows avatars
-  only when the household has more than one member.
+  text + bar, Rücklagen as „Ist von Plan". The household title shows no member
+  avatars (P3: the full name needs the room; the switcher sheet keeps them).
 
 ## Farben — KEINE Farbe gehört in eine Komponente
 
@@ -851,10 +851,11 @@ kein `bg-gray-50`, kein `emerald`.
   einmal unsichtbar geworden. Nicht „aufräumen".
 - **Einstellungen (S7, Edu's pick A, 2026-12-20):** `/dashboard/profil`
   is titled „Einstellungen“ and split by `SettingsTabs` (segmented control
-  of links, `replace`, so Back leaves the page): Darstellung · Budget ·
-  Bank (only with bank sync) · Konto. `ConsentHint` stays above the tabs;
-  reminders and push link to `?tab=bank`, the Standardplan back link to
-  `?tab=budget`. New settings go into one of these tabs.
+  of links, `replace`, so Back leaves the page): Darstellung · Bank (only
+  with bank sync) · Konto. The Budget tab is gone since P3 (it only linked
+  the Monatsgrundlage, now in the Monat tab; `?tab=budget` falls back to the
+  first tab). `ConsentHint` stays above the tabs; reminders and push link to
+  `?tab=bank`. New settings go into one of these tabs.
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
   lesen dieselben Ziele aus `nav-items.tsx` (Monat · Umsätze ·
@@ -960,10 +961,22 @@ kein `bg-gray-50`, kein `emerald`.
 
 - Start and Budget are ONE tab „Monat“ at `/dashboard` (they showed the same
   number and opened the same sheets). Order: `MoneyLeftHero` (+ `HeldIncomeNote`),
-  inbox row, list card „Monat“ (`SectionTile variant="row"` for Einnahmen and
-  Rücklagen, `CarryOutRow` as a row when a next month exists), then the
-  category tiles (`SortableColumnGrid`), a Standardplan row and the delete
-  links. `BudgetBoard` renders this when the page passes `head`; without it
+  inbox row, heading „Monat“ with the **Monatsgrundlage button** right-aligned
+  (`MonthBasisButton`), Einnahmen and Rücklagen as two tiles
+  (`SectionTile variant="card"`, built like the category tiles), the tinted
+  „Geht in den ‹Monat›“ card (`CarryOutRow`) when a next month exists, then the
+  category tiles (`SortableColumnGrid`) and the delete links (P3, Edu's pick
+  A + heading from C, 2026-12-21).
+- **Monatsgrundlage** = the UI name of the template (was „Standardplan“;
+  code and route keep `template`/`/dashboard/vorlage`). The button shows icon
+  + text until it was opened once on this device (localStorage
+  `monthBasisSeen`), then only the icon: the root layout's inline script sets
+  `data-month-basis-seen` on `<html>` before paint, the button sets it after a
+  client navigation so the label collapses with a transition
+  (`month-basis-hint.ts`, Tailwind `in-data-month-basis-seen:`).
+- **Header (P3):** `AppHeader` shows the full household name (no member
+  avatars any more) and the profile avatar; a page tool (`MonthChip`) gets its
+  own full-width row below on phones („Dezember 2026“), a chip from lg. `BudgetBoard` renders this when the page passes `head`; without it
   (Standardplan) it keeps Budget variant B (`SaldoSummary` + two tiles).
   `/dashboard/budget` only redirects.
 
@@ -1008,7 +1021,7 @@ kein `bg-gray-50`, kein `emerald`.
 
 | Route | Inhalt |
 |---|---|
-| `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, list card Einnahmen/Rücklagen/„Geht in den ‹Monat›", category tiles, Standardplan row, delete month; onboarding when empty, `?y=&m=` |
+| `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, „Monat" + Monatsgrundlage button, Einnahmen/Rücklagen tiles, „Geht in den ‹Monat›" card, category tiles, delete month; onboarding when empty, `?y=&m=` |
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
@@ -1021,11 +1034,11 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/budget` | Redirect to `/dashboard` (keeps `?y=&m=`) |
 | `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler (`?zeit=wochen`, `?y=&m=`) |
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
-| `/dashboard/vorlage` | Standardplan (the template) — same layout, reached from Profil |
+| `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Name/Art/Löschen |
-| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|budget|bank|konto`, `settings-tabs.ts`): Darstellung, Standardplan, Bankverbindungen + CSV-Import, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
+| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|bank|konto`, `settings-tabs.ts`): Darstellung, Bankverbindungen + CSV-Import, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
 | `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |

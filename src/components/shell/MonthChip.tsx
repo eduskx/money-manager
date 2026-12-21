@@ -11,7 +11,9 @@ const MONTH_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "S
 const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
 
 /**
- * The month chip in the header ("Dez. 2026", prototype C). A tap opens the
+ * The month bar in the header: on phones a full-width row under the
+ * household name ("Dezember 2026", P3, Edu's pick A), from lg a chip
+ * ("Dez. 2026"). A tap on the month opens the
  * "Monat wählen" sheet: a year stepper and the month grid. Arrows on both
  * sides step one month back or ahead (review 2026-12-21: the fast way for the
  * neighbouring month, the sheet for jumps). The choice goes into
@@ -69,7 +71,7 @@ export function MonthChip({
 
   return (
     <>
-      <div className="flex shrink-0 items-center rounded-full bg-surface">
+      <div className="flex w-full items-center justify-between rounded-full bg-surface lg:w-auto">
         <StepButton label="Vorheriger Monat" onClick={() => go(prev.y, prev.m)}>
           <IconChevronLeft className="h-5 w-5" />
         </StepButton>
@@ -79,12 +81,13 @@ export function MonthChip({
           aria-haspopup="dialog"
           aria-label={`Monat: ${current}. Monat wählen`}
           className={cx(
-            "min-h-11 rounded-full px-1.5 text-callout font-semibold tabular-nums text-ink",
+            "min-h-11 min-w-0 flex-1 rounded-full px-3 text-callout font-semibold tabular-nums text-ink",
             "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken",
             focusRing,
           )}
         >
-          {MONTH_SHORT[month - 1]}. {year}
+          <span className="lg:hidden">{current}</span>
+          <span className="hidden lg:inline">{MONTH_SHORT[month - 1]}. {year}</span>
         </button>
         <StepButton label="Nächster Monat" onClick={() => go(next.y, next.m)} disabled={!hasNext}>
           <IconChevronRight className="h-5 w-5" />

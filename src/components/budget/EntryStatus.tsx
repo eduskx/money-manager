@@ -241,7 +241,7 @@ function DueSheet({
         })}
       </div>
       <p className="mx-1 mt-3 text-caption text-muted">
-        Gilt auch für den Standardplan und spätere Monate.
+        Gilt auch für die Monatsgrundlage und spätere Monate.
       </p>
       {entry.matchKey && !tracking?.active && (
         <div className="mt-3 rounded-tile bg-sunken px-3.5 py-3">
@@ -450,7 +450,7 @@ function RecurrenceSheet({
           <MatchName entry={entry} />
         </div>
       )}
-      <p className="mx-1 mt-3 text-caption text-muted">Gilt auch für den Standardplan und spätere Monate.</p>
+      <p className="mx-1 mt-3 text-caption text-muted">Gilt auch für die Monatsgrundlage und spätere Monate.</p>
 
       <Button block className="mt-4" disabled={pending} onClick={save}>
         Fertig

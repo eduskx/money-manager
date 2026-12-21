@@ -7,7 +7,7 @@ import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { IconCoin, IconShield } from "@/components/icons";
-import { cx, focusRing, Sheet } from "@/components/ui";
+import { ProgressRing, Sheet } from "@/components/ui";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
@@ -20,16 +20,9 @@ const SECTIONS = {
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" });
 
-/** A row of the Monat list card (merged tab, Edu's pick C, 2026-12-21). */
-export const ROW_CLASS = cx(
-  "-mx-2 flex min-h-16 min-w-0 items-center gap-3.5 rounded-field px-2 py-3 text-ink",
-  "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken/60",
-  focusRing,
-);
-
 /**
- * The small line of a row: with bank data whether the income is there and
- * how much of the Rücklagen went out, else the number of entries.
+ * The small line of a Monat tile: with bank data whether the income is there
+ * and how much of the Rücklagen went out, else the number of entries.
  */
 function rowDetail({
   section,
@@ -54,7 +47,8 @@ function rowDetail({
     return `${missing > 0 ? `${formatEuro(missing)} noch nicht da` : "alles da"}${withCarry}`;
   }
   if (!tracked || actual === undefined) return postenText(count);
-  return `${formatEuro(actual)} von ${formatEuro(plan)} überwiesen`;
+  const percent = plan > 0 ? ` · ${Math.round((actual / plan) * 100)} %` : "";
+  return `von ${formatEuro(plan)} überwiesen${percent}`;
 }
 
 function postenText(count: number) {
@@ -106,8 +100,8 @@ export function SectionTile({
   savingsAccounts?: SavingsAccountOption[] | null;
   /** The month's categories: a booking can move to one. */
   columns?: ColumnOption[];
-  /** "row": one line in the Monat list card (merged tab, Edu's pick C). */
-  variant?: "tile" | "row";
+  /** "card": a big tile in the Monat tab, like the category tiles (P3). */
+  variant?: "tile" | "card";
 }) {
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor, emoji } = SECTIONS[section];
@@ -130,7 +124,8 @@ export function SectionTile({
           ? `${Math.round(share)} % der Einnahmen`
           : postenText(count);
 
-  const bookingsShown = actual !== undefined && !!tracking?.active;
+  const tracked = !!tracking?.active;
+  const bookingsShown = actual !== undefined && tracked;
   const manual = (
     <div className="mt-5">
       {carry !== null && (
@@ -160,28 +155,39 @@ export function SectionTile({
 
   const label = `${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`;
   const trigger =
-    variant === "row" ? (
-      <TileTrigger
-        bare
-        anchor={anchor}
-        label={label}
-        onOpen={() => setOpen(true)}
-        className={ROW_CLASS}
-      >
-        <span
-          aria-hidden
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-[18px]"
-        >
-          {emoji}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-semibold">{title}</span>
-          <span className="block text-caption text-muted tabular-nums">
-            {rowDetail({ section, plan, actual, missing, carry, count, tracked: !!tracking?.active })}
+    variant === "card" ? (
+      <TileTrigger anchor={anchor} label={label} onOpen={() => setOpen(true)} className="min-h-40">
+        {/* Same build as a category tile (P3, Edu's pick A): Rücklagen fill a
+            ring once bank data says how much went out, Einnahmen keep a disc. */}
+        {section === "RUECKLAGE" && tracked && plan > 0 ? (
+          <span className="w-[60px]">
+            <ProgressRing
+              value={Math.min(actual ?? 0, plan)}
+              max={plan}
+              label={`${formatEuro(actual ?? 0)} von ${formatEuro(plan)} überwiesen`}
+              size={60}
+              thickness={7}
+              track="sunken"
+            >
+              <span aria-hidden className="text-[24px] leading-none">
+                {emoji}
+              </span>
+            </ProgressRing>
           </span>
+        ) : (
+          <span
+            aria-hidden
+            className="grid h-[60px] w-[60px] place-items-center rounded-full bg-sunken text-[26px]"
+          >
+            {emoji}
+          </span>
+        )}
+        <span className="mt-3.5 text-[15px] font-bold leading-snug">{title}</span>
+        <span className="mt-0.5 text-[19px] font-extrabold tabular-nums">
+          {formatEuro(section === "INCOME" ? (actual ?? plan) : tracked ? (actual ?? 0) : plan)}
         </span>
-        <span className="shrink-0 text-body font-bold tabular-nums">
-          {formatEuro(section === "INCOME" ? (actual ?? plan) : plan)}
+        <span className="text-[13px] text-muted tabular-nums">
+          {rowDetail({ section, plan, actual, missing, carry, count, tracked })}
         </span>
       </TileTrigger>
     ) : (

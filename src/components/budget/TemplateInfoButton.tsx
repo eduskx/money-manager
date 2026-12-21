@@ -17,7 +17,7 @@ export function TemplateInfoButton({ children }: { children: ReactNode }) {
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label="Wie funktioniert der Standardplan?"
+        aria-label="Wie funktioniert die Monatsgrundlage?"
         onClick={() => setOpen(true)}
         className={cx(
           "grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted",
@@ -30,7 +30,7 @@ export function TemplateInfoButton({ children }: { children: ReactNode }) {
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title="So funktioniert der Standardplan"
+        title="So funktioniert die Monatsgrundlage"
       >
         <div className="mx-1 space-y-3 text-body text-muted">{children}</div>
       </Sheet>

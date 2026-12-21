@@ -39,17 +39,17 @@ export default async function VorlagePage() {
   return (
     <div className="mx-auto w-full max-w-[1600px]">
         <SubPageHeader
-          backHref="/dashboard/profil?tab=budget"
-          backLabel="Einstellungen"
-          title="Standardplan"
+          backHref="/dashboard"
+          backLabel="Monat"
+          title="Monatsgrundlage"
           subtitle="Für den ersten Monat und Neustarts"
           action={
             <TemplateInfoButton>
               <p>
                 Ein neuer Monat übernimmt normalerweise den Plan des Vormonats.
-                Den Standardplan nimmst du, wenn es keinen Vormonat gibt oder
+                Die Monatsgrundlage nimmst du, wenn es keinen Vormonat gibt oder
                 du bei einem leeren Monat{" "}
-                <strong className="text-ink">„Lieber mit dem Standardplan starten“</strong>{" "}
+                <strong className="text-ink">„Lieber mit der Monatsgrundlage starten“</strong>{" "}
                 wählst. Bestehende Monate bleiben unberührt: Änderungen hier
                 wirken nicht rückwirkend.
               </p>
@@ -70,8 +70,8 @@ export default async function VorlagePage() {
                 </p>
               )}
               <p>
-                <strong className="text-ink">Standardplan leeren</strong> löscht alle
-                Einträge und Kategorien des Standardplans. Bestehende Monate
+                <strong className="text-ink">Monatsgrundlage leeren</strong> löscht alle
+                Einträge und Kategorien der Monatsgrundlage. Bestehende Monate
                 bleiben auch dabei unberührt.
               </p>
             </TemplateInfoButton>
@@ -83,10 +83,10 @@ export default async function VorlagePage() {
           <CarryOverSwitch enabled={household.carryOver} />
           <form action={clearTemplate}>
             <ConfirmSubmit
-              message="Standardplan wirklich leeren? Alle Einträge UND alle Kategorien des Standardplans werden gelöscht. Bestehende Monate bleiben unberührt."
+              message="Monatsgrundlage wirklich leeren? Alle Einträge UND alle Kategorien der Monatsgrundlage werden gelöscht. Bestehende Monate bleiben unberührt."
               className="inline-flex min-h-11 items-center rounded-full border border-red-300 px-3.5 text-callout font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
             >
-              Standardplan leeren
+              Monatsgrundlage leeren
             </ConfirmSubmit>
           </form>
         </div>

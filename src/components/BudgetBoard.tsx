@@ -15,6 +15,7 @@ import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { SortableColumnGrid } from "@/components/budget/SortableColumnGrid";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
 import { CarryOutRow, type CarryOut } from "@/components/budget/CarryOutRow";
+import { MonthBasisButton } from "@/components/budget/MonthBasisButton";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
 import { tileHeading } from "@/components/styles";
@@ -23,9 +24,10 @@ import { tileHeading } from "@/components/styles";
  * A month or the template, one board for both.
  *
  * Real months live in the Monat tab (Start and Budget merged, Edu's pick C,
- * 2026-12-21): the page passes its hero as `head`, then one list card
- * "Monat" (Einnahmen, Rücklagen, "Geht in den ‹Monat›"), then the
- * categories as ring tiles. The template keeps Budget variant B: a slim
+ * 2026-12-21): the page passes its hero as `head`, then the section
+ * "Monat" (Monatsgrundlage button beside the heading, Einnahmen and
+ * Rücklagen as two tiles, the "Geht in den ‹Monat›" card; P3, Edu's pick A),
+ * then the categories as ring tiles. The template keeps Budget variant B: a slim
  * Saldo with a split bar and Einnahmen/Rücklagen as two tiles. Every row and
  * tile opens a sheet with its entries.
  *
@@ -87,7 +89,7 @@ export function BudgetBoard({
   const share =
     totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
-  const income = (variant: "tile" | "row") => (
+  const income = (variant: "tile" | "card") => (
     <SectionTile
       variant={variant}
       section="INCOME"
@@ -103,7 +105,7 @@ export function BudgetBoard({
       columns={columnOptions}
     />
   );
-  const reserves = (variant: "tile" | "row") => (
+  const reserves = (variant: "tile" | "card") => (
     <SectionTile
       variant={variant}
       section="RUECKLAGE"
@@ -124,18 +126,19 @@ export function BudgetBoard({
         <>
           <div className="min-w-0">{head}</div>
           <section aria-labelledby="monat-heading" className="min-w-0">
-            <h2 id="monat-heading" className={`mx-1 mb-3 ${tileHeading}`}>
-              Monat
-            </h2>
-            <ul className="rounded-[28px] bg-surface px-5 py-1.5">
-              <li>{income("row")}</li>
-              <li className="border-t border-line">{reserves("row")}</li>
-              {carryOut && (
-                <li className="border-t border-line">
-                  <CarryOutRow carryOut={carryOut} />
-                </li>
-              )}
-            </ul>
+            {/* The Monatsgrundlage sits right beside the heading (P3, Edu
+                2026-12-21): high enough to be found on a new account. */}
+            <div className="mx-1 mb-3 flex items-center justify-between gap-3">
+              <h2 id="monat-heading" className={tileHeading}>
+                Monat
+              </h2>
+              <MonthBasisButton />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {income("card")}
+              {reserves("card")}
+            </div>
+            {carryOut && <CarryOutRow carryOut={carryOut} />}
           </section>
         </>
       ) : (

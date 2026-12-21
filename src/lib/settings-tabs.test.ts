@@ -4,8 +4,8 @@ import { parseSettingsTab, settingsHref, visibleSettingsTabs } from "./settings-
 
 describe("settings tabs", () => {
   it("hides the bank tab while bank sync is off", () => {
-    expect(visibleSettingsTabs(false)).toEqual(["darstellung", "budget", "konto"]);
-    expect(visibleSettingsTabs(true)).toEqual(["darstellung", "budget", "bank", "konto"]);
+    expect(visibleSettingsTabs(false)).toEqual(["darstellung", "konto"]);
+    expect(visibleSettingsTabs(true)).toEqual(["darstellung", "bank", "konto"]);
   });
 
   it("falls back to the first tab for missing, unknown or hidden values", () => {
@@ -13,11 +13,13 @@ describe("settings tabs", () => {
     expect(parseSettingsTab("foo", true)).toBe("darstellung");
     expect(parseSettingsTab("bank", false)).toBe("darstellung");
     expect(parseSettingsTab("bank", true)).toBe("bank");
-    expect(parseSettingsTab(["konto", "budget"], false)).toBe("konto");
+    expect(parseSettingsTab(["konto", "bank"], false)).toBe("konto");
+    // The Budget tab is gone (P3): old links land on the first tab.
+    expect(parseSettingsTab("budget", true)).toBe("darstellung");
   });
 
   it("keeps the default tab's URL clean", () => {
     expect(settingsHref("darstellung")).toBe("/dashboard/profil");
-    expect(settingsHref("budget")).toBe("/dashboard/profil?tab=budget");
+    expect(settingsHref("konto")).toBe("/dashboard/profil?tab=konto");
   });
 });
