@@ -5,7 +5,8 @@
 import type { CategoryRule } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { monthChoices, type BookingDetail } from "@/lib/booking-detail";
+import { guessRate, monthChoices, repeatOf, type BookingDetail } from "@/lib/booking-detail";
+import { keepLinkedBookings } from "@/lib/entry-delete";
 import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
 import { loadMerchantNames, loadMerchants } from "@/lib/merchant-names";
 import { bookingMonth } from "@/lib/salary-month";
@@ -62,7 +63,18 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
       source: true,
       splitFromId: true,
       month: { select: { year: true, month: true } },
-      entry: { select: { label: true } },
+      entry: {
+        select: {
+          label: true,
+          section: true,
+          dueDay: true,
+          repeatMonths: true,
+          dueMonth: true,
+          installmentCount: true,
+          installmentFromYear: true,
+          installmentFromMonth: true,
+        },
+      },
     },
   });
   if (!t) return null;
@@ -74,7 +86,9 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
   const key = merchantKey(t.counterparty, t.purpose);
   const nameKey = merchantNameKey(t.counterparty, t.purpose);
 
-  const [names, merchants, rule, months] = await Promise.all([
+  const canRepeat = Number(t.amount) < 0 && t.currency === "EUR" && !t.ignored && (!t.section || t.section === "EXPENSE");
+
+  const [names, merchants, rule, months, charges] = await Promise.all([
     loadMerchantNames(householdId),
     nameKey ? loadMerchants(householdId) : [],
     key ? prisma.categoryRule.findUnique({ where: { householdId_key: { householdId, key } } }) : null,
@@ -90,6 +104,7 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
       },
       orderBy: [{ year: "asc" }, { month: "asc" }],
     }),
+    canRepeat && nameKey ? loadEarlierCharges(householdId, nameKey, t.bookingDate) : [],
   ]);
 
   const place = placeOf(t);
@@ -123,9 +138,85 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
     canLearn: key !== null && t.splitFromId === null,
     always: rule !== null && ruleMatches(rule, t),
     entryLabel: t.entry?.label.trim() || null,
+    repeat: t.entry?.section === "EXPENSE" ? repeatOf(t.entry) : null,
+    canRepeat,
+    rateHint: guessRate(
+      {
+        month: counts,
+        cents: Math.round(Math.abs(Number(t.amount)) * 100),
+        date: t.bookingDate.toISOString().slice(0, 10),
+        text: [t.purpose, t.counterparty].filter(Boolean).join(" "),
+      },
+      charges,
+    ),
     merchantPage: page ? { key: page.key, count: page.count } : null,
     part: t.splitFromId !== null,
   };
+}
+
+/** What the merchant charged before this day, up to ten years back (the longest installment plan). */
+async function loadEarlierCharges(householdId: string, nameKey: string, before: Date) {
+  const rows = await prisma.transaction.findMany({
+    where: {
+      householdId,
+      currency: "EUR",
+      amount: { lt: 0 },
+      bookingDate: { lt: before },
+      matchedToId: null,
+      splitFromId: null,
+      OR: [{ ignored: false }, { autoReason: "BEFORE_PLAN" }],
+    },
+    select: { counterparty: true, purpose: true, bookingDate: true, amount: true },
+  });
+  return rows
+    .filter((r) => merchantNameKey(r.counterparty, r.purpose) === nameKey)
+    .map((r) => ({ month: bookingMonth(r.bookingDate), cents: Math.round(-Number(r.amount) * 100) }));
+}
+
+/**
+ * "Wiederholt sich: Nein": removes the plan entry the booking pays from its
+ * month, every later month and the Monatsgrundlage (same name, same
+ * category). Bookings stay where they are.
+ */
+export async function stopRepeating(householdId: string, id: string): Promise<boolean> {
+  return prisma.$transaction(async (db) => {
+    const t = await db.transaction.findFirst({
+      where: { id, householdId, entry: { section: "EXPENSE" } },
+      select: {
+        entry: {
+          select: {
+            id: true,
+            label: true,
+            column: { select: { name: true, fixed: true } },
+            month: { select: { year: true, month: true } },
+          },
+        },
+      },
+    });
+    const entry = t?.entry;
+    if (!entry?.column || entry.month.year === null || entry.month.month === null) return false;
+    const { year, month } = entry.month;
+    const entries = await db.entry.findMany({
+      where: {
+        section: "EXPENSE",
+        month: { householdId },
+        OR: [
+          { id: entry.id },
+          {
+            label: { equals: entry.label, mode: "insensitive" },
+            column: entry.column.fixed ? { fixed: true } : { name: { equals: entry.column.name, mode: "insensitive" } },
+            month: { OR: [{ isTemplate: true }, { year: { gt: year } }, { year, month: { gt: month } }] },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    const ids = entries.map((e) => e.id);
+    await keepLinkedBookings(db, householdId, ids);
+    await db.entry.deleteMany({ where: { id: { in: ids } } });
+    await linkEntries(db, householdId);
+    return true;
+  });
 }
 
 /**

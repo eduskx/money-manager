@@ -144,8 +144,20 @@ export function BudgetBoard({
               {income("card")}
               {reserves("card")}
             </div>
-            {installments && tracking && installments.items.length > 0 && (
-              <InstallmentsRow overview={installments} monthName={LONG_MONTHS[tracking.month.month - 1]} />
+            {installments && tracking && (
+              <InstallmentsRow
+                overview={installments}
+                monthId={monthId}
+                monthName={LONG_MONTHS[tracking.month.month - 1]}
+                hasBookings={tracking.active}
+                columns={view.columns.map(({ id, name, emoji, fixed, budgetLimit }) => ({
+                  id,
+                  name,
+                  emoji,
+                  fixed,
+                  budgetLimit,
+                }))}
+              />
             )}
             {carryOut && <CarryOutRow carryOut={carryOut} />}
           </section>

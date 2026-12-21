@@ -41,3 +41,7 @@ export async function forgetBookingRule(id: string): Promise<boolean> {
 export async function deleteManualBooking(id: string): Promise<boolean> {
   return write(id, db.deleteManualBooking);
 }
+
+export async function stopRepeating(id: string): Promise<boolean> {
+  return write(id, db.stopRepeating);
+}

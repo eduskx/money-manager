@@ -17,19 +17,21 @@ import {
   isMonthly,
   LONG_MONTHS,
   REPEAT_LABEL,
+  repeatBadge,
   REPEAT_OPTIONS,
   SHORT_MONTHS,
   type RepeatMonths,
 } from "@/lib/recurrence";
 import {
+  installmentLabel,
   installmentSpan,
   isInstallment,
   MAX_INSTALLMENTS,
   MIN_INSTALLMENTS,
   normalizeInstallment,
 } from "@/lib/installments";
-import { IconCalendar, IconCheck } from "@/components/icons";
-import { Button, cx, focusRing, Sheet } from "@/components/ui";
+import { IconCalendar, IconCheck, IconRefresh } from "@/components/icons";
+import { Button, cx, focusRing, Sheet, Stepper } from "@/components/ui";
 
 import { EntryLinkSection } from "./EntryLink";
 
@@ -393,38 +395,20 @@ function RecurrenceSheet({
 
       {rate && (
         <>
-          <p className="mx-1 mt-4 text-callout font-semibold text-muted" id="rate-count-label">
-            Wie viele Raten?
-          </p>
-          <div
-            role="group"
-            aria-labelledby="rate-count-label"
-            className="mt-2 flex items-center justify-between rounded-tile bg-sunken p-1.5"
-          >
-            <StepButton
-              label="Eine Rate weniger"
-              disabled={count <= MIN_INSTALLMENTS}
-              onClick={() => setCount((n) => Math.max(MIN_INSTALLMENTS, n - 1))}
-            >
-              −
-            </StepButton>
-            <output aria-live="polite" className="text-headline font-extrabold tabular-nums">
-              {count}
-            </output>
-            <StepButton
-              label="Eine Rate mehr"
-              disabled={count >= MAX_INSTALLMENTS}
-              onClick={() => setCount((n) => Math.min(MAX_INSTALLMENTS, n + 1))}
-            >
-              +
-            </StepButton>
+          <div className="mt-4">
+            <Stepper
+              label="Wie viele Raten insgesamt?"
+              value={count}
+              min={MIN_INSTALLMENTS}
+              max={MAX_INSTALLMENTS}
+              onChange={setCount}
+            />
           </div>
 
           <p className="mx-1 mt-4 text-callout font-semibold text-muted">Erste Rate</p>
           <div className="mt-1 flex items-center justify-center gap-2">
             <StepButton
               label="Jahr zurück"
-              small
               onClick={() => setFrom((f) => ({ ...f, year: f.year - 1 }))}
             >
               ‹
@@ -432,7 +416,6 @@ function RecurrenceSheet({
             <span className="min-w-14 text-center text-callout font-semibold tabular-nums">{from.year}</span>
             <StepButton
               label="Jahr vor"
-              small
               onClick={() => setFrom((f) => ({ ...f, year: f.year + 1 }))}
             >
               ›
@@ -574,25 +557,19 @@ function RecurrenceSheet({
 function StepButton({
   label,
   onClick,
-  disabled = false,
-  small = false,
   children,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
-  small?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      disabled={disabled}
       onClick={onClick}
       className={cx(
-        "grid h-11 w-11 place-items-center rounded-field font-bold disabled:opacity-40",
-        small ? "text-section text-muted hover:bg-sunken" : "bg-surface text-headline text-ink",
+        "grid h-11 w-11 place-items-center rounded-field text-section font-bold text-muted hover:bg-sunken",
         focusRing,
       )}
     >
@@ -601,7 +578,10 @@ function StepButton({
   );
 }
 
-/** The short line under the name: "bezahlt", "fällig am 20. · überfällig" … */
+/**
+ * The line under the name: "bezahlt", "fällig am 20. · überfällig" …, and for
+ * fixed amounts the rhythm as a button ("jeden Monat", "Rate 5 von 10"; T2).
+ */
 export function EntryStatusText({
   entry,
   tracking,
@@ -613,8 +593,25 @@ export function EntryStatusText({
 }) {
   const [open, setOpen] = useState(false);
   const view = entryStatusView(entry, tracking);
+  const rhythm = (tracking && installmentLabel(entry, tracking.month)) ?? repeatBadge(entry) ?? "jeden Monat";
   return (
     <>
+      {recurring && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={`${entry.label} wiederholt sich: ${rhythm}. Ändern`}
+          className={cx(
+            // 32 px pill, the pseudo element makes the touch target 44 px high.
+            "relative inline-flex min-h-8 items-center gap-1 rounded-full bg-accent/12 px-3 text-caption font-semibold text-accent",
+            "after:absolute after:-inset-1.5 after:content-['']",
+            focusRing,
+          )}
+        >
+          <IconRefresh className="h-3.5 w-3.5" />
+          {rhythm}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setOpen(true)}

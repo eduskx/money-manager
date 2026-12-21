@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import {
   KIND_LABEL,
   kindOf,
   placeInMonth,
+  repeatText,
   sameMonth,
   type BookingDetail,
   type DetailColumn,
@@ -18,9 +19,11 @@ import { renameTransaction, takeOutTransaction } from "@/lib/category-transactio
 import { assignTransaction } from "@/lib/transaction-actions";
 import type { ManualChoice } from "@/lib/transactions";
 import { categoryIcon } from "@/components/budget/column-status";
-import { IconCheck, IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
 
+import { BookingRepeat } from "./BookingRepeat";
+import { Group, OptionRow, rowClass, SettingRow } from "./BookingRows";
 import { ASSIGN_FAILED, formatDay, formatMonth, formatSigned, SOURCE_LABEL } from "./labels";
 import { merchantHref } from "./MerchantList";
 
@@ -31,10 +34,11 @@ export type BookingHead = {
   /** Signed: negative = money out. */
   amount: number;
   currency: string;
-  date: string;
+  /** `YYYY-MM-DD`; left out when the opener does not know it. */
+  date?: string;
 };
 
-type Step = "overview" | "kind" | "column" | "month" | "title";
+type Step = "overview" | "kind" | "column" | "month" | "title" | "repeat";
 
 /** What an open booking is assigned with; `columns` names the category in the toast. */
 type PlaceOptions = { month: YearMonth; learn: boolean; columns: DetailColumn[] | null };
@@ -53,6 +57,7 @@ const GONE = "Das hat nicht geklappt. Lade die Seite neu und versuch es noch ein
 export function BookingSheet({
   head,
   open,
+  asRate = false,
   busy: parentBusy,
   onClose,
   onPlace,
@@ -63,6 +68,8 @@ export function BookingSheet({
   head: BookingHead;
   /** Still in "Zu prüfen". */
   open: boolean;
+  /** Opens at "Wiederholt sich" with "Als Rate" chosen. */
+  asRate?: boolean;
   busy: boolean;
   onClose: () => void;
   onPlace: (choice: ManualChoice, options: PlaceOptions) => void;
@@ -73,7 +80,9 @@ export function BookingSheet({
   onDone: (message: string) => void;
 }) {
   const [detail, setDetail] = useState<BookingDetail | null>(null);
-  const [step, setStep] = useState<Step>(open ? (head.amount > 0 ? "kind" : "column") : "overview");
+  const [step, setStep] = useState<Step>(
+    asRate ? "repeat" : open ? (head.amount > 0 ? "kind" : "column") : "overview",
+  );
   // Picked under "Zählt für" but not saved yet: the category comes next.
   const [pickedMonth, setPickedMonth] = useState<YearMonth | null>(null);
   // An open booking teaches the rule by default, like the inbox buttons do.
@@ -186,6 +195,7 @@ export function BookingSheet({
 
   const merchant = detail?.merchant ?? head.title;
   const title = detail?.customTitle ?? merchant;
+  const date = detail?.date ?? head.date;
 
   return (
     <Sheet open onClose={onClose} title={title} hideTitle>
@@ -198,7 +208,7 @@ export function BookingSheet({
             <p className="line-clamp-2 text-xl font-extrabold break-words">{title}</p>
             <p className="text-caption text-muted">
               {detail?.customTitle ? `${merchant} · ` : ""}
-              {formatDay(head.date)} {head.date.slice(0, 4)}
+              {date && `${formatDay(date)} ${date.slice(0, 4)}`}
               {detail ? ` · ${SOURCE_LABEL[detail.source]}` : ""}
             </p>
           </div>
@@ -273,6 +283,16 @@ export function BookingSheet({
             />
           ))}
         </Group>
+      ) : step === "repeat" ? (
+        <BookingRepeat
+          detail={detail}
+          startWithRate={asRate}
+          onSaved={(message) => {
+            // From the inbox or the Raten sheet the job is done; else back to the details.
+            if (open || asRate) return onDone(message);
+            save(async () => null);
+          }}
+        />
       ) : step === "title" ? (
         <TitleForm
           detail={detail}
@@ -306,6 +326,18 @@ export function BookingSheet({
               </div>
             )}
           </Group>
+
+          {detail.canRepeat && (
+            <Group accent>
+              <SettingRow
+                label="Wiederholt sich"
+                value={repeatText(detail.repeat, detail.month)}
+                accent
+                busy={busy}
+                onClick={() => go("repeat")}
+              />
+            </Group>
+          )}
 
           <Group>
             <SettingRow
@@ -403,70 +435,8 @@ const STEP_TITLE: Record<Exclude<Step, "overview">, string> = {
   column: "Kategorie",
   month: "Zählt für",
   title: "Eigener Titel",
+  repeat: "Wiederholt sich",
 };
-
-const rowClass = "flex min-h-14 w-full min-w-0 items-center gap-3 rounded-field px-4 py-2";
-
-function Group({ children }: { children: ReactNode }) {
-  return <div className="mt-3 divide-y divide-line rounded-card bg-sunken">{children}</div>;
-}
-
-/** Name left, current value right; opens its choice. */
-function SettingRow({
-  label,
-  value,
-  busy,
-  onClick,
-}: {
-  label: string;
-  value?: string;
-  busy: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" disabled={busy} onClick={onClick} className={cx(rowClass, "text-left", focusRing)}>
-      <span className="shrink-0 text-body font-semibold">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-right text-body text-muted">{value}</span>
-      <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
-    </button>
-  );
-}
-
-function OptionRow({
-  icon,
-  label,
-  selected,
-  more = false,
-  busy,
-  onClick,
-}: {
-  icon?: string;
-  label: string;
-  selected: boolean;
-  /** Another choice follows. */
-  more?: boolean;
-  busy: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={busy}
-      onClick={onClick}
-      className={cx(rowClass, "text-left", focusRing)}
-    >
-      {icon && (
-        <span aria-hidden className="w-6 shrink-0 text-center text-lg">
-          {icon}
-        </span>
-      )}
-      <span className="min-w-0 flex-1 truncate text-body font-semibold">{label}</span>
-      {selected && <IconCheck className="h-5 w-5 shrink-0 text-accent [stroke-width:2.6]" />}
-      {more && <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />}
-    </button>
-  );
-}
 
 function StepHead({ title, subtitle, onBack }: { title: string; subtitle: string; onBack: () => void }) {
   const ref = useRef<HTMLHeadingElement>(null);

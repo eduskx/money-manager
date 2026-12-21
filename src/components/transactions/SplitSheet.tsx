@@ -14,7 +14,7 @@ export type SplitSheetTarget = {
   title: string;
   amount: number;
   currency: string;
-  date: string;
+  date?: string;
   /** Month the parts go into (the list's month). */
   year: number;
   month: number;
@@ -146,7 +146,7 @@ function SplitForm({
   return (
     <>
       <p className="mx-1 -mt-1 text-caption text-muted tabular-nums">
-        {t.title} · {formatSigned(t.amount, t.currency)} · {formatDay(t.date)}
+        {t.title} · {formatSigned(t.amount, t.currency)}{t.date && ` · ${formatDay(t.date)}`}
       </p>
 
       <ul className="mt-4 space-y-2.5">
