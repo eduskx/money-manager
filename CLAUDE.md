@@ -213,7 +213,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   RECEIVING month replaces the computed carry in `computeChain` (only where
   a carry exists: not the first month, not the start month, not with
   carry-over off); `carryComputed` keeps the computed value. UI:
-  `CarryOutRow` under the Budget head („Geht in den ‹Monat›", sheet with
+  `CarryOutRow` under the Budget head (tinted card „Geht in den ‹Monat›" +
+  „Anpassen" pill since S2, sheet with
   „Laut App berechnet", Korrektur, „Berechnung verwenden"), action
   `setCarryOverride`. The next month's carry row reads „(von Hand)".
   Tiles and „Übrig" of the month itself don't change.
@@ -749,10 +750,14 @@ so CSV import and bank sync both get it.
   „Rückgängig". Viewers (disabled fieldset) can't lift a tile.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
   Konto", „Neuer Block"), benannt wird danach per Tippen auf den Namen. Kein Namensfeld vorab.
-- **Neuer Eintrag** (`AddEntry`, Edu's pick A 2026-12-18): two visible
-  fields „Name" + „Betrag", no plus button; the round check appears only
-  once both are filled (`isNewEntryReady` in `new-entry.ts`), Enter saves or
-  jumps to the empty field.
+- **Neuer Eintrag** (`AddEntry`): a small „+ Eintrag" button (S2,
+  2026-12-21) opens two fields „Name" + „0,00 €" (Edu's pick A 2026-12-18);
+  the round check appears only once both are filled (`isNewEntryReady` in
+  `new-entry.ts`), Enter saves or jumps to the empty field.
+- **Sheet order (S2):** with bank data every budget sheet lists the bookings
+  first („Umsätze im ‹Monat›"), then the typed entries under „Von Hand"
+  (carry row included), then „Umsatz zuweisen" (`CategoryBookings` takes the
+  entries as `children`). Without bank data / in the Vorlage only the entries.
 - **Nichts klappt mehr:** Budget und Sparkonten bestehen aus Kacheln mit
   Sheets. Der frühere Klapp-Hook `useCollapse` (localStorage `collapse:…`) ist
   seit Session 7 entfernt; alte Schlüssel im Browser sind harmlos.
@@ -772,8 +777,12 @@ One name per number, no spreadsheet words in the UI:
   „frei verfügbar").
 - Expense columns are **„Kategorien"** in the UI (code keeps `ExpenseColumn`),
   entries are **„Einträge"** (never „Posten").
-- Category tiles (Edu's pick A) lead with **„x € frei" / „x € drüber"**,
-  „spent von plan" small underneath. The Einnahmen tile leads with the
+- Category tiles (S2, Edu's pick 2026-12-21, replaced „x € frei") show the
+  emoji inside the ring (`categoryIcon`), lead with what was spent, then
+  „ausgegeben von y · x %" (Fixkosten: „von y abgebucht · x %"); over a set
+  amount an amber pill „+x € drüber" (no percent then). Without an amount
+  (empty Richtwert) only „x € ausgegeben": no ring, no percent, no warning
+  (`columnStatus`). The Einnahmen tile leads with the
   income that counts (planned income before it arrives, see Budget-Kopf),
   „x € noch nicht da" or „von Plan" small; the Rücklagen tile leads with the
   actual amount, „von Plan" small. The Vorlage shows plan + share of income.
