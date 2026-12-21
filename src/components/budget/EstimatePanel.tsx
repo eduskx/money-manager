@@ -10,20 +10,13 @@ import {
 
 import { setColumnLimit } from "@/lib/actions";
 import { daysInMonth, daysLeftOf, expectedSpend } from "@/lib/estimate";
-import {
-  loadColumnInsights,
-  type ColumnInsights,
-} from "@/lib/estimate-actions";
+import { loadColumnInsights } from "@/lib/estimate-actions";
+import type { WeeklyHistory } from "@/lib/estimate";
 import type { EntryTracking } from "@/lib/entry-pill";
 import { formatAmountInput, formatEuro, formatEuroWhole } from "@/lib/format";
 import { cx, focusRing } from "@/components/ui";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
-const shortDate = new Intl.DateTimeFormat("de-DE", {
-  day: "numeric",
-  month: "numeric",
-  timeZone: "UTC",
-});
 
 /** Pause after the last keystroke before the Richtwert is saved. */
 const SAVE_DELAY_MS = 700;
@@ -37,8 +30,9 @@ function send(fields: Record<string, string>) {
 /**
  * The Richtwert of a category (sheet mode "Richtwert"): about X € per week
  * or per month, optionally following the last weeks' average. Below it
- * what the running month is expected to cost, the last weeks as bars and
- * the merchants the category is recognized by.
+ * what the running month is expected to cost. Week bars and the
+ * "Erkannt an" merchants were removed (P4, Edu 2026-12-21): Verlauf shows
+ * the history, the merchant page the rules.
  */
 export function EstimatePanel({
   column,
@@ -61,7 +55,7 @@ export function EstimatePanel({
   const amount = weekly ? column.estimateWeekly : column.budgetLimit;
   const stored = amount === null ? "" : formatAmountInput(amount);
   const [value, setValue] = useState(stored);
-  const [insights, setInsights] = useState<ColumnInsights | null>(null);
+  const [insights, setInsights] = useState<WeeklyHistory | null>(null);
   const [, startTransition] = useTransition();
 
   // A new stored value (auto adjust, period switch) replaces the field.
@@ -141,21 +135,6 @@ export function EstimatePanel({
           daysLeft,
         })
       : null;
-  const weekTarget =
-    column.estimateWeekly ??
-    (column.budgetLimit !== null && month
-      ? (column.budgetLimit * 7) / daysInMonth(month.year, month.month)
-      : null);
-  // 15 % headroom, so the dashed Richtwert line stays visible above the bars.
-  const max =
-    1.15 *
-    Math.max(
-      ...(insights?.weeks.map((w) => w.total) ?? []),
-      insights?.current.total ?? 0,
-      weekTarget ?? 0,
-      1,
-    );
-
   return (
     <div className="mt-3 flex flex-col gap-4">
       <label className="flex items-center justify-between gap-2 rounded-tile bg-sunken px-3 py-3">
@@ -279,74 +258,6 @@ export function EstimatePanel({
         </p>
       )}
 
-      {insights && insights.weeks.length > 0 && (
-        <div>
-          <h3 className="mx-1 text-caption font-bold tracking-[0.1em] text-muted uppercase">
-            Letzte Wochen
-          </h3>
-          <ul
-            className="mt-2 flex items-end gap-1.5"
-            aria-label="Ausgaben der letzten Wochen"
-          >
-            {[
-              ...insights.weeks.slice(-5),
-              { ...insights.current, running: true },
-            ].map((w) => (
-              <li
-                key={w.start}
-                className="flex min-w-0 flex-1 flex-col items-center gap-1 text-micro text-muted"
-              >
-                <span
-                  aria-hidden
-                  className="relative block h-14 w-full overflow-hidden rounded-[6px] bg-sunken"
-                >
-                  {weekTarget !== null && (
-                    <span
-                      className="absolute right-0 left-0 border-t-2 border-dashed border-ink/40"
-                      style={{
-                        bottom: `${Math.min((weekTarget / max) * 100, 100)}%`,
-                      }}
-                    />
-                  )}
-                  <span
-                    className={cx(
-                      "absolute right-0 bottom-0 left-0 rounded-[6px] bg-accent",
-                      "running" in w && "opacity-50",
-                    )}
-                    style={{
-                      height: `${Math.max(Math.min((w.total / max) * 100, 100), 0)}%`,
-                    }}
-                  />
-                </span>
-                <span>
-                  {"running" in w
-                    ? "jetzt"
-                    : `ab ${shortDate.format(new Date(`${w.start}T00:00:00Z`))}`}
-                </span>
-                <b className="text-ink tabular-nums">{Math.round(w.total)} €</b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {insights && insights.merchants.length > 0 && (
-        <div>
-          <h3 className="mx-1 text-caption font-bold tracking-[0.1em] text-muted uppercase">
-            Erkannt an
-          </h3>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {insights.merchants.map((m) => (
-              <li
-                key={m}
-                className="max-w-full truncate rounded-field bg-sunken px-2.5 py-1.5 text-caption font-semibold"
-              >
-                {m}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }
