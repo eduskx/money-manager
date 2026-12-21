@@ -238,7 +238,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   2026-12-17). An empty month shows `EmptyMonthTile`: "Plan von ‹Vormonat›
   übernehmen" (`createMonth`, source = latest EARLIER month, gaps skipped,
   `findPlanSource`), the **Standardplan** (= the template month, UI name,
-  route still `/dashboard/vorlage`, linked from Profil > Budget) only when
+  UI name „Monatsgrundlage“ since P3, route still `/dashboard/vorlage`, linked from the Monat tab) only when
   there is no earlier month or when chosen ("Lieber mit dem Standardplan
   starten"). `buildCopy` maps columns by `position` and copies limits, due
   days and match keys. Copies are independent, nothing syncs back.
@@ -859,7 +859,7 @@ kein `bg-gray-50`, kein `emerald`.
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
   lesen dieselben Ziele aus `nav-items.tsx` (Monat · Umsätze ·
-  Verlauf · Sparen; Start and Budget merged, see "Monat tab"; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
+  Verlauf · Sparen; Start and Budget merged, see "Monat tab"; the Monatsgrundlage is a button in the Monat tab). Jede Seite rendert ihren Kopf selbst:
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
@@ -976,9 +976,10 @@ kein `bg-gray-50`, kein `emerald`.
   (`month-basis-hint.ts`, Tailwind `in-data-month-basis-seen:`).
 - **Header (P3):** `AppHeader` shows the full household name (no member
   avatars any more) and the profile avatar; a page tool (`MonthChip`) gets its
-  own full-width row below on phones („Dezember 2026“), a chip from lg. `BudgetBoard` renders this when the page passes `head`; without it
-  (Standardplan) it keeps Budget variant B (`SaldoSummary` + two tiles).
-  `/dashboard/budget` only redirects.
+  own full-width row below on phones („Dezember 2026“), a chip from lg.
+- `BudgetBoard` renders the Monat layout when the page passes `head`;
+  without it (Monatsgrundlage) it keeps Budget variant B (`SaldoSummary` +
+  two tiles). `/dashboard/budget` only redirects.
 
 ## Design-System (Prototyp Richtung C · Fokus)
 
