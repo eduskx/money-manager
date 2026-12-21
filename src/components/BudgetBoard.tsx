@@ -17,6 +17,9 @@ import { SaldoSummary } from "@/components/budget/SaldoSummary";
 import { CarryOutRow, type CarryOut } from "@/components/budget/CarryOutRow";
 import { MonthBasisButton } from "@/components/budget/MonthBasisButton";
 import { SectionTile } from "@/components/budget/SectionTile";
+import { InstallmentsRow } from "@/components/budget/InstallmentsRow";
+import { installmentOverview } from "@/lib/installments";
+import { LONG_MONTHS } from "@/lib/recurrence";
 import { budgetSummary } from "@/components/budget/budget-summary";
 import { tileHeading } from "@/components/styles";
 
@@ -26,7 +29,8 @@ import { tileHeading } from "@/components/styles";
  * Real months live in the Monat tab (Start and Budget merged, Edu's pick C,
  * 2026-12-21): the page passes its hero as `head`, then the section
  * "Monat" (Monatsgrundlage button beside the heading, Einnahmen and
- * Rücklagen as two tiles, the "Geht in den ‹Monat›" card; P3, Edu's pick A),
+ * Rücklagen as two tiles, the running installments (P7), the "Geht in den
+ * ‹Monat›" card; P3, Edu's pick A),
  * then the categories as ring tiles. The template keeps Budget variant B: a slim
  * Saldo with a split bar and Einnahmen/Rücklagen as two tiles. Every row and
  * tile opens a sheet with its entries.
@@ -86,6 +90,8 @@ export function BudgetBoard({
     view.income,
     columns,
   );
+  // Running installments of this month (P7): one row under the two tiles.
+  const installments = tracking ? installmentOverview(view.columns, tracking.month) : null;
   const share =
     totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
@@ -138,6 +144,9 @@ export function BudgetBoard({
               {income("card")}
               {reserves("card")}
             </div>
+            {installments && tracking && installments.items.length > 0 && (
+              <InstallmentsRow overview={installments} monthName={LONG_MONTHS[tracking.month.month - 1]} />
+            )}
             {carryOut && <CarryOutRow carryOut={carryOut} />}
           </section>
         </>

@@ -519,6 +519,17 @@ pick A + C)**
   linking and plan guesses skip it. The status icon opens „Wie oft?“
   (`RecurrenceSheet`, `setEntryRecurrence`: this month, later months and the
   Standardplan, same label in a Fixkosten category).
+- **Installments / Raten (P7, Edu's pick: A + the Monat row of C,
+  2026-12-21, `installments.ts` pure):** `Entry.installmentCount` +
+  `installmentFromYear/-Month`. „Wie oft?“ → „Als Rate“ (count 2..120,
+  first month) on any entry of a category with fixed amounts (no longer
+  Fixkosten only; spreads to the same label in a column of the same name,
+  later months and the Monatsgrundlage). `countsIn(r, {year, month} | null)`
+  counts an installment only from its first to its last month (the
+  Monatsgrundlage never), `buildCopy` drops paid-off ones. „Rate k von n“
+  counts by month, not by bank payment. UI: pill + one segment per
+  installment under the entry, `InstallmentsRow` („N Raten laufen“, sheet
+  with what is left) under the Einnahmen/Rücklagen tiles.
 - **Counting month** (`salary-month.ts` pure, `loadCountingMonth` in
   `entry-links.ts`; Edu 2026-12-19, "Vom Vormonatsgehalt leben", replaced
   the strict calendar month of 2026-12-18 for salary): every booking counts

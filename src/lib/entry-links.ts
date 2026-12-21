@@ -146,13 +146,13 @@ async function linkTransactions(db: Db, householdId: string): Promise<number> {
       ? []
       : await db.entry.findMany({
           where: { monthId: { in: monthIds } },
-          select: { ...entrySelect, monthId: true, repeatMonths: true, dueMonth: true, month: { select: { month: true } } },
+          select: { ...entrySelect, monthId: true, repeatMonths: true, dueMonth: true, installmentCount: true, installmentFromYear: true, installmentFromMonth: true, month: { select: { year: true, month: true } } },
         });
   const paid = new Map<string, number>();
   const byPlace = new Map<string, EntryCandidate[]>();
   for (const e of entries) {
     // A fixed cost not due this month takes no booking (it counts 0 here).
-    if (e.section === "EXPENSE" && !countsIn(e, e.month.month)) continue;
+    if (e.section === "EXPENSE" && !countsIn(e, { year: e.month.year!, month: e.month.month! })) continue;
     const place = `${e.monthId}|${e.section}|${e.columnId ?? ""}`;
     byPlace.set(place, [...(byPlace.get(place) ?? []), candidate(e)]);
   }

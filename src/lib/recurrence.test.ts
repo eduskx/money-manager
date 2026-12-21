@@ -36,8 +36,8 @@ describe("recurrence", () => {
 describe("countsIn and texts", () => {
   const yearly = { repeatMonths: 12, dueMonth: 3 };
   it("counts a yearly item only in its month, the Standardplan only monthly items", () => {
-    expect(countsIn(yearly, 3)).toBe(true);
-    expect(countsIn(yearly, 4)).toBe(false);
+    expect(countsIn(yearly, { year: 2027, month: 3 })).toBe(true);
+    expect(countsIn(yearly, { year: 2027, month: 4 })).toBe(false);
     expect(countsIn(yearly, null)).toBe(false);
     expect(countsIn({ repeatMonths: null, dueMonth: null }, null)).toBe(true);
   });

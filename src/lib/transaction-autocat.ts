@@ -85,6 +85,9 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
             section: true,
             repeatMonths: true,
             dueMonth: true,
+            installmentCount: true,
+            installmentFromYear: true,
+            installmentFromMonth: true,
             matchKey: true,
             column: { select: { name: true } },
           },
@@ -110,7 +113,7 @@ export async function autoCategorize(db: Db, householdId: string): Promise<AutoC
         id: m.id,
         columns: m.columns,
         // A fixed cost not due this month is no plan for its bookings.
-        plan: m.entries.filter((e) => e.section !== "EXPENSE" || countsIn(e, m.month)).map(
+        plan: m.entries.filter((e) => e.section !== "EXPENSE" || countsIn(e, { year: m.year!, month: m.month! })).map(
           (e): PlanEntry => ({
             label: e.label,
             amount: Number(e.amount),

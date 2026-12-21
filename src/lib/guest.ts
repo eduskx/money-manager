@@ -151,6 +151,8 @@ type SeedEntry = {
   /** Fixkosten due every N months in `dueMonth` (and N months apart). */
   repeatMonths?: number;
   dueMonth?: number;
+  /** Installments (P7): count and first month. */
+  installment?: { count: number; fromYear: number; fromMonth: number };
 };
 type SeedColumn = {
   name: string;
@@ -185,14 +187,22 @@ const FIXKOSTEN: SeedEntry[] = [
 /**
  * The Fixkosten plus two rare items relative to today (R3): the broadcasting
  * fee every 3 months, due this month, and a yearly liability insurance due in
- * four months, so the sheet shows both "fällig" and "nicht fällig".
+ * four months, so the sheet shows both "fällig" and "nicht fällig". And a
+ * phone bought in 12 installments nine months ago (P7: "Rate 10 von 12").
  */
 function fixkosten(now: Date): SeedEntry[] {
   const month = now.getMonth() + 1;
+  const start = now.getFullYear() * 12 + now.getMonth() - 9;
   return [
     ...FIXKOSTEN,
     { label: "Rundfunkbeitrag", amount: 55.08, dueDay: 15, repeatMonths: 3, dueMonth: month },
     { label: "Haftpflicht", amount: 89.4, dueDay: 20, repeatMonths: 12, dueMonth: ((month + 3) % 12) + 1 },
+    {
+      label: "Handy (Ratenkauf)",
+      amount: 20,
+      dueDay: 20,
+      installment: { count: 12, fromYear: Math.floor(start / 12), fromMonth: (start % 12) + 1 },
+    },
   ];
 }
 
@@ -348,6 +358,9 @@ async function createMonth(
         dueDay: e.dueDay ?? null,
         repeatMonths: e.repeatMonths ?? null,
         dueMonth: e.dueMonth ?? null,
+        installmentCount: e.installment?.count ?? null,
+        installmentFromYear: e.installment?.fromYear ?? null,
+        installmentFromMonth: e.installment?.fromMonth ?? null,
         position: j,
       })),
     });

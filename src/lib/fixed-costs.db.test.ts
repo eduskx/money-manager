@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
 
 import { deleteExpenseColumn, setColumnLimit, setEntryRecurrence } from "@/lib/actions";
 import { linkEntries } from "@/lib/entry-links";
-import { getOrCreateTemplate, loadMonthChain, loadMonthView, monthKey, totalsOfView } from "@/lib/month";
+import { createMonth, getOrCreateTemplate, loadMonthChain, loadMonthView, monthKey, totalsOfView } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
 
@@ -142,15 +142,74 @@ describe("Fixkosten due every N months", () => {
     expect(fix.budgetLimit).toBeNull();
   });
 
-  it("only touches entries of a Fixkosten category", async () => {
+  it("spreads only within the same category", async () => {
     const feb = await month(2027, 2);
     const essen = await prisma.expenseColumn.create({ data: { monthId: feb.month.id, name: "Essen", position: 1 } });
     const other = await prisma.entry.create({
       data: { monthId: feb.month.id, section: Section.EXPENSE, columnId: essen.id, label: "Kfz", amount: 5 },
     });
     session.userId = anna.id;
-    await setEntryRecurrence(form({ id: other.id, repeat: "12", month: "3", day: "" }));
     await setEntryRecurrence(form({ id: feb.kfz.id, repeat: "12", month: "3", day: "" }));
     expect((await prisma.entry.findUniqueOrThrow({ where: { id: other.id } })).repeatMonths).toBeNull();
+  });
+});
+
+// Installments (P7): "Als Rate" on an entry of any fixed-amount category.
+describe("installments", () => {
+  async function rateMonth(year: number, m: number) {
+    const row = await prisma.month.create({ data: { householdId: home.id, year, month: m } });
+    const raten = await prisma.expenseColumn.create({ data: { monthId: row.id, name: "Raten", position: 0 } });
+    await prisma.entry.create({ data: { monthId: row.id, section: Section.INCOME, label: "Gehalt", amount: 2000 } });
+    const rate = await prisma.entry.create({
+      data: { monthId: row.id, section: Section.EXPENSE, columnId: raten.id, label: "Jobcenter", amount: 50 },
+    });
+    return { month: row, rate };
+  }
+  const rate = (id: string, n: string) =>
+    form({ id, repeat: "1", month: "", day: "15", installments: n, fromYear: "2026", fromMonth: "12" });
+
+  it("count from the first to the last month, in later months and the chain", async () => {
+    const dec = await rateMonth(2026, 12);
+    const may = await rateMonth(2027, 5);
+    const jun = await rateMonth(2027, 6);
+    session.userId = anna.id;
+    await setEntryRecurrence(rate(dec.rate.id, "6"));
+
+    const later = await prisma.entry.findUniqueOrThrow({ where: { id: jun.rate.id } });
+    expect(later).toMatchObject({ installmentCount: 6, installmentFromYear: 2026, installmentFromMonth: 12, dueDay: 15 });
+
+    const mayView = await loadMonthView(may.month.id);
+    expect(mayView.columns[0].entries.map((e) => e.label)).toEqual(["Jobcenter"]);
+    const junView = await loadMonthView(jun.month.id);
+    expect(junView.columns[0].entries).toEqual([]);
+    expect(junView.columns[0].notDue.map((e) => e.label)).toEqual(["Jobcenter"]);
+    expect(totalsOfView(junView).ausgaben).toBe(0);
+
+    const chain = await loadMonthChain(home.id, true);
+    expect(chain.get(monthKey(2027, 5))?.ausgaben).toBe(50);
+    expect(chain.get(monthKey(2027, 6))?.ausgaben).toBe(0);
+  });
+
+  it("stop being copied into new months after the last installment", async () => {
+    const dec = await rateMonth(2026, 12);
+    session.userId = anna.id;
+    await setEntryRecurrence(rate(dec.rate.id, "2"));
+    const scope = { householdId: home.id, userId: anna.id };
+    const jan = await createMonth(scope, 2027, 1);
+    const feb = await createMonth(scope, 2027, 2);
+    expect(await prisma.entry.count({ where: { monthId: jan.id, label: "Jobcenter" } })).toBe(1);
+    expect(await prisma.entry.count({ where: { monthId: feb.id, label: "Jobcenter" } })).toBe(0);
+  });
+
+  it("go back to a plain monthly entry", async () => {
+    const dec = await rateMonth(2026, 12);
+    session.userId = anna.id;
+    await setEntryRecurrence(rate(dec.rate.id, "6"));
+    await setEntryRecurrence(form({ id: dec.rate.id, repeat: "1", month: "", day: "" }));
+    expect(await prisma.entry.findUniqueOrThrow({ where: { id: dec.rate.id } })).toMatchObject({
+      installmentCount: null,
+      installmentFromYear: null,
+      installmentFromMonth: null,
+    });
   });
 });

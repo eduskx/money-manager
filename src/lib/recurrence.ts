@@ -6,6 +6,8 @@
  * `dueMonth`. Example: repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov.
  */
 
+import { installmentCountsIn, isInstallment, type Installment, type YearMonth } from "@/lib/installments";
+
 export const REPEAT_OPTIONS = [1, 3, 6, 12] as const;
 export type RepeatMonths = (typeof REPEAT_OPTIONS)[number];
 
@@ -58,12 +60,14 @@ export function normalizeRecurrence(repeatMonths: unknown, dueMonth: unknown): R
 }
 
 /**
- * Whether an entry counts in calendar month `month` (null = the Standardplan,
- * which counts only monthly entries). Fixed costs due every 3, 6 or 12 months
- * count only in their due months, 0 otherwise (Edu's pick A, 2026-12-19).
+ * Whether an entry counts in (year, month) (null = the Monatsgrundlage,
+ * which counts only plain monthly entries). Fixed costs due every 3, 6 or
+ * 12 months count only in their due months, 0 otherwise (Edu's pick A,
+ * 2026-12-19); installments only from their first to their last month (P7).
  */
-export function countsIn(r: Recurrence, month: number | null): boolean {
-  return month === null ? isMonthly(r) : isDueIn(r, month);
+export function countsIn(r: Recurrence & Partial<Installment>, at: YearMonth | null): boolean {
+  if (at === null) return isMonthly(r) && !isInstallment(r);
+  return isDueIn(r, at.month) && installmentCountsIn(r, at);
 }
 
 /** UI words for the interval (Wie oft?). */
