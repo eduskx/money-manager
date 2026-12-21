@@ -14,6 +14,14 @@ import { cx, focusRing } from "@/components/ui";
 const STEPS = ["opacity-100", "opacity-70", "opacity-50", "opacity-30", "opacity-15"];
 export const stepOf = (index: number) => STEPS[Math.min(index, STEPS.length - 1)];
 
+/**
+ * More than 8 bars (the 12-month range) don't fit a phone with full month
+ * names: tighter gaps and one letter per month, like the calendar apps.
+ * The figure caption keeps the full names for screen readers.
+ */
+export const isDense = (periods: Period[]) => periods.length > 8;
+export const barLabel = (p: Period, dense: boolean) => (dense ? p.label.slice(0, 1) : p.label);
+
 const signed = (percent: number) => (percent > 0 ? `+${percent} %` : percent < 0 ? `−${-percent} %` : "±0 %");
 
 /** "Wochen | Monate" as links, so the choice lives in the URL. */
@@ -73,12 +81,13 @@ export function StackedBars({
   caption: string;
 }) {
   const max = Math.max(...totals, average ?? 0, 1);
+  const dense = isDense(periods);
   return (
     <figure className="mt-6">
       <figcaption className="sr-only">
         {caption}: {periods.map((p, i) => `${p.label} ${formatEuroWhole(totals[i])}`).join(", ")}
       </figcaption>
-      <div aria-hidden className="relative flex h-40 items-end gap-2">
+      <div aria-hidden className={cx("relative flex h-40 items-end", dense ? "gap-1" : "gap-2")}>
         {average !== null && average > 0 && (
           <i
             className="absolute inset-x-0 z-10 block border-t-2 border-dashed border-ink/35"
@@ -113,7 +122,7 @@ export function StackedBars({
           );
         })}
       </div>
-      <div aria-hidden className="mt-2 flex gap-2">
+      <div aria-hidden className={cx("mt-2 flex", dense ? "gap-1" : "gap-2")}>
         {periods.map((p, i) => (
           <span
             key={p.key}
@@ -122,7 +131,7 @@ export function StackedBars({
               i === periods.length - 1 ? "font-bold text-ink" : "text-muted",
             )}
           >
-            {p.label}
+            {barLabel(p, dense)}
           </span>
         ))}
       </div>

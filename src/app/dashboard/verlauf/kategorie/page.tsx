@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { buildCategoryDetail, categoryKey } from "@/lib/analytics";
+import { buildCategoryDetail, categoryKey, HISTORY_RANGES, type HistoryRange } from "@/lib/analytics";
 import { loadPlanCategories, loadSpendRows } from "@/lib/analytics-db";
 import { berlinToday } from "@/lib/entry-pill";
 import { formatEuroWhole } from "@/lib/format";
@@ -9,6 +9,7 @@ import { getActiveHousehold } from "@/lib/household";
 import { parseMonthParams } from "@/lib/month-params";
 import { CategoryBars } from "@/components/analytics/CategoryBars";
 import { MerchantList, PeriodSwitch } from "@/components/analytics/History";
+import { RangePicker } from "@/components/analytics/RangePicker";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { Card } from "@/components/ui";
 
@@ -50,8 +51,11 @@ export default async function VerlaufKategoriePage({
   const unit = weeks ? "pro Woche" : "pro Monat";
   const hrefs = {
     wochen: verlaufHref("wochen", selected, info.name),
-    monate: verlaufHref("monate", selected, info.name),
+    monate: verlaufHref("monate", selected, info.name, range),
   };
+  const rangeHrefs = Object.fromEntries(
+    HISTORY_RANGES.map((r) => [r, verlaufHref("monate", selected, info.name, r)]),
+  ) as Record<HistoryRange, string>;
 
   return (
     <div className="mx-auto max-w-[640px]">
@@ -72,7 +76,10 @@ export default async function VerlaufKategoriePage({
       </div>
 
       <Card padding="lg" className="mt-4 rounded-[28px]">
-        <p className="text-caption font-semibold tracking-[0.08em] text-muted uppercase">{span}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-caption font-semibold tracking-[0.08em] text-muted uppercase">{span}</p>
+          {!weeks && <RangePicker value={range} hrefs={rangeHrefs} />}
+        </div>
         {d.average !== null ? (
           <p className="mt-2 flex flex-wrap items-baseline gap-x-2 tabular-nums">
             <span className="text-[44px] leading-none font-extrabold tracking-[-0.04em]">

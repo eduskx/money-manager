@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { buildOverview, DEFAULT_RANGE } from "@/lib/analytics";
+import { buildOverview, DEFAULT_RANGE, HISTORY_RANGES, type HistoryRange } from "@/lib/analytics";
 import { loadPlanCategories, loadSpendRows } from "@/lib/analytics-db";
 import { berlinToday } from "@/lib/entry-pill";
 import { formatEuroWhole } from "@/lib/format";
@@ -18,6 +18,7 @@ import {
   StackedBars,
   StackLegend,
 } from "@/components/analytics/History";
+import { RangePicker } from "@/components/analytics/RangePicker";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { Card } from "@/components/ui";
@@ -61,9 +62,20 @@ export default async function VerlaufPage({
       ? "diese Woche"
       : `in KW ${lastPeriod.label}`
     : `im ${monthLong.format(new Date(Number(lastPeriod.key.slice(0, 4)), Number(lastPeriod.key.slice(5)) - 1))}`;
-  const averageLabel = weeks ? "letzte 4 Wochen" : "letzte 3 Monate";
+  // Months compare with every earlier month of the range since spending
+  // started ("Ø Jul–Nov"), weeks with the 4 weeks before.
+  const from = Math.max(o.totals.findIndex((v) => v !== 0), 0);
+  const before = o.periods.length - 2;
+  const averageLabel = weeks
+    ? "letzte 4 Wochen"
+    : from >= before
+      ? o.periods[before]?.label ?? ""
+      : `${o.periods[from].label}–${o.periods[before].label}`;
   const unit = weeks ? "pro Woche" : "im Monat";
-  const hrefs = { wochen: verlaufHref("wochen", selected), monate: verlaufHref("monate", selected) };
+  const hrefs = { wochen: verlaufHref("wochen", selected), monate: verlaufHref("monate", selected, undefined, range) };
+  const rangeHrefs = Object.fromEntries(
+    HISTORY_RANGES.map((r) => [r, verlaufHref("monate", selected, undefined, r)]),
+  ) as Record<HistoryRange, string>;
   const empty = rows.length === 0;
 
   return (
@@ -102,10 +114,13 @@ export default async function VerlaufPage({
       ) : (
         <>
           <Card padding="lg" className="mt-4 rounded-[28px]">
-            <p className="text-caption font-semibold tracking-[0.08em] text-muted uppercase">
-              Ausgaben {periodName}
-              {o.selected.running && !weeks && " · bisher"}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-caption font-semibold tracking-[0.08em] text-muted uppercase">
+                Ausgaben {periodName}
+                {o.selected.running && !weeks && " · bisher"}
+              </p>
+              {!weeks && <RangePicker value={range} hrefs={rangeHrefs} />}
+            </div>
             <p className="mt-2 text-[44px] leading-none font-extrabold tracking-[-0.04em] tabular-nums">
               {formatEuroWhole(o.selected.total)}
             </p>
@@ -148,9 +163,12 @@ export default async function VerlaufPage({
 
           {o.merchants.length > 0 && (
             <section aria-labelledby="top-merchants" className="mt-8">
-              <h2 id="top-merchants" className="mx-1 mb-3 text-caption font-semibold tracking-[0.08em] text-muted uppercase">
-                Top-Händler {periodName}
-              </h2>
+              <div className="mx-1 mb-3 flex items-baseline justify-between gap-3">
+                <h2 id="top-merchants" className="text-caption font-semibold tracking-[0.08em] text-muted uppercase">
+                  Top-Händler {periodName}
+                </h2>
+                <span className="shrink-0 text-caption text-muted">ohne Fixkosten</span>
+              </div>
               <MerchantList merchants={o.merchants} detail={(m) => m.category ?? null} />
             </section>
           )}
