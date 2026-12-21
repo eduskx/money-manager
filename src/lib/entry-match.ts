@@ -64,7 +64,7 @@ function words(text: string | null): string[] {
 }
 
 /** Does the entry describe this transaction (learned key, else its label)? */
-export function describes(entry: EntryCandidate, tx: TxFacts): boolean {
+export function describes(entry: Pick<EntryCandidate, "label" | "matchKey">, tx: TxFacts): boolean {
   if (entry.matchKey) return tx.key === entry.matchKey;
   return labelMatches(entry.label, [...words(tx.counterparty), ...words(tx.purpose)]);
 }

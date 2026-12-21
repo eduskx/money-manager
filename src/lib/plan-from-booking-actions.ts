@@ -1,0 +1,72 @@
+"use server";
+
+// Actions for "from a booking to a plan entry" (T2). Both need EDITOR in the
+// active household; the household id never comes from the client. Logic:
+// plan-from-booking.ts.
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { getActiveHousehold } from "@/lib/household";
+import { hasRole } from "@/lib/household-roles";
+import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
+import {
+  loadPlanSuggestions,
+  planFromBooking,
+  type PlanFromBookingInput,
+  type PlanFromBookingResult,
+} from "@/lib/plan-from-booking";
+import type { PlanSuggestion } from "@/lib/plan-suggestions";
+
+const Id = z.string().min(1).max(64);
+
+const Input = z.object({
+  transactionId: Id,
+  columnId: Id.optional(),
+  label: z.string().trim().min(1).max(80).optional(),
+  // Up to 1 million €, more is a typo.
+  cents: z.number().int().positive().max(100_000_000).optional(),
+  dueDay: z.number().int().min(1).max(31).nullable(),
+  schedule: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("repeat"),
+      every: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]),
+    }),
+    z.object({
+      kind: z.literal("installment"),
+      count: z.number().int().min(MIN_INSTALLMENTS).max(MAX_INSTALLMENTS),
+      first: z.object({
+        year: z.number().int().min(2000).max(2200),
+        month: z.number().int().min(1).max(12),
+      }),
+    }),
+  ]),
+});
+
+async function editableHouseholdId(): Promise<string | null> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const household = await getActiveHousehold(session.user.id);
+  return hasRole(household.role, "EDITOR") ? household.id : null;
+}
+
+/** Steady charges and installments missing in the plan, loaded when a sheet opens. */
+export async function loadPlanSuggestionList(): Promise<PlanSuggestion[]> {
+  const householdId = await editableHouseholdId();
+  return householdId ? loadPlanSuggestions(householdId) : [];
+}
+
+/** Turns a booking into a repeating entry or an installment. */
+export async function createPlanFromBooking(
+  input: PlanFromBookingInput,
+): Promise<PlanFromBookingResult | { ok: false; reason: "invalid" | "forbidden" }> {
+  const householdId = await editableHouseholdId();
+  if (!householdId) return { ok: false, reason: "forbidden" };
+  const parsed = Input.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "invalid" };
+  const result = await planFromBooking(householdId, parsed.data);
+  if (result.ok) revalidatePath("/dashboard", "layout");
+  return result;
+}
