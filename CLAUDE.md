@@ -465,6 +465,12 @@ pick A + C)**
   the merchant key from a label match, or from a manual/rule amount match
   only for bills (due day) and income (`mayLearnKey`), never from a plan
   amount guess, and so does the Vorlage entry of the same name. `buildCopy` copies `dueDay` + `matchKey`.
+- **Deleting an entry never moves its bookings** (2026-12-21,
+  `keepLinkedBookings` in `entry-delete.ts`, used by `deleteEntry` and
+  `removeColumnEntries`): linked bookings placed by a rule or PLAN/
+  MERCHANT_LIST/BEFORE_PLAN become a manual decision in their current
+  place. Without it a month-end salary jumped back to its calendar month
+  once the next month's "Gehalt" entry was gone.
 - `Entry.dueDay` (1..31, clamped) only drives the status (overdue, "fällig am").
 - **Tick by hand** (Edu's pick A, 2026-12-19): with bank data a tap on the
   status icon sets `Entry.markedPaid` (this month only, never the Vorlage,

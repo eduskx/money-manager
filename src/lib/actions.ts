@@ -44,6 +44,7 @@ import {
 } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
+import { keepLinkedBookings } from "@/lib/entry-delete";
 import { isFreeAmountPeriod } from "@/lib/free-amount";
 import { safeNextPath } from "@/lib/invites";
 import {
@@ -689,11 +690,14 @@ export async function deleteEntry(formData: FormData) {
 
   const entry = await prisma.entry.findFirst({
     where: { id, month: { household: memberOf(userId, "EDITOR") } },
-    select: { id: true },
+    select: { id: true, month: { select: { householdId: true } } },
   });
   if (!entry) return;
 
-  await prisma.entry.delete({ where: { id: entry.id } });
+  await prisma.$transaction(async (tx) => {
+    await keepLinkedBookings(tx, entry.month.householdId, [entry.id]);
+    await tx.entry.delete({ where: { id: entry.id } });
+  });
 
   revalidateBudget();
 }
