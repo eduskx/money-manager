@@ -12,6 +12,7 @@ import { AddExpenseColumn } from "@/components/AddExpenseColumn";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { SortableColumnGrid } from "@/components/budget/SortableColumnGrid";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
+import type { CarryOut } from "@/components/budget/CarryOutRow";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
 import { balanceLeft } from "@/lib/forecast";
@@ -43,6 +44,7 @@ export function BudgetBoard({
   tracking = null,
   savingsAccounts = null,
   basis = null,
+  carryOut = null,
 }: {
   monthId: string;
   view: MonthView;
@@ -56,6 +58,8 @@ export function BudgetBoard({
   savingsAccounts?: SavingsAccountOption[] | null;
   /** Running month with a bank balance: "Übrig" counts from the account, like Start. */
   basis?: BalanceBasis | null;
+  /** What carries into the next existing month (tap to correct by hand). */
+  carryOut?: CarryOut | null;
 }) {
   const columnOptions = view.columns.map((c) => ({
     id: c.id,
@@ -91,7 +95,7 @@ export function BudgetBoard({
 
   return (
     <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-center">
-      <SaldoSummary summary={summary} />
+      <SaldoSummary summary={summary} carryOut={carryOut} />
 
       <div className="grid grid-cols-2 gap-3">
         <SectionTile
