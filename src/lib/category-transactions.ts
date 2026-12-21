@@ -3,6 +3,7 @@
 // out, newest first, with the merchant or an own title. Callers pass a
 // householdId they have verified.
 
+import { keepLinkedBookings } from "@/lib/entry-delete";
 import { prisma } from "@/lib/prisma";
 import { loadMerchantNames } from "@/lib/merchant-names";
 import { merchantKey, transactionTitle } from "@/lib/transaction-rules";
@@ -99,11 +100,14 @@ export async function setCustomTitle(householdId: string, id: string, input: str
 /**
  * Removes the typed entries of a category in its month (the cleanup when
  * the bookings take over, L3). Only plan entries, never bookings; their
- * links fall away by the FK. Returns how many went.
+ * links fall away by the FK, the bookings stay where they are. Returns how many went.
  */
 export async function removeColumnEntries(householdId: string, columnId: string): Promise<number> {
-  const res = await prisma.entry.deleteMany({
-    where: { columnId, section: "EXPENSE", month: { householdId, isTemplate: false } },
+  const where = { columnId, section: "EXPENSE", month: { householdId, isTemplate: false } } as const;
+  return prisma.$transaction(async (tx) => {
+    const entries = await tx.entry.findMany({ where, select: { id: true } });
+    await keepLinkedBookings(tx, householdId, entries.map((e) => e.id));
+    const res = await tx.entry.deleteMany({ where: { id: { in: entries.map((e) => e.id) } } });
+    return res.count;
   });
-  return res.count;
 }
