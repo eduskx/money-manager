@@ -7,7 +7,7 @@ import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { IconCoin, IconShield } from "@/components/icons";
-import { Sheet } from "@/components/ui";
+import { cx, focusRing, Sheet } from "@/components/ui";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
@@ -20,6 +20,43 @@ const SECTIONS = {
 } as const;
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" });
+
+/** A row of the Monat list card (merged tab, Edu's pick C, 2026-12-21). */
+export const ROW_CLASS = cx(
+  "-mx-2 flex min-h-16 min-w-0 items-center gap-3.5 rounded-field px-2 py-3 text-ink",
+  "transition-colors duration-(--motion-fast) ease-standard hover:bg-sunken/60",
+  focusRing,
+);
+
+/**
+ * The small line of a row: with bank data whether the income is there and
+ * how much of the Rücklagen went out, else the number of entries.
+ */
+function rowDetail({
+  section,
+  plan,
+  actual,
+  missing,
+  carry,
+  count,
+  tracked,
+}: {
+  section: keyof typeof SECTIONS;
+  plan: number;
+  actual?: number;
+  missing: number;
+  carry: number | null;
+  count: number;
+  tracked: boolean;
+}): string {
+  const withCarry = carry ? ` · inkl. ${formatEuro(carry)} Übertrag` : "";
+  if (section === "INCOME") {
+    if (!tracked || actual === undefined) return `${postenText(count)}${withCarry}`;
+    return `${missing > 0 ? `${formatEuro(missing)} noch nicht da` : "alles da"}${withCarry}`;
+  }
+  if (!tracked || actual === undefined) return postenText(count);
+  return `${formatEuro(actual)} von ${formatEuro(plan)} überwiesen`;
+}
 
 function postenText(count: number) {
   return count === 1 ? "1 Eintrag" : `${count} Einträge`;
@@ -50,6 +87,7 @@ export function SectionTile({
   tracking = null,
   savingsAccounts = null,
   columns = [],
+  variant = "tile",
 }: {
   section: keyof typeof SECTIONS;
   monthId: string;
@@ -69,6 +107,8 @@ export function SectionTile({
   savingsAccounts?: SavingsAccountOption[] | null;
   /** The month's categories: a booking can move to one. */
   columns?: ColumnOption[];
+  /** "row": one line in the Monat list card (merged tab, Edu's pick C). */
+  variant?: "tile" | "row";
 }) {
   const [open, setOpen] = useState(false);
   const { title, Icon, anchor, emoji } = SECTIONS[section];
@@ -119,13 +159,34 @@ export function SectionTile({
     </div>
   );
 
-  return (
-    <>
+  const label = `${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`;
+  const trigger =
+    variant === "row" ? (
       <TileTrigger
+        bare
         anchor={anchor}
-        label={`${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`}
+        label={label}
         onOpen={() => setOpen(true)}
+        className={ROW_CLASS}
       >
+        <span
+          aria-hidden
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-[18px]"
+        >
+          {emoji}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body font-semibold">{title}</span>
+          <span className="block text-caption text-muted tabular-nums">
+            {rowDetail({ section, plan, actual, missing, carry, count, tracked: !!tracking?.active })}
+          </span>
+        </span>
+        <span className="shrink-0 text-body font-bold tabular-nums">
+          {formatEuro(section === "INCOME" ? (actual ?? plan) : plan)}
+        </span>
+      </TileTrigger>
+    ) : (
+      <TileTrigger anchor={anchor} label={label} onOpen={() => setOpen(true)}>
         <Icon className="h-6 w-6 text-accent" />
         <span className="mt-3 text-[13px] text-muted">{title}</span>
         <span className="text-[17px] font-bold tabular-nums">
@@ -133,6 +194,11 @@ export function SectionTile({
         </span>
         <span className="text-[13px] text-muted tabular-nums">{sub}</span>
       </TileTrigger>
+    );
+
+  return (
+    <>
+      {trigger}
 
       <Sheet open={open} onClose={() => setOpen(false)} title={title}>
         <p className="mx-1 text-[13px] text-muted tabular-nums">

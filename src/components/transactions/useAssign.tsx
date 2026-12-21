@@ -13,7 +13,7 @@ import { choiceLabel } from "./labels";
 
 const FAILED: Record<string, string> = {
   "not-found": "Diesen Umsatz gibt es nicht mehr.",
-  "no-month": "Dieser Monat hat noch keinen Plan. Leg ihn zuerst im Budget an.",
+  "no-month": "Dieser Monat hat noch keinen Plan. Leg ihn zuerst unter „Monat“ an.",
   "no-column": "Diese Kategorie gibt es in dem Monat nicht.",
   sum: "Die Beträge ergeben nicht den ganzen Umsatz.",
   duplicate: "Jede Kategorie nur einmal.",

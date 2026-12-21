@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import {
   columnPlan,
   MAX_EXPENSE_COLUMNS,
@@ -12,17 +14,20 @@ import { AddExpenseColumn } from "@/components/AddExpenseColumn";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { SortableColumnGrid } from "@/components/budget/SortableColumnGrid";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
-import type { CarryOut } from "@/components/budget/CarryOutRow";
+import { CarryOutRow, type CarryOut } from "@/components/budget/CarryOutRow";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { budgetSummary } from "@/components/budget/budget-summary";
-import { balanceLeft } from "@/lib/forecast";
-import type { BalanceBasis } from "@/lib/balance-left-db";
 import { tileHeading } from "@/components/styles";
 
 /**
- * The Budget of a month or of the template (variant B, chosen by Edu):
- * a slim Saldo with a split bar, Einnahmen and Rücklagen as two tiles, then
- * the expense columns as ring tiles. Every tile opens a sheet with its entries.
+ * A month or the template, one board for both.
+ *
+ * Real months live in the Monat tab (Start and Budget merged, Edu's pick C,
+ * 2026-12-21): the page passes its hero as `head`, then one list card
+ * "Monat" (Einnahmen, Rücklagen, "Geht in den ‹Monat›"), then the
+ * categories as ring tiles. The template keeps Budget variant B: a slim
+ * Saldo with a split bar and Einnahmen/Rücklagen as two tiles. Every row and
+ * tile opens a sheet with its entries.
  *
  * Real months pass `actuals` (from the transactions): then every figure shows
  * plan and actual. The template has none, so it shows the plan only.
@@ -43,8 +48,8 @@ export function BudgetBoard({
   actuals,
   tracking = null,
   savingsAccounts = null,
-  basis = null,
   carryOut = null,
+  head = null,
 }: {
   monthId: string;
   view: MonthView;
@@ -56,10 +61,10 @@ export function BudgetBoard({
   tracking?: EntryTracking;
   /** The household's savings accounts: a reserve can point to one (S4). */
   savingsAccounts?: SavingsAccountOption[] | null;
-  /** Running month with a bank balance: "Übrig" counts from the account, like Start. */
-  basis?: BalanceBasis | null;
   /** What carries into the next existing month (tap to correct by hand). */
   carryOut?: CarryOut | null;
+  /** Real months: the hero and what goes with it, in place of the slim Saldo. */
+  head?: ReactNode;
 }) {
   const columnOptions = view.columns.map((c) => ({
     id: c.id,
@@ -72,57 +77,76 @@ export function BudgetBoard({
         actual: actuals.byColumn[c.id] ?? 0,
       }))
     : undefined;
-  const account =
-    basis && actuals && columns
-      ? balanceLeft({
-          balance: basis.balance,
-          held: basis.held,
-          columns,
-          planRuecklagen: totals.ruecklagen,
-          actualRuecklagen: actuals.ruecklagen,
-        })
-      : null;
   const summary = budgetSummary(
     totals,
     carry,
     actuals ?? null,
     view.income,
     columns,
-    account,
   );
   const share =
     totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
-  return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-center">
-      <SaldoSummary summary={summary} carryOut={carryOut} />
+  const income = (variant: "tile" | "row") => (
+    <SectionTile
+      variant={variant}
+      section="INCOME"
+      monthId={monthId}
+      entries={view.income}
+      plan={totals.income}
+      actual={summary.ist?.income}
+      received={summary.ist?.incomeReceived}
+      missing={summary.ist?.incomeMissing}
+      carry={carry}
+      carryLabel={carryLabel}
+      tracking={tracking}
+      columns={columnOptions}
+    />
+  );
+  const reserves = (variant: "tile" | "row") => (
+    <SectionTile
+      variant={variant}
+      section="RUECKLAGE"
+      monthId={monthId}
+      entries={view.ruecklagen}
+      plan={totals.ruecklagen}
+      actual={summary.ist?.ruecklagen}
+      share={share}
+      tracking={tracking}
+      savingsAccounts={savingsAccounts}
+      columns={columnOptions}
+    />
+  );
 
-      <div className="grid grid-cols-2 gap-3">
-        <SectionTile
-          section="INCOME"
-          monthId={monthId}
-          entries={view.income}
-          plan={totals.income}
-          actual={summary.ist?.income}
-          received={summary.ist?.incomeReceived}
-          missing={summary.ist?.incomeMissing}
-          carry={carry}
-          carryLabel={carryLabel}
-          tracking={tracking}
-          columns={columnOptions}
-        />
-        <SectionTile
-          section="RUECKLAGE"
-          monthId={monthId}
-          entries={view.ruecklagen}
-          plan={totals.ruecklagen}
-          actual={summary.ist?.ruecklagen}
-          share={share}
-          tracking={tracking}
-          savingsAccounts={savingsAccounts}
-          columns={columnOptions}
-        />
-      </div>
+  return (
+    <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2 lg:items-start">
+      {head ? (
+        <>
+          <div className="min-w-0">{head}</div>
+          <section aria-labelledby="monat-heading" className="min-w-0">
+            <h2 id="monat-heading" className={`mx-1 mb-3 ${tileHeading}`}>
+              Monat
+            </h2>
+            <ul className="rounded-[28px] bg-surface px-5 py-1.5">
+              <li>{income("row")}</li>
+              <li className="border-t border-line">{reserves("row")}</li>
+              {carryOut && (
+                <li className="border-t border-line">
+                  <CarryOutRow carryOut={carryOut} />
+                </li>
+              )}
+            </ul>
+          </section>
+        </>
+      ) : (
+        <>
+          <SaldoSummary summary={summary} />
+          <div className="grid grid-cols-2 gap-3">
+            {income("tile")}
+            {reserves("tile")}
+          </div>
+        </>
+      )}
 
       {/* Expense columns: a grid of ring tiles directly on the canvas (no
           cards in cards). `@container`: the number of columns follows the

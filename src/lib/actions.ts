@@ -760,7 +760,7 @@ export async function setupFirstPlan(
   );
   if (created) await categorizeInbox(prisma, ctx.household.id);
   revalidateBudget();
-  redirect(created ? "/dashboard" : "/dashboard/budget");
+  redirect("/dashboard");
 }
 
 // Alle Monate löschen (Vorlage bleibt) und zum echten aktuellen Monat gehen.
@@ -776,7 +776,7 @@ export async function deleteAllMonths() {
 
   const now = new Date();
   revalidateBudget();
-  redirect(`/dashboard/budget?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
+  redirect(`/dashboard?y=${now.getFullYear()}&m=${now.getMonth() + 1}`);
 }
 
 // Den gerade angezeigten Monat löschen. Man BLEIBT auf dem Monat – der zeigt

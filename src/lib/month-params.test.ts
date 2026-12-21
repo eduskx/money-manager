@@ -61,7 +61,7 @@ describe("withMonth", () => {
 
   it("adds the month to links that lead to a month page", () => {
     expect(withMonth("/dashboard", aug)).toBe("/dashboard?y=2026&m=8");
-    expect(withMonth("/dashboard/budget", aug)).toBe("/dashboard/budget?y=2026&m=8");
+    expect(withMonth("/dashboard/verlauf", aug)).toBe("/dashboard/verlauf?y=2026&m=8");
     expect(withMonth("/dashboard/umsaetze", aug)).toBe("/dashboard/umsaetze?y=2026&m=8");
   });
 
@@ -69,7 +69,7 @@ describe("withMonth", () => {
     expect(withMonth("/dashboard/sparkonten", aug)).toBe("/dashboard/sparkonten");
     expect(withMonth("/dashboard/vorlage", aug)).toBe("/dashboard/vorlage");
     expect(withMonth("/dashboard/umsaetze?y=2026&m=3", aug)).toBe("/dashboard/umsaetze?y=2026&m=3");
-    expect(withMonth("/dashboard/budget", null)).toBe("/dashboard/budget");
+    expect(withMonth("/dashboard", null)).toBe("/dashboard");
   });
 });
 

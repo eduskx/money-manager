@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { setCarryOverride } from "@/lib/actions";
 import { parseAmount } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
-import { AmountField, Button, cx, focusRing, Sheet, Toast, useToast } from "@/components/ui";
+import { AmountField, Button, cx, Sheet, Toast, useToast } from "@/components/ui";
+
+import { ROW_CLASS } from "./SectionTile";
 
 /** What a month passes on to the next existing month (Edu's pick B, 2026-12-21). */
 export type CarryOut = {
@@ -21,43 +23,40 @@ export type CarryOut = {
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatEuro(Math.abs(n))}`;
 
 /**
- * "Geht in den ‹Monat›" under the Budget head: a tinted card with what
- * really carries into the next month and an "Anpassen" pill (S2, Edu's pick
- * 2026-12-21). A tap opens a sheet to set it by hand, a quick fix for months
- * whose bookings don't add up; the difference stays visible as a correction.
+ * "Geht in den ‹Monat›" as the last row of the Monat list card (merged tab,
+ * Edu's pick C, 2026-12-21; "Anpassen" from S2): what really carries into
+ * the next month. A tap opens a sheet to set it by hand, a quick fix for
+ * months whose bookings don't add up; the difference stays visible.
  */
 export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
   const { amount, computed, nextName } = carryOut;
-  // Only a value set by hand needs a note; the card itself says it can be changed.
+  // Only a value set by hand needs a note; "Anpassen" says it can be changed.
   const note = computed === null ? null : `Korrektur ${signed(amount - computed)} von Hand`;
 
   return (
-    <div className="mt-4">
-      {/* One button for the whole card: the "Anpassen" pill only shows that
-          it can be tapped (Granola 2026-12-21: make the correction obvious). */}
+    <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cx(
-          "flex min-h-16 w-full items-center gap-3 rounded-tile bg-accent/12 px-4 py-3 text-left",
-          "transition-colors duration-(--motion-fast) ease-standard hover:bg-accent/18",
-          focusRing,
-        )}
+        aria-label={`Geht in den ${nextName}: ${formatEuro(amount)}${note ? `, ${note}` : ""}. Anpassen`}
+        className={cx(ROW_CLASS, "w-[calc(100%+1rem)] text-left")}
       >
+        <span
+          aria-hidden
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-[18px]"
+        >
+          ➡️
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-caption font-bold text-accent">
-            Geht in den {nextName}
+          <span className="block text-body font-semibold">Geht in den {nextName}</span>
+          <span className="block truncate text-caption">
+            {note && <span className="text-muted">{note} · </span>}
+            <span className="font-bold text-accent">Anpassen</span>
           </span>
-          <span className="block text-headline font-extrabold tabular-nums">
-            {formatEuro(amount)}
-          </span>
-          {note && <span className="block truncate text-caption text-muted">{note}</span>}
         </span>
-        <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-surface px-3.5 text-callout font-bold text-accent">
-          Anpassen
-        </span>
+        <span className="shrink-0 text-body font-bold tabular-nums">{formatEuro(amount)}</span>
       </button>
       {open && (
         <CarryOutSheet
@@ -67,7 +66,7 @@ export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
         />
       )}
       <Toast message={toast.message} onDismiss={toast.hide} />
-    </div>
+    </>
   );
 }
 

@@ -846,8 +846,8 @@ kein `bg-gray-50`, kein `emerald`.
   `?tab=budget`. New settings go into one of these tabs.
 - **App-Shell (Session 6, `src/components/shell/`)**: Das Dashboard-Layout
   rendert Seitenleiste (ab `lg`) und schwebende Tab-Leiste (darunter); beide
-  lesen dieselben Ziele aus `nav-items.tsx` (Start · Umsätze · Budget ·
-  Verlauf · Sparen; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
+  lesen dieselben Ziele aus `nav-items.tsx` (Monat · Umsätze ·
+  Verlauf · Sparen; Start and Budget merged, see "Monat tab"; the Standardplan sits under Profil). Jede Seite rendert ihren Kopf selbst:
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
@@ -945,6 +945,17 @@ kein `bg-gray-50`, kein `emerald`.
   (Woche = Tag × 7, höchstens der freie Betrag). Das Wort „Verplant" bleibt
   (nur ohne Bankdaten; mit Bankdaten steht dort „Noch offen", Session A2).
 
+## Monat tab (Edu's pick C, 2026-12-21)
+
+- Start and Budget are ONE tab „Monat“ at `/dashboard` (they showed the same
+  number and opened the same sheets). Order: `MoneyLeftHero` (+ `HeldIncomeNote`),
+  inbox row, list card „Monat“ (`SectionTile variant="row"` for Einnahmen and
+  Rücklagen, `CarryOutRow` as a row when a next month exists), then the
+  category tiles (`SortableColumnGrid`), a Standardplan row and the delete
+  links. `BudgetBoard` renders this when the page passes `head`; without it
+  (Standardplan) it keeps Budget variant B (`SaldoSummary` + two tiles).
+  `/dashboard/budget` only redirects.
+
 ## Design-System (Prototyp Richtung C · Fokus)
 
 - **Basis-Bausteine in `src/components/ui/`** (Barrel `index.ts`): `Button`
@@ -986,7 +997,7 @@ kein `bg-gray-50`, kein `emerald`.
 
 | Route | Inhalt |
 |---|---|
-| `/dashboard` | Start: Ring „frei verfügbar", Kennzahlen, Plan je Spalte; Onboarding bei leerem Haushalt, `?y=&m=` |
+| `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, list card Einnahmen/Rücklagen/„Geht in den ‹Monat›", category tiles, Standardplan row, delete month; onboarding when empty, `?y=&m=` |
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
@@ -996,7 +1007,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/haendler/[key]` | Ein Händler: Zahlen, Umbenennen, Kategorie, Passt so, alle Umsätze nach Monat |
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
-| `/dashboard/budget` | Monat bearbeiten (Einnahmen · Ausgaben-Spalten · Saldo), `?y=&m=` |
+| `/dashboard/budget` | Redirect to `/dashboard` (keeps `?y=&m=`) |
 | `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler (`?zeit=wochen`, `?y=&m=`) |
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Standardplan (the template) — same layout, reached from Profil |
