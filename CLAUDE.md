@@ -1001,10 +1001,11 @@ kein `bg-gray-50`, kein `emerald`.
   A + heading from C, 2026-12-21).
 - **Monatsgrundlage** = the UI name of the template (was „Standardplan“;
   code and route keep `template`/`/dashboard/vorlage`). The button shows icon
-  + text until it was opened once on this device (localStorage
-  `monthBasisSeen`), then only the icon: the root layout's inline script sets
-  `data-month-basis-seen` on `<html>` before paint, the button sets it after a
-  client navigation so the label collapses with a transition
+  + text until its first tap on this device; back on the Monat tab the label
+  then slides away 600 ms after the button is fully on screen, so the person
+  sees it become the icon (Edu, 2026-12-21). localStorage `monthBasisSeen`:
+  `1` = opened, animation still due; `2` = played, the root layout's inline
+  script then sets `data-month-basis-seen` on `<html>` before paint
   (`month-basis-hint.ts`, Tailwind `in-data-month-basis-seen:`).
 - **Header (P3):** `AppHeader` shows the full household name (no member
   avatars any more) and the profile avatar; a page tool (`MonthChip`) gets its
