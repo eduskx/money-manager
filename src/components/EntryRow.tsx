@@ -196,7 +196,18 @@ export function EntryRow({
       </div>
 
       {/* Status unter der Bezeichnung, bündig mit ihrem Text. */}
-      {status && !editing && !rowFocused && <div className="-mt-2.5 min-w-0 px-2 pb-1">{status}</div>}
+      {/* Focus inside the status line (its button opens a sheet) is no
+          editing: without stopping it, the row would hide the line on
+          focus and the tap would never reach the button. */}
+      {status && !editing && !rowFocused && (
+        <div
+          className="-mt-2.5 min-w-0 px-2 pb-1"
+          onFocus={(e) => e.stopPropagation()}
+          onBlur={(e) => e.stopPropagation()}
+        >
+          {status}
+        </div>
+      )}
 
       {/* Die aufklappende Formelzeile: breites Feld + Live-Ergebnis. */}
       {editing && (

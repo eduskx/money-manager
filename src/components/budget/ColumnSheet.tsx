@@ -111,7 +111,8 @@ export function ColumnSheet({
         <EntryList
           entries={column.entries}
           tracking={tracking}
-          recurring={column.fixed}
+          // Every fixed-amount entry can repeat or be an installment (P7).
+          recurring
           split={bookingsShown}
         />
       </div>

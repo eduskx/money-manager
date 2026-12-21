@@ -9,6 +9,7 @@ import { Prisma, Section, TransactionSource, type FreeAmountPeriod, type Palette
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { normalizeRecurrence } from "@/lib/recurrence";
+import { isInstallment, normalizeInstallment } from "@/lib/installments";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
@@ -627,12 +628,18 @@ const recurrenceSchema = z.object({
   repeat: z.coerce.number().int(),
   month: z.union([z.literal(""), z.coerce.number().int().min(1).max(12)]),
   day: dueDaySchema,
+  // "Als Rate" (P7): count and first month; empty = no installment.
+  installments: z.string().max(4),
+  fromYear: z.string().max(4),
+  fromMonth: z.string().max(2),
 });
 
 /**
- * "Wie oft?" of a fixed cost (Fixkosten category only): every 1, 3, 6 or 12
- * months, the due month and the day. Like the due day it applies to the same
- * item (same label in a Fixkosten category) in the Standardplan and every
+ * "Wie oft?" of an entry in a category with fixed amounts: every 1, 3, 6 or
+ * 12 months, the due month and the day, or "Als Rate" (P7: n monthly
+ * installments from a first month, 0 outside that range). Like the due day
+ * it applies to the same item (same label in a category of the same name;
+ * any Fixkosten category for Fixkosten) in the Monatsgrundlage and every
  * later month. Not due in a month = counts 0 there (Edu's pick A).
  */
 export async function setEntryRecurrence(formData: FormData) {
@@ -642,27 +649,41 @@ export async function setEntryRecurrence(formData: FormData) {
     repeat: formData.get("repeat") ?? "",
     month: formData.get("month") ?? "",
     day: formData.get("day") ?? "",
+    installments: formData.get("installments") ?? "",
+    fromYear: formData.get("fromYear") ?? "",
+    fromMonth: formData.get("fromMonth") ?? "",
   });
   if (!parsed.success) return;
-  const { repeatMonths, dueMonth } = normalizeRecurrence(parsed.data.repeat, parsed.data.month);
+  const installment = normalizeInstallment(parsed.data.installments, parsed.data.fromYear, parsed.data.fromMonth);
+  // An installment is monthly by nature: no interval next to it.
+  const { repeatMonths, dueMonth } = isInstallment(installment)
+    ? { repeatMonths: null, dueMonth: null }
+    : normalizeRecurrence(parsed.data.repeat, parsed.data.month);
   const dueDay = parsed.data.day === "" ? null : parsed.data.day;
 
   const entry = await prisma.entry.findFirst({
     where: {
       id: parsed.data.id,
       section: Section.EXPENSE,
-      column: { fixed: true },
       month: { household: memberOf(userId, "EDITOR") },
     },
-    select: { id: true, label: true, month: { select: { householdId: true, year: true, month: true } } },
+    select: {
+      id: true,
+      label: true,
+      column: { select: { name: true, fixed: true } },
+      month: { select: { householdId: true, year: true, month: true } },
+    },
   });
-  if (!entry) return;
+  if (!entry?.column) return;
   const { householdId, year, month } = entry.month;
   const later =
     year !== null && month !== null
       ? [{ year: { gt: year } }, { year, month: { gt: month } }]
       : [];
-  const data = { repeatMonths, dueMonth, dueDay };
+  const sameColumn = entry.column.fixed
+    ? { fixed: true }
+    : { name: { equals: entry.column.name, mode: "insensitive" as const } };
+  const data = { repeatMonths, dueMonth, dueDay, ...installment };
 
   await prisma.$transaction(async (db) => {
     await db.entry.update({ where: { id: entry.id }, data });
@@ -670,7 +691,7 @@ export async function setEntryRecurrence(formData: FormData) {
       where: {
         id: { not: entry.id },
         section: Section.EXPENSE,
-        column: { fixed: true },
+        column: sameColumn,
         label: { equals: entry.label, mode: "insensitive" },
         month: { householdId, OR: [{ isTemplate: true }, ...later] },
       },

@@ -21,6 +21,13 @@ import {
   SHORT_MONTHS,
   type RepeatMonths,
 } from "@/lib/recurrence";
+import {
+  installmentSpan,
+  isInstallment,
+  MAX_INSTALLMENTS,
+  MIN_INSTALLMENTS,
+  normalizeInstallment,
+} from "@/lib/installments";
 import { IconCalendar, IconCheck } from "@/components/icons";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
@@ -42,6 +49,9 @@ export type StatusEntry = {
   dueDay: number | null;
   repeatMonths: number | null;
   dueMonth: number | null;
+  installmentCount?: number | null;
+  installmentFromYear?: number | null;
+  installmentFromMonth?: number | null;
   matchKey: string | null;
   matchName?: string | null;
   paid: number;
@@ -296,10 +306,11 @@ function Choice({
 }
 
 /**
- * "Wie oft?" of a Fixkosten item (Edu's pick A, 2026-12-19): every month,
- * every 3 or 6 months or yearly, the due month and the day. An item counts
- * only in its due months and 0 in the others. Saved with "Fertig" for this
- * month, the Standardplan and every later month.
+ * "Wie oft?" of an entry with a fixed amount (Edu's pick A, 2026-12-19):
+ * every month, every 3 or 6 months or yearly, the due month and the day. An
+ * item counts only in its due months and 0 in the others. "Als Rate" (P7):
+ * n monthly installments from a first month, then it stops. Saved with
+ * "Fertig" for this month, the Monatsgrundlage and every later month.
  */
 function RecurrenceSheet({
   open,
@@ -310,34 +321,53 @@ function RecurrenceSheet({
   open: boolean;
   onClose: () => void;
   entry: StatusEntry;
-  /** Null in the Standardplan. */
+  /** Null in the Monatsgrundlage. */
   tracking: EntryTracking;
 }) {
   const month = tracking?.month.month ?? null;
   const [pending, startTransition] = useTransition();
-  const [repeat, setRepeat] = useState<RepeatMonths>(
-    isMonthly(entry) ? 1 : (entry.repeatMonths as RepeatMonths),
+  const current = isInstallment(entry);
+  const [repeat, setRepeat] = useState<RepeatMonths | "rate">(
+    current ? "rate" : isMonthly(entry) ? 1 : (entry.repeatMonths as RepeatMonths),
   );
   const [dueMonth, setDueMonth] = useState<number>(entry.dueMonth ?? month ?? 1);
   const [day, setDay] = useState<number | null>(entry.dueDay);
   const [otherDay, setOtherDay] = useState(
     entry.dueDay !== null && !QUICK_DAYS.includes(entry.dueDay as 1 | 15),
   );
+  // The first installment: the entry's own, else the month shown (else today).
+  const [count, setCount] = useState(entry.installmentCount ?? 6);
+  const [from, setFrom] = useState(() => {
+    if (current) return { year: entry.installmentFromYear as number, month: entry.installmentFromMonth as number };
+    if (tracking) return tracking.month;
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  });
 
+  const rate = repeat === "rate";
   const monthly = repeat === 1;
-  const months = dueMonths({ repeatMonths: repeat, dueMonth });
+  const months = rate || monthly ? [] : dueMonths({ repeatMonths: repeat, dueMonth });
   const named =
     months.length === 1 ? LONG_MONTHS[months[0] - 1] : months.map((m) => SHORT_MONTHS[m - 1]).join(", ");
-  const others = monthly
+  const installment = { installmentCount: count, installmentFromYear: from.year, installmentFromMonth: from.month };
+  const others = rate
     ? null
-    : `Zählt nur im ${named} und zieht dann ${formatEuro(entry.amount)} von „übrig“ ab. In den anderen Monaten zählt er mit 0 €.`;
+    : monthly
+      ? null
+      : `Zählt nur im ${named} und zieht dann ${formatEuro(entry.amount)} von „übrig“ ab. In den anderen Monaten zählt er mit 0 €.`;
 
   function save() {
     const fd = new FormData();
     fd.set("id", entry.id);
-    fd.set("repeat", String(repeat));
-    fd.set("month", monthly ? "" : String(dueMonth));
+    fd.set("repeat", rate ? "1" : String(repeat));
+    fd.set("month", rate || monthly ? "" : String(dueMonth));
     fd.set("day", day === null ? "" : String(day));
+    if (rate) {
+      const clean = normalizeInstallment(count, from.year, from.month);
+      fd.set("installments", String(clean.installmentCount ?? ""));
+      fd.set("fromYear", String(clean.installmentFromYear ?? ""));
+      fd.set("fromMonth", String(clean.installmentFromMonth ?? ""));
+    }
     startTransition(async () => {
       await setEntryRecurrence(fd);
       onClose();
@@ -356,9 +386,83 @@ function RecurrenceSheet({
             {REPEAT_LABEL[r]}
           </Choice>
         ))}
+        <Choice on={rate} onClick={() => setRepeat("rate")}>
+          Als Rate
+        </Choice>
       </div>
 
-      {!monthly && (
+      {rate && (
+        <>
+          <p className="mx-1 mt-4 text-callout font-semibold text-muted" id="rate-count-label">
+            Wie viele Raten?
+          </p>
+          <div
+            role="group"
+            aria-labelledby="rate-count-label"
+            className="mt-2 flex items-center justify-between rounded-tile bg-sunken p-1.5"
+          >
+            <StepButton
+              label="Eine Rate weniger"
+              disabled={count <= MIN_INSTALLMENTS}
+              onClick={() => setCount((n) => Math.max(MIN_INSTALLMENTS, n - 1))}
+            >
+              −
+            </StepButton>
+            <output aria-live="polite" className="text-headline font-extrabold tabular-nums">
+              {count}
+            </output>
+            <StepButton
+              label="Eine Rate mehr"
+              disabled={count >= MAX_INSTALLMENTS}
+              onClick={() => setCount((n) => Math.min(MAX_INSTALLMENTS, n + 1))}
+            >
+              +
+            </StepButton>
+          </div>
+
+          <p className="mx-1 mt-4 text-callout font-semibold text-muted">Erste Rate</p>
+          <div className="mt-1 flex items-center justify-center gap-2">
+            <StepButton
+              label="Jahr zurück"
+              small
+              onClick={() => setFrom((f) => ({ ...f, year: f.year - 1 }))}
+            >
+              ‹
+            </StepButton>
+            <span className="min-w-14 text-center text-callout font-semibold tabular-nums">{from.year}</span>
+            <StepButton
+              label="Jahr vor"
+              small
+              onClick={() => setFrom((f) => ({ ...f, year: f.year + 1 }))}
+            >
+              ›
+            </StepButton>
+          </div>
+          <div role="group" aria-label="Monat der ersten Rate" className="mt-2 grid grid-cols-6 gap-1.5">
+            {SHORT_MONTHS.map((name, i) => {
+              const on = from.month === i + 1;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${LONG_MONTHS[i]} ${from.year}`}
+                  onClick={() => setFrom((f) => ({ ...f, month: i + 1 }))}
+                  className={cx(
+                    "h-11 rounded-field text-callout font-semibold transition-colors duration-(--motion-fast)",
+                    on ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
+                    focusRing,
+                  )}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {!rate && !monthly && (
         <>
           <p className="mx-1 mt-4 text-callout font-semibold text-muted">
             {repeat === 12 ? "In welchem Monat?" : "Einer der Monate"}
@@ -441,6 +545,13 @@ function RecurrenceSheet({
         </div>
       )}
 
+      {rate && (
+        <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">
+          <strong className="font-semibold">{installmentSpan(installment)}</strong>, {count} ×{" "}
+          {formatEuro(entry.amount)} = {formatEuro(Math.round(count * entry.amount * 100) / 100)}. Danach
+          zählt der Eintrag nicht mehr und neue Monate übernehmen ihn nicht.
+        </p>
+      )}
       {others && (
         <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">{others}</p>
       )}
@@ -456,6 +567,37 @@ function RecurrenceSheet({
         Fertig
       </Button>
     </Sheet>
+  );
+}
+
+/** A square − / + or ‹ / › button of the installment steppers. */
+function StepButton({
+  label,
+  onClick,
+  disabled = false,
+  small = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cx(
+        "grid h-11 w-11 place-items-center rounded-field font-bold disabled:opacity-40",
+        small ? "text-section text-muted hover:bg-sunken" : "bg-surface text-headline text-ink",
+        focusRing,
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

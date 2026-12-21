@@ -282,6 +282,13 @@ model Entry {
   // One calendar month (1..12) the item is due in; with repeatMonths it gives
   // every due month (repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov).
   dueMonth     Int?
+  // Installments (Raten, P7): paid installmentCount times, monthly, from
+  // installmentFromYear/-Month on. Counts only inside that range; a month
+  // after the last installment no longer copies the entry. Null = no
+  // installment (all three are set together).
+  installmentCount     Int?
+  installmentFromYear  Int?
+  installmentFromMonth Int?
   // Ticked as paid by hand (tap on the status icon) for this month only,
   // when the booking arrived but was not linked. Shown as paid; never copied
   // to other months, never changes a total.

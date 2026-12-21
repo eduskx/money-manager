@@ -3,6 +3,13 @@ import { useState, type ReactNode } from "react";
 import { openTotal, splitPaid, type EntryTracking } from "@/lib/entry-pill";
 import { formatEuro } from "@/lib/format";
 import type { EntryView } from "@/lib/month";
+import {
+  installmentLabel,
+  installmentNumber,
+  installmentOffText,
+  installmentSpan,
+  isInstallment,
+} from "@/lib/installments";
 import { nextDueText, repeatBadge } from "@/lib/recurrence";
 import { EntryRow } from "@/components/EntryRow";
 import { cx, focusRing } from "@/components/ui";
@@ -23,11 +30,42 @@ function RepeatBadge({ entry }: { entry: EntryView }) {
 }
 
 /**
+ * "Rate 2 von 6" next to an installment (P7) and one segment per
+ * installment below: paid ones filled, this month's half until it is paid.
+ */
+function InstallmentBadge({ entry, tracking }: { entry: EntryView; tracking: EntryTracking }) {
+  if (!tracking) return null;
+  const label = installmentLabel(entry, tracking.month);
+  const k = installmentNumber(entry, tracking.month);
+  if (!label || k === null || !isInstallment(entry)) return null;
+  const paidNow = entry.paid >= entry.amount;
+  return (
+    <>
+      <span className="rounded-full bg-accent/12 px-2 py-0.5 text-caption font-semibold text-accent">
+        {label}
+      </span>
+      <span aria-hidden className="order-last mt-0.5 flex basis-full gap-1">
+        {Array.from({ length: entry.installmentCount }, (_, i) => (
+          <span
+            key={i}
+            className={cx(
+              "h-1.5 min-w-0 flex-1 rounded-full",
+              i < k - 1 || (i === k - 1 && paidNow) ? "bg-accent" : i === k - 1 ? "bg-accent/45" : "bg-sunken",
+            )}
+          />
+        ))}
+      </span>
+    </>
+  );
+}
+
+/**
  * The editable entries of a sheet in their own order, each with its status
  * icon left of the name and a status line under it. With bank data one line
  * on top sums what is still open; the list is never regrouped by status
  * (Edu, 2026-12-19). `extra` adds something to an entry's status line
- * (Rücklagen: the account). `recurring` = Fixkosten: the icon asks "Wie oft?".
+ * (Rücklagen: the account). `recurring` = a category with fixed amounts:
+ * the status line asks "Wie oft?" (interval or installments, P7).
  *
  * `split` (the sheet lists its bookings above, Edu's pick B 2026-12-21):
  * a paid entry already shows as the pill on its booking, so only what is
@@ -116,12 +154,20 @@ function StatusEntryRow({
       status={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {recurring && <RepeatBadge entry={e} />}
+          {recurring && <InstallmentBadge entry={e} tracking={tracking} />}
           <EntryStatusText entry={tick.shown} tracking={tracking} recurring={recurring} />
           {extra?.(e)}
         </span>
       }
     />
   );
+}
+
+/** Why an item does not count here: next due month, or the installment range. */
+function notDueText(e: EntryView, year: number | null, month: number | null): string | null {
+  if (!isInstallment(e)) return nextDueText(e, year, month);
+  if (year === null || month === null) return `Rate · ${installmentSpan(e)}`;
+  return installmentOffText(e, { year, month });
 }
 
 /**
@@ -152,7 +198,7 @@ export function NotDueList({
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <RepeatBadge entry={e} />
               <span className="text-caption text-muted">
-                {nextDueText(e, year, month)}
+                {notDueText(e, year, month)}
                 {month !== null && " · zählt jetzt 0 €"}
               </span>
             </span>

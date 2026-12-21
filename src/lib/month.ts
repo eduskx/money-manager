@@ -13,6 +13,7 @@ import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-sta
 import { daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
 import { effectivePaid } from "@/lib/entry-match";
 import { countsIn } from "@/lib/recurrence";
+import { isPaidOff, type YearMonth } from "@/lib/installments";
 
 // ---------------------------------------------------------------------------
 // Beträge parsen
@@ -100,6 +101,10 @@ export type EntryView = {
   repeatMonths: number | null;
   /** A calendar month (1..12) it is due in, with repeatMonths. */
   dueMonth: number | null;
+  /** Installments (P7, installments.ts): count and first month, else null. */
+  installmentCount: number | null;
+  installmentFromYear: number | null;
+  installmentFromMonth: number | null;
   /** Learned merchant key of the booking that pays it. */
   matchKey: string | null;
   /** The household's own name for that merchant, if it has one. */
@@ -156,7 +161,7 @@ export const MAX_EXPENSE_COLUMNS = 100;
  */
 export async function loadMonthView(monthId: string): Promise<MonthView> {
   const [month, rows, columns, linked, ownNames] = await Promise.all([
-    prisma.month.findUnique({ where: { id: monthId }, select: { month: true } }),
+    prisma.month.findUnique({ where: { id: monthId }, select: { year: true, month: true } }),
     prisma.entry.findMany({
       where: { monthId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -180,6 +185,8 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     }),
   ]);
   const merchantNames = new Map(ownNames.map((n) => [n.key, n.name]));
+  // null = the Monatsgrundlage (no calendar month).
+  const at = month?.year != null && month.month != null ? { year: month.year, month: month.month } : null;
   const paid = new Map<string, number>();
   for (const l of linked) {
     if (!l.entryId || !l.section) continue;
@@ -222,6 +229,9 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       dueDay: r.dueDay,
       repeatMonths: r.repeatMonths,
       dueMonth: r.dueMonth,
+      installmentCount: r.installmentCount,
+      installmentFromYear: r.installmentFromYear,
+      installmentFromMonth: r.installmentFromMonth,
       matchKey: r.matchKey,
       matchName: r.matchKey ? (merchantNames.get(r.matchKey) ?? null) : null,
       savingsAccountId: r.savingsAccountId,
@@ -235,7 +245,7 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     else if (r.columnId) {
       const column = byColumn.get(r.columnId);
       if (!column) continue;
-      if (countsIn(r, month?.month ?? null)) column.entries.push(entry);
+      if (countsIn(r, at)) column.entries.push(entry);
       else column.notDue.push(entry);
     }
   }
@@ -359,6 +369,9 @@ type TemplateEntry = {
   dueDay: number | null;
   repeatMonths: number | null;
   dueMonth: number | null;
+  installmentCount: number | null;
+  installmentFromYear: number | null;
+  installmentFromMonth: number | null;
   matchKey: string | null;
   savingsAccountId: string | null;
 };
@@ -367,14 +380,16 @@ type TemplateEntry = {
  * Baut die Kopier-Daten für einen Ziel-Monat (aus Vormonat oder Standardplan):
  * neue Spalten (mit eigenen IDs) und die Einträge, deren columnId auf die
  * neue Spalte zeigt. Die Zuordnung läuft über `position` – die ist je Monat
- * eindeutig.
+ * eindeutig. Installments already paid off by the target month are left
+ * out (P7: they stop by themselves).
  */
 function buildCopy(
   targetMonthId: string,
-  targetDays: number,
+  target: YearMonth,
   templateColumns: TemplateColumn[],
   templateEntries: TemplateEntry[],
 ) {
+  const targetDays = daysInMonth(target.year, target.month);
   const columns = templateColumns.map((c) => ({
     id: randomUUID(),
     monthId: targetMonthId,
@@ -403,7 +418,7 @@ function buildCopy(
     templateColumns.map((c) => [c.id, c.position]),
   );
 
-  const entries = templateEntries.map((e) => {
+  const entries = templateEntries.filter((e) => !isPaidOff(e, target)).map((e) => {
     const pos = e.columnId != null ? positionByTemplateId.get(e.columnId) : undefined;
     return {
       monthId: targetMonthId,
@@ -415,6 +430,9 @@ function buildCopy(
       dueDay: e.dueDay,
       repeatMonths: e.repeatMonths,
       dueMonth: e.dueMonth,
+      installmentCount: e.installmentCount,
+      installmentFromYear: e.installmentFromYear,
+      installmentFromMonth: e.installmentFromMonth,
       matchKey: e.matchKey,
       savingsAccountId: e.savingsAccountId,
       columnId: pos != null ? (newIdByPosition.get(pos) ?? null) : null,
@@ -488,7 +506,7 @@ export async function createMonth(
       const created = await tx.month.create({
         data: { householdId, userId, year, month },
       });
-      const copy = buildCopy(created.id, daysInMonth(year, month), sourceColumns, sourceEntries);
+      const copy = buildCopy(created.id, { year, month }, sourceColumns, sourceEntries);
 
       if (copy.columns.length > 0) {
         await tx.expenseColumn.createMany({ data: copy.columns });
@@ -667,7 +685,7 @@ export async function loadMonthChain(
       month: m.month as number,
       // Fixed costs not due this month count 0 (Edu's pick A, 2026-12-19).
       entries: m.entries
-        .filter((e) => e.section !== Section.EXPENSE || countsIn(e, m.month))
+        .filter((e) => e.section !== Section.EXPENSE || countsIn(e, { year: m.year as number, month: m.month as number }))
         .map((e) => ({
           section: e.section,
           amount: Number(e.amount),
