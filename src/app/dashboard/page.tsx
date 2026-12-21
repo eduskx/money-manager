@@ -59,7 +59,7 @@ const DELETE_CLASS =
 /**
  * The Monat tab: Start and Budget in one place (Edu's pick C, 2026-12-21).
  * The hero says what really stays this month, then the transactions to
- * review, one list card "Monat" (Einnahmen, Rücklagen, what carries into
+ * review, the section "Monat" (Einnahmen and Rücklagen tiles, what carries into
  * the next month) and the categories as ring tiles. Every row and tile opens
  * its sheet right here. The month comes from the chip (?y=&m=).
  */
@@ -217,14 +217,6 @@ export default async function MonthPage({
         </>
       )}
 
-      <LinkRows className="mt-6">
-        <LinkRow href="/dashboard/vorlage" icon={<span aria-hidden className="text-[20px]">📋</span>}>
-          <span className="block font-semibold">Standardplan</span>
-          <span className="block text-caption text-muted">
-            Grundlage für jeden neuen Monat
-          </span>
-        </LinkRow>
-      </LinkRows>
 
       <ReadOnlyScope readOnly={readOnly}>
         {/* Deleting stays quiet and apart from the rest, and only where
@@ -245,7 +237,7 @@ export default async function MonthPage({
           {generatedKeys.length > 0 && (
             <form action={deleteAllMonths}>
               <ConfirmSubmit
-                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren, der Standardplan bleibt. Jeder Monat ist danach wieder leer; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
+                message={`Wirklich ALLE Monate löschen? Alle eingetragenen Monatsdaten gehen verloren, die Monatsgrundlage bleibt. Jeder Monat ist danach wieder leer; du landest beim aktuellen Monat (${monthYear.format(now)}).`}
                 className={DELETE_CLASS}
               >
                 Alle Monate löschen

@@ -15,7 +15,8 @@ function memberCount(n: number) {
 }
 
 /**
- * Household title in the header: avatars, name and a chevron. A tap opens
+ * Household title in the header: the full name and a chevron (no member
+ * avatars since P3: they took the room the name needs). A tap opens
  * the "Haushalt wählen" sheet from prototype C, with every household, the
  * own role, and the ways to invite or start a new household.
  */
@@ -41,8 +42,6 @@ export function HouseholdSwitcher({
         aria-haspopup="dialog"
         className={cx("-ml-1 flex min-h-12 min-w-0 max-w-full items-center gap-2.5 rounded-field px-1", focusRing)}
       >
-        {/* Avatars only in a shared household: alone, they repeat the profile avatar. */}
-        {(active?.initials.length ?? 0) > 1 && <AvatarStack initials={active?.initials ?? []} />}
         {/* Not a heading: every page brings its own h1 below the header. */}
         <span className="truncate font-ui text-xl font-extrabold tracking-tight text-ink sm:text-headline">
           {active?.name ?? "Haushalt"}

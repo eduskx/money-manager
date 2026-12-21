@@ -5,6 +5,7 @@ import { DEFAULT_PALETTE, paletteAttr } from "@/lib/palette";
 import { InlineScript } from "@/components/InlineScript";
 import { patternInitScript } from "@/lib/patterns";
 import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from "@/lib/theme-color";
+import { MONTH_BASIS_INIT_SCRIPT } from "@/lib/month-basis-hint";
 
 export const metadata: Metadata = {
   title: "Monatsblick",
@@ -71,6 +72,7 @@ export default function RootLayout({
       <head>
         <InlineScript html={themeInitScript} />
         <InlineScript html={patternInitScript} />
+        <InlineScript html={MONTH_BASIS_INIT_SCRIPT} />
       </head>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>

@@ -68,7 +68,7 @@ export async function EmptyMonthTile({
         {hidden}
         <input type="hidden" name="source" value={previous ? "previous" : "standard"} />
         <button type="submit" className={buttonClasses({ size: "md", block: true })}>
-          {previous ? `Plan von ${prevName} übernehmen` : "Standardplan übernehmen"}
+          {previous ? `Plan von ${prevName} übernehmen` : "Monatsgrundlage übernehmen"}
         </button>
         <p className="text-caption text-muted tabular-nums">{summary(previous ?? standard!)}</p>
       </form>
@@ -77,7 +77,7 @@ export async function EmptyMonthTile({
           {hidden}
           <input type="hidden" name="source" value="standard" />
           <button type="submit" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            Lieber mit dem Standardplan starten
+            Lieber mit der Monatsgrundlage starten
           </button>
         </form>
       )}

@@ -269,3 +269,14 @@ export function IconCalendar({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+/** Stacked layers: the Monatsgrundlage every new month is built on. */
+export function IconLayers({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 3 3 8l9 5 9-5-9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+      <path d="m3 17.5 9 4.5 9-4.5" opacity={0.5} />
+    </svg>
+  );
+}

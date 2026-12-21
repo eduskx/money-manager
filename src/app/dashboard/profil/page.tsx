@@ -10,7 +10,7 @@ import { PatternPicker } from "@/components/PatternPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FreeAmountPeriodToggle } from "@/components/FreeAmountPeriodToggle";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
-import { Card, LinkRow, LinkRows } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { SettingsTabs } from "@/components/SettingsTabs";
 import { parseSettingsTab, visibleSettingsTabs } from "@/lib/settings-tabs";
 import { loadBankStatus } from "@/lib/bank/actions";
@@ -48,7 +48,7 @@ export default async function ProfilPage({
 
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <SubPageHeader backHref="/dashboard" backLabel="Start" title="Einstellungen" />
+      <SubPageHeader backHref="/dashboard" backLabel="Monat" title="Einstellungen" />
 
       {/* The consent hint stays above the tabs: it is the one thing the
           avatar badge points to, whichever tab is open. */}
@@ -78,22 +78,6 @@ export default async function ProfilPage({
             <FreeAmountPeriodToggle period={user.freeAmountPeriod} />
           </div>
         </Card>
-      )}
-
-      {/* The standard plan sits here (simplify S3): new months copy the
-          previous month, so it is a setting, not a daily screen. */}
-      {/* The start point left this tab (review 2026-12-21): it confused new
-          users, and "Geht in den ‹Monat›" in Budget now corrects a carry. */}
-      {tab === "budget" && (
-        <>
-          <h2 className="sr-only">Budget</h2>
-          <LinkRows className="mt-4">
-            <LinkRow href="/dashboard/vorlage">
-              Standardplan
-              <span className="block truncate text-caption text-muted">Die Grundlage für neue Monate</span>
-            </LinkRow>
-          </LinkRows>
-        </>
       )}
 
       {tab === "bank" && bank.enabled && (

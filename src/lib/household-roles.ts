@@ -30,7 +30,7 @@ export const ROLE_LABEL: Record<HouseholdRole, string> = {
 /** One line on what a role may do, for the invite and member screens. */
 export const ROLE_HINT: Record<HouseholdRole, string> = {
   OWNER: "Darf alles, auch Mitglieder verwalten",
-  EDITOR: "Darf Monate, Standardplan und Sparkonten ändern",
+  EDITOR: "Darf Monate, Monatsgrundlage und Sparkonten ändern",
   VIEWER: "Sieht alles, ändert nichts",
 };
 

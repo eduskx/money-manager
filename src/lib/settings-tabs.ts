@@ -3,13 +3,16 @@
  * control under the title instead of one long page. The tab lives in the URL
  * (?tab=), so the back button, reloads and deep links (consent reminder,
  * back link of the standard plan) land on the right one.
+ *
+ * No "Budget" tab since P3 (Edu, 2026-12-21): it only held the link to the
+ * Monatsgrundlage, which now sits in the Monat tab. An old ?tab=budget link
+ * falls back to the first tab.
  */
-export const SETTINGS_TABS = ["darstellung", "budget", "bank", "konto"] as const;
+export const SETTINGS_TABS = ["darstellung", "bank", "konto"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
   darstellung: "Darstellung",
-  budget: "Budget",
   bank: "Bank",
   konto: "Konto",
 };
