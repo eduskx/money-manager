@@ -5,6 +5,7 @@
 
 import { AutoReason, Prisma, Section } from "@prisma/client";
 
+import { shiftMonth } from "@/lib/booking-detail";
 import { berlinToday } from "@/lib/entry-pill";
 import { lockHousehold } from "@/lib/household";
 import { isPaidOff, NO_INSTALLMENT, normalizeInstallment, type YearMonth } from "@/lib/installments";
@@ -316,6 +317,44 @@ async function createEntry(db: Tx, column: Pick<Column, "id" | "monthId" | "entr
     select: { id: true },
   });
   return entry.id;
+}
+
+export type NewInstallmentInput = {
+  /** Category with fixed amounts, in a real month. */
+  columnId: string;
+  label: string;
+  cents: number;
+  count: number;
+  /** Which installment falls into the category's month (1 = it starts there). */
+  number: number;
+};
+
+export type NewInstallmentResult = { ok: true } | { ok: false; reason: "no-category" | "estimate-category" | "name-taken" };
+
+/** "Neue Rate" typed by hand: the entry in this month, later months and the Monatsgrundlage. */
+export async function createInstallment(householdId: string, input: NewInstallmentInput): Promise<NewInstallmentResult> {
+  return prisma.$transaction(async (db) => {
+    await lockHousehold(db, householdId);
+    const column = await findColumn(db, householdId, input.columnId);
+    if (!column) return { ok: false, reason: "no-category" } as const;
+    if (column.budgetLimit !== null) return { ok: false, reason: "estimate-category" } as const;
+    if (column.entries.some((e) => sameLabel(e.label, input.label))) return { ok: false, reason: "name-taken" } as const;
+    const at: YearMonth = { year: column.month.year!, month: column.month.month! };
+    const first = shiftMonth(at, 1 - input.number);
+    const data: EntryData = {
+      dueDay: null,
+      repeatMonths: null,
+      dueMonth: null,
+      ...normalizeInstallment(input.count, first.year, first.month),
+      label: input.label,
+      matchKey: null,
+      amount: new Prisma.Decimal(input.cents).div(100),
+    };
+    await createEntry(db, column, data);
+    await carryIntoPlan(db, householdId, column, at, { oldLabel: input.label, oldAmount: null, data });
+    await categorizeInbox(db, householdId);
+    return { ok: true } as const;
+  });
 }
 
 /** Whether most of the merchant's other payments of the last year cost about the same. */

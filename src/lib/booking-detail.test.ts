@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { kindOf, monthChoices, placeInMonth, shiftMonth, type DetailColumn } from "@/lib/booking-detail";
+import { guessRate, kindOf, monthChoices, placeInMonth, repeatText, shiftMonth, type DetailColumn } from "@/lib/booking-detail";
 
 const column = (id: string, name: string): DetailColumn => ({ id, name, emoji: null, fixed: false, budgetLimit: null });
 
@@ -40,5 +40,42 @@ describe("kindOf", () => {
     expect(kindOf(null)).toBeNull();
     expect(kindOf({ kind: "ignore" })).toBe("IGNORE");
     expect(kindOf({ kind: "column", columnId: "x" })).toBe("EXPENSE");
+  });
+});
+
+describe("guessRate", () => {
+  const dec = { year: 2026, month: 12 };
+  const booking = { month: dec, cents: 5000, date: "2026-12-15", text: "Muster Amt" };
+  const paid = (month: number, cents = 5000, year = 2026) => ({ month: { year, month }, cents });
+
+  it("counts the months right before it, up to the first gap", () => {
+    expect(guessRate(booking, [paid(11), paid(10), paid(8)])).toEqual({
+      first: { year: 2026, month: 10 },
+      count: null,
+      earlier: 2,
+    });
+  });
+  it("ignores other amounts and starts with this booking when alone", () => {
+    expect(guessRate(booking, [paid(11, 1299)])).toEqual({ first: dec, count: null, earlier: 0 });
+  });
+  it("trusts the number in the bank text, across the year", () => {
+    const jan = { ...booking, month: { year: 2027, month: 1 }, date: "2027-01-15", text: "Rate 3 von 12" };
+    expect(guessRate(jan, [paid(12), paid(11), paid(10)])).toEqual({
+      first: { year: 2026, month: 11 },
+      count: 12,
+      earlier: 2,
+    });
+  });
+});
+
+describe("repeatText", () => {
+  const dec = { year: 2026, month: 12 };
+  it("names the rhythm or the installment", () => {
+    expect(repeatText(null, dec)).toBe("Nein");
+    expect(repeatText({ every: 1, installment: null, dueDay: 1 }, dec)).toBe("Jeden Monat");
+    expect(repeatText({ every: 12, installment: null, dueDay: 1 }, dec)).toBe("Jährlich");
+    expect(
+      repeatText({ every: 1, installment: { count: 10, first: { year: 2026, month: 8 } }, dueDay: 15 }, dec),
+    ).toBe("Rate 5 von 10");
   });
 });

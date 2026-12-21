@@ -14,6 +14,8 @@ import { ASSIGN_FAILED, choiceLabel } from "./labels";
 export type AssignTarget = BookingHead & {
   /** Assigned already; false = still in "Zu prüfen". */
   assigned: boolean;
+  /** Opens at "Wiederholt sich" with "Als Rate" chosen (Raten sheet). */
+  asRate?: boolean;
   /** Set when it is split: the split sheet opens instead. */
   split?: { year: number; month: number; columns: ColumnOption[] | null; parts: SplitPartView[] } | null;
 };
@@ -91,6 +93,7 @@ export function useAssign(onChanged?: () => unknown) {
           key={sheet.id}
           head={sheet}
           open={!sheet.assigned}
+          asRate={sheet.asRate}
           busy={busy}
           onClose={() => setSheet(null)}
           onPlace={(choice, { columns, ...opts }) => assign(sheet.id, choice, columns, opts)}

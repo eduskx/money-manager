@@ -337,6 +337,15 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   inside the same sheet. Assigned bookings save at once, open ones hand over
   to the inbox (toast + undo). Only MANUAL bookings can be deleted, bank ones
   are ignored. Never build a second booking sheet.
+- **„Wiederholt sich"** (T2, Edu's pick A, 2026-12-22, UI
+  `transactions/BookingRepeat`, a step of that sheet; money out only): makes
+  the entry the booking pays monthly / every 3, 6, 12 months / an installment
+  via `createPlanFromBooking` (`plan-from-booking.ts`: creates or reuses the
+  entry, links the booking, carries it into later months + Monatsgrundlage).
+  „Als Rate" asks for the count and which one this is; `guessRate` prefills
+  both from the bank text or the merchant's gapless earlier months. „Nein"
+  (`stopRepeating`) deletes that entry here, in later months and in the
+  Monatsgrundlage; bookings stay. Richtwert categories are not offered.
 - **Bookings in every sheet + „Umsatz zuweisen"** (Granola 2026-12-20,
   Edu's pick A, `booking-picker.ts` pure, `booking-picker-db.ts`, actions
   in `category-transaction-actions.ts`, UI `CategoryBookings`): with bank
@@ -532,9 +541,14 @@ pick A + C)**
   later months and the Monatsgrundlage). `countsIn(r, {year, month} | null)`
   counts an installment only from its first to its last month (the
   Monatsgrundlage never), `buildCopy` drops paid-off ones. „Rate k von n“
-  counts by month, not by bank payment. UI: pill + one segment per
-  installment under the entry, `InstallmentsRow` („N Raten laufen“, sheet
-  with what is left) under the Einnahmen/Rücklagen tiles.
+  counts by month, not by bank payment. UI: the rhythm is a pill button on
+  every fixed-amount entry („jeden Monat", „Rate 5 von 10", opens „Wie oft?";
+  T2), one segment per installment (`InstallmentSegments`). `InstallmentsRow`
+  under the Einnahmen/Rücklagen tiles is always there in real months; its
+  sheet lists running installments, suggestions (`loadPlanSuggestionList`:
+  „Sieht nach einer Rate aus", then up to 5 steady charges under „Kommt jeden
+  Monat"), „Umsatz aus der Liste wählen" and „Selbst eintragen"
+  (`createInstallment`).
 - **From a booking to a plan entry (T2, 2026-12-21, logic only, UI
   pending):** `suggestPlanEntries` (`plan-suggestions.ts` pure) finds steady
   charges (rhythm of `subscriptions.ts`, per merchant, else per merchant +
