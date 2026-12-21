@@ -25,9 +25,13 @@ export function SubscriptionTile({ subs, monthlyCents }: { subs: Subscription[];
     >
       <span className="min-w-0 flex-1">
         <span className="block text-caption font-semibold text-muted">Abos &amp; Verträge</span>
-        <span className="block text-headline font-bold tabular-nums">
-          {formatCents(monthlyCents)} <span className="text-callout font-medium text-muted">im Monat</span>
-        </span>
+        {subs.length === 0 ? (
+          <span className="block text-callout text-muted">Noch keine erkannt · selbst eintragen</span>
+        ) : (
+          <span className="block text-headline font-bold tabular-nums">
+            {formatCents(monthlyCents)} <span className="text-callout font-medium text-muted">im Monat</span>
+          </span>
+        )}
       </span>
       <span aria-hidden className="flex shrink-0 pl-2">
         {subs.slice(0, SHOWN).map((s) => (
