@@ -634,13 +634,23 @@ pick A + C)**
   income (money in during the month's last 7 days that counts for the next
   month, placed there or still in the inbox, not MANUAL) − what is still open (per category
   max(0, plan − actual), then the Rücklagen). The hero line reads „x auf dem
-  Konto · y gehen noch raus", rows show „x € offen" under „Geht noch raus",
+  Konto", the button below it „y gehen noch raus", rows show „x € offen" under „Geht noch raus",
   `HeldIncomeNote` says when next month's money is there; the Budget head
   shows the same number. Past/future months and households without a
   balance keep `moneyLeft`. Start point/opening balance no longer matter
   for the running month of a bank household. A category row opens that
   category's sheet right on Start (L4, `StartColumnRow` + `ColumnSheet`,
   the same sheet the Budget tile opens); the Rücklagen row links to Budget.
+
+- **"Geht noch raus"** (Edu's pick A, 2026-12-23, `still-to-go.ts` pure, UI
+  `start/StillToGo`): the hero's "x € gehen noch raus" is a button (running
+  month with bank data, also without a balance) that opens every charge
+  behind the number: Mit Termin (by day, overdue first), Ohne festen Termin,
+  Rücklagen, Reserviert (Richtwerte). The list ALWAYS adds up to
+  `balanceLeft.open`: a ticked entry no booking paid stays listed, and money
+  out that belongs to no open entry is taken off under "Schon ausgegeben".
+  The button uses `--hero-button` (`globals.css`), darker than the card in
+  light mode, because a lighter fill fails AA.
 
 **Own merchant names** (Edu 2026-12-18, pick B: own page,
 `MerchantName`, `merchant-names.ts`, actions `merchant-name-actions.ts`,

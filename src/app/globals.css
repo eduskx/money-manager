@@ -555,7 +555,13 @@ html[data-card-pattern="haeschen"] .hero-card {
    --on-accent, schwach, damit die Zahl lesbar bleibt. */
 .hero-card {
   --pattern: none;
+  /* A button on the card: away from --on-accent, so its text keeps AA
+     contrast in every world (a lighter fill drops to 3.5:1). */
+  --hero-button: color-mix(in srgb, var(--accent), black 14%);
   isolation: isolate;
+}
+.dark .hero-card {
+  --hero-button: color-mix(in srgb, var(--accent), white 20%);
 }
 /* Vorschau im Auswahl-Sheet: wie auf der Karte (on-accent auf accent). */
 .pattern-swatch.pattern-swatch-card {

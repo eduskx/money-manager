@@ -9,7 +9,7 @@
 // Richtwert in the running month keeps every coming week set aside
 // (`reserved`, week-plan.ts; Edu, 2026-12-22).
 
-import { entryStatus, openAmount, type EntryStatus, type YearMonth } from "@/lib/entry-match";
+import { openAmount } from "@/lib/entry-match";
 
 /**
  * An income entry as far as counting it needs: planned amount, what counts as
@@ -94,35 +94,6 @@ export function moneyLeft(input: MoneyLeftInput): MoneyLeft {
   const expenses = round(input.columns.reduce((sum, c) => sum + takenByColumn(c), 0));
   const ruecklagen = round(Math.max(input.planRuecklagen, input.actualRuecklagen));
   return { income, expenses, ruecklagen, free: round(income - expenses - ruecklagen) };
-}
-
-export type DueItem = {
-  id: string;
-  label: string;
-  open: number;
-  dueDay: number;
-  status: Extract<EntryStatus, "open" | "partial" | "overdue">;
-};
-
-/**
- * Plan items with a due day that are not paid yet, overdue first, then by
- * due day. Income is left out: "fällig" is about money going out.
- */
-export function dueItems(
-  entries: readonly { id: string; label: string; amount: number; dueDay: number | null; paid: number; section: string }[],
-  month: YearMonth,
-  today: Date,
-): DueItem[] {
-  const items: DueItem[] = [];
-  for (const e of entries) {
-    if (e.section === "INCOME" || e.dueDay === null) continue;
-    const status = entryStatus(e, e.paid, month, today);
-    if (status === "paid") continue;
-    items.push({ id: e.id, label: e.label, open: openAmount(e, e.paid), dueDay: e.dueDay, status });
-  }
-  return items.sort(
-    (a, b) => Number(b.status === "overdue") - Number(a.status === "overdue") || a.dueDay - b.dueDay,
-  );
 }
 
 /**
