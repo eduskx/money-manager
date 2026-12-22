@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import type { HistoryRange } from "@/lib/analytics";
+import { HISTORY_RANGES, rangeLabel, type HistoryRange } from "@/lib/analytics";
 import { IconCheck, IconChevronDown } from "@/components/icons";
 import { cx, focusRing, Sheet } from "@/components/ui";
 
 /**
  * "6 Monate ▾" in the Verlauf card (P5, Edu's pick: variant A with C's
- * filter): opens a sheet with the ranges. Each option is a link, so the
- * range lives in the URL (?monate=) like the month and the view.
+ * filter): opens a sheet with the ranges, short to long. Each option is a
+ * link, so the range lives in the URL (?zeit=) like the month.
  */
 export function RangePicker({ value, hrefs }: { value: HistoryRange; hrefs: Record<HistoryRange, string> }) {
   const [open, setOpen] = useState(false);
-  const ranges = Object.keys(hrefs).map(Number) as HistoryRange[];
   return (
     <>
       <button
@@ -28,13 +27,13 @@ export function RangePicker({ value, hrefs }: { value: HistoryRange; hrefs: Reco
         )}
       >
         <span className="sr-only">Zeitraum: </span>
-        {value} Monate
+        {rangeLabel(value)}
         <IconChevronDown className="h-4 w-4" />
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Zeitraum">
         <ul className="pb-2">
-          {ranges.map((r, i) => {
+          {HISTORY_RANGES.map((r, i) => {
             const active = r === value;
             return (
               <li key={r} className={cx(i > 0 && "border-t border-line")}>
@@ -50,7 +49,7 @@ export function RangePicker({ value, hrefs }: { value: HistoryRange; hrefs: Reco
                     focusRing,
                   )}
                 >
-                  Letzte {r} Monate
+                  Letzte {rangeLabel(r)}
                   {active && <IconCheck className="h-5 w-5 text-accent" />}
                 </Link>
               </li>

@@ -25,44 +25,6 @@ export const barLabel = (p: Period, dense: boolean) => (dense ? p.label.slice(0,
 
 const signed = (percent: number) => (percent > 0 ? `+${percent} %` : percent < 0 ? `−${-percent} %` : "±0 %");
 
-/** "Wochen | Monate" as links, so the choice lives in the URL. */
-export function PeriodSwitch({
-  value,
-  hrefs,
-}: {
-  value: "wochen" | "monate";
-  hrefs: { wochen: string; monate: string };
-}) {
-  const options = [
-    { value: "wochen", label: "Wochen" },
-    { value: "monate", label: "Monate" },
-  ] as const;
-  return (
-    <nav aria-label="Zeitraum" className="flex rounded-field bg-sunken p-[3px]">
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Link
-            key={o.value}
-            href={hrefs[o.value]}
-            replace
-            scroll={false}
-            aria-current={selected ? "page" : undefined}
-            className={cx(
-              "flex min-h-11 flex-1 items-center justify-center rounded-[11px] text-callout font-bold",
-              "transition-colors duration-(--motion-fast) ease-standard",
-              focusRing,
-              selected ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-            )}
-          >
-            {o.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 /**
  * Bars per period, stacked by category, with the average as a dashed line.
  * The last bar (the selected period) is outlined; a running one is lighter

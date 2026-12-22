@@ -36,5 +36,5 @@ export async function loadCategoryLinkInfo(
   ]);
   const info = plan.find((c) => categoryKey(c.name) === key);
   if (!info) return { count, average: null };
-  return { count, average: buildCategoryDetail("monate", rows, info, today, selected, DEFAULT_RANGE).average };
+  return { count, average: buildCategoryDetail(rows, info, today, selected, DEFAULT_RANGE).average };
 }

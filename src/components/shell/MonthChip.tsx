@@ -44,7 +44,7 @@ export function MonthChip({
   maxYear: number;
   maxMonth: number;
   generatedKeys: string[];
-  /** Other params of the page to keep when the month changes (`monate=12`). */
+  /** Other params of the page to keep when the month changes (`zeit=12m`). */
   keepQuery?: string;
 }) {
   const router = useRouter();
