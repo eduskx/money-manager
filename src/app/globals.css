@@ -393,10 +393,25 @@
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --animate-sheet-in: sheet-in 250ms var(--ease-enter);
   --animate-fade-in: fade-in 200ms var(--ease-standard);
+  /* The next step inside a sheet slides in from the right, back from the left. */
+  --animate-step-in: step-in 250ms var(--ease-enter);
+  --animate-step-back: step-back 250ms var(--ease-enter);
 
   @keyframes sheet-in {
     from {
       transform: translateY(100%);
+    }
+  }
+  @keyframes step-in {
+    from {
+      transform: translateX(3rem);
+      opacity: 0;
+    }
+  }
+  @keyframes step-back {
+    from {
+      transform: translateX(-3rem);
+      opacity: 0;
     }
   }
   @keyframes fade-in {

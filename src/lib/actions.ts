@@ -13,7 +13,7 @@ import { isInstallment, normalizeInstallment } from "@/lib/installments";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
-import { parseAmount, readAmountInput } from "@/lib/calc";
+import { parseAmount, parseMoney, readAmountInput } from "@/lib/calc";
 import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
   createFirstPlan,
@@ -29,6 +29,8 @@ import {
   SAVINGS_TYPE_INFO,
   type SavingsAccountType,
 } from "@/lib/savings-types";
+import { dayToDate, movementBlockId } from "@/lib/savings-deposits";
+import { dayInBerlin } from "@/lib/savings-movements";
 import { categorizeInbox } from "@/lib/transactions";
 import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly, switchEstimateMode } from "@/lib/estimate";
 import { refreshAutoEstimates } from "@/lib/estimate-db";
@@ -959,9 +961,24 @@ export async function deleteCustomBlock(formData: FormData) {
 // Sparkonten (no limit for users; MAX_SAVINGS_ACCOUNTS only guards abuse)
 // ---------------------------------------------------------------------------
 
-// Legt sofort ein Konto der gewählten Art an (Tagesgeld, Depot, Sparziel) und
-// öffnet es. Der Name ist der Standardname der Art; umbenannt wird danach per
-// Stift, wie überall in der App (kein Namensfeld vorab).
+const NewSavingsAccount = z.object({
+  name: z.string().trim().max(60),
+  target: z.string().trim().max(40),
+  balance: z.string().trim().max(40),
+});
+
+/** An optional positive amount field: null when empty, undefined when it is no valid amount. */
+function readOptionalAmount(raw: string): Prisma.Decimal | null | undefined {
+  if (!raw) return null;
+  const amount = parseMoney(raw);
+  if (amount === null || amount < 0 || amount > MAX_SAVINGS_TARGET) return undefined;
+  return amount === 0 ? null : new Prisma.Decimal(amount.toFixed(2));
+}
+
+// Creates an account from the "Neues Konto" sheet and opens it: the type
+// (step 1), then name, target of a goal and what is already on it (step 2,
+// T4). Everything but the type is optional; an empty name becomes the type's
+// default name. The balance becomes the first deposit, dated today.
 export async function addSavingsAccount(formData?: FormData) {
   const ctx = await requireEditableHousehold();
   if (!ctx) return;
@@ -969,6 +986,15 @@ export async function addSavingsAccount(formData?: FormData) {
 
   const rawType = formData?.get("type");
   const type: SavingsAccountType = isSavingsAccountType(rawType) ? rawType : "TAGESGELD";
+  const input = NewSavingsAccount.safeParse({
+    name: formData?.get("name") ?? "",
+    target: formData?.get("target") ?? "",
+    balance: formData?.get("balance") ?? "",
+  });
+  if (!input.success) return;
+  const targetAmount = type === "GOAL" ? readOptionalAmount(input.data.target) : null;
+  const balance = readOptionalAmount(input.data.balance);
+  if (targetAmount === undefined || balance === undefined) return;
 
   const count = await prisma.savingsAccount.count({ where: { householdId } });
   if (count >= MAX_SAVINGS_ACCOUNTS) return;
@@ -978,15 +1004,31 @@ export async function addSavingsAccount(formData?: FormData) {
     _max: { position: true },
   });
 
-  const account = await prisma.savingsAccount.create({
-    data: {
-      householdId,
-      userId: ctx.userId, // Legacy-Spalte, siehe schema.prisma
-      name: SAVINGS_TYPE_INFO[type].defaultName,
-      type,
-      position: (last._max.position ?? -1) + 1,
-    },
-    select: { id: true },
+  const account = await prisma.$transaction(async (db) => {
+    const created = await db.savingsAccount.create({
+      data: {
+        householdId,
+        userId: ctx.userId, // Legacy-Spalte, siehe schema.prisma
+        name: input.data.name || SAVINGS_TYPE_INFO[type].defaultName,
+        type,
+        targetAmount,
+        position: (last._max.position ?? -1) + 1,
+      },
+      select: { id: true },
+    });
+    if (balance) {
+      const day = dayInBerlin(new Date());
+      await db.tagesgeldEntry.create({
+        data: {
+          blockId: await movementBlockId(db, created.id, "in"),
+          label: "Startguthaben",
+          amount: balance,
+          date: dayToDate(day),
+          year: Number(day.slice(0, 4)),
+        },
+      });
+    }
+    return created;
   });
 
   revalidateTagesgeld();

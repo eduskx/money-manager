@@ -2,7 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 
-import { parseAmount } from "@/lib/calc";
+import { parseMoney } from "@/lib/calc";
 import { createCategory } from "@/lib/category-create-actions";
 import { CHECK_INPUT, FAILED } from "@/lib/messages";
 import { IconPencil, IconPlus } from "@/components/icons";
@@ -81,7 +81,7 @@ function NewCategoryForm({
 
   function save() {
     if (!name.trim()) return setError("Gib der Kategorie noch einen Namen.");
-    const value = amount.trim() ? parseAmount(amount) : 0;
+    const value = amount.trim() ? parseMoney(amount) : 0;
     if (kind === "limit" && (value === null || value < 0)) return setError("Prüf bitte den Betrag.");
     setError(null);
     startTransition(async () => {

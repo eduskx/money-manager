@@ -312,6 +312,24 @@ describe("savings account types", () => {
     expect(created.name).toBe("Notgroschen");
   });
 
+  it("takes name, target and starting balance from the second step", async () => {
+    await addSavingsAccount(form({ type: "GOAL", name: " Fahrrad ", target: "1.500", balance: "250" })).catch(() => {});
+    const created = await prisma.savingsAccount.findFirstOrThrow({
+      where: { householdId: shared.id, name: "Fahrrad" },
+      include: { blocks: { include: { entries: true } } },
+    });
+    expect(Number(created.targetAmount)).toBe(1500);
+    expect(created.blocks).toHaveLength(1);
+    expect(created.blocks[0].kind).toBe("EINNAHMEN");
+    expect(created.blocks[0].entries.map((e) => [e.label, Number(e.amount)])).toEqual([["Startguthaben", 250]]);
+  });
+
+  it("creates nothing when an amount makes no sense", async () => {
+    const before = await prisma.savingsAccount.count();
+    await addSavingsAccount(form({ type: "TAGESGELD", balance: "viel" }));
+    expect(await prisma.savingsAccount.count()).toBe(before);
+  });
+
   it("falls back to Tagesgeld for an unknown type", async () => {
     await addSavingsAccount(form({ type: "LOTTO" })).catch(() => {});
     const types = await prisma.savingsAccount.findMany({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isFormulaInput, parseAmount, readAmountInput } from "./calc";
+import { isFormulaInput, parseAmount, parseMoney, readAmountInput } from "./calc";
 
 describe("isFormulaInput", () => {
   it.each(["=60+30", "60+30", "100/4", "2*3", "60-20", "60 - 20", "=42"])(
@@ -107,5 +107,17 @@ describe("readAmountInput", () => {
 
   it("keeps an invalid formula but returns no amount", () => {
     expect(readAmountInput("=1/0")).toEqual({ amount: null, formula: "=1/0" });
+  });
+});
+
+describe("parseMoney", () => {
+  it.each([
+    ["2.400", 2400],
+    ["1.500,50 €", 1500.5],
+    ["60.50", 60.5],
+    ["25,00", 25],
+    ["=60+30", 90],
+  ])("reads %s as %d", (raw, value) => {
+    expect(parseMoney(raw)).toBe(value);
   });
 });
