@@ -19,7 +19,7 @@ export type SavingsTypeInfo = {
   label: string;
   /** One line under the label in the picker. */
   description: string;
-  /** Name of a new account of this type (renamed later via the pencil). */
+  /** Name of a new account of this type (renamed later in its settings). */
   defaultName: string;
   /** Labels of the two per-year blocks. */
   inLabel: string;

@@ -303,8 +303,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
   „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen führt zum
   zweiten Schritt (Name, Ziel, Guthaben), der das Konto anlegt und öffnet. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
-  S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (antippen), Art,
-  Löschen.
+  S4 die Bewegungsliste (siehe oben), Name (antippen), Art und Löschen im
+  Sheet hinter dem Zahnrad oben rechts (`AccountSettingsButton`, Edu's pick A,
+  2026-12-23; für VIEWER ausgeblendet).
 
 **Richtwerte (`src/lib/estimate.ts` pure, `estimate-db.ts`, Edu 2026-12-18)**
 - A category is "Feste Beträge" (entries) or a "Richtwert" (`budgetLimit`
@@ -1178,7 +1179,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
-| `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Name/Art/Löschen |
+| `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Zahnrad oben (Name/Art/Löschen) |
 | `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|bank|konto`, `settings-tabs.ts`): Darstellung, Bankverbindungen + CSV-Import, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
