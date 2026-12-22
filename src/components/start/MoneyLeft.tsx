@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { formatEuro } from "@/lib/format";
 import type { MoneyLeftBar } from "@/lib/start-rows";
 import { cx } from "@/components/ui";
@@ -17,6 +19,7 @@ export function MoneyLeftHero({
   daysLeft,
   bar,
   account,
+  children,
 }: {
   label: string;
   free: number;
@@ -26,7 +29,9 @@ export function MoneyLeftHero({
   daysLeft: number | null;
   bar: MoneyLeftBar;
   /** Counted from the account balance: shown instead of the income line. */
-  account?: { balance: number; open: number };
+  account?: { balance: number };
+  /** The "x € gehen noch raus" button (`StillToGoButton`). */
+  children?: ReactNode;
 }) {
   const over = free < 0;
   const [euros, cents] = formatEuro(Math.abs(free)).split(",");
@@ -75,7 +80,8 @@ export function MoneyLeftHero({
       )}
       {account ? (
         <p className="mt-2.5 text-caption tabular-nums opacity-85">
-          {formatEuro(account.balance)} auf dem Konto · {formatEuro(account.open)} gehen noch raus
+          {formatEuro(account.balance)} auf dem Konto
+          {!children && " · nichts geht mehr raus"}
         </p>
       ) : (
         <div className="mt-2.5 flex items-baseline justify-between gap-3 text-caption tabular-nums">
@@ -85,6 +91,7 @@ export function MoneyLeftHero({
           )}
         </div>
       )}
+      {children}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { balanceLeft, dueItems, isMonthEndDay, moneyLeft } from "./forecast";
+import { balanceLeft, isMonthEndDay, moneyLeft } from "./forecast";
 
 describe("moneyLeft", () => {
   const base = { carry: 200, incomeEntries: [{ amount: 2800, paid: 0 }], planRuecklagen: 400 };
@@ -62,28 +62,6 @@ describe("moneyLeft", () => {
     const ticked = moneyLeft({ ...input, incomeEntries: [{ amount: 2422, paid: 2422, linked: 0 }] });
     expect(ticked).toEqual(open);
     expect(ticked.income).toBe(2422);
-  });
-});
-
-describe("dueItems", () => {
-  const dec = { year: 2026, month: 12 };
-  const today = new Date("2026-12-17T00:00:00Z");
-  const e = (id: string, dueDay: number | null, paid = 0, section = "EXPENSE") => ({
-    id,
-    label: id,
-    amount: 50,
-    dueDay,
-    paid,
-    section,
-  });
-
-  it("lists unpaid items with a due day, overdue first, then by day", () => {
-    const items = dueItems([e("a", 28), e("b", 10), e("c", 20), e("d", 1, 50), e("e", null), e("f", 5, 0, "INCOME")], dec, today);
-    expect(items.map((i) => [i.id, i.status])).toEqual([
-      ["b", "overdue"],
-      ["c", "open"],
-      ["a", "open"],
-    ]);
   });
 });
 

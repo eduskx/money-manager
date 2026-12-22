@@ -38,6 +38,9 @@ import { daysInMonth } from "@/lib/estimate";
 import { loadWeekPlans } from "@/lib/week-plan-db";
 import type { WeekPlan } from "@/lib/week-plan";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
+import { stillToGo } from "@/lib/still-to-go";
+import { categoryIcon } from "@/components/budget/column-status";
+import { StillToGoButton } from "@/components/start/StillToGo";
 import { berlinToday } from "@/lib/entry-pill";
 import { loadAccountOptions } from "@/lib/tagesgeld";
 import { BudgetBoard } from "@/components/BudgetBoard";
@@ -225,6 +228,7 @@ export default async function MonthPage({
                     comp={comp}
                     actuals={actuals}
                     active={active}
+                    running={running}
                     basis={active ? basis : null}
                     inbox={inbox}
                     weekPlans={weekPlans}
@@ -318,6 +322,7 @@ function MonthHead({
   comp,
   actuals,
   active,
+  running,
   basis,
   inbox,
   weekPlans,
@@ -330,6 +335,8 @@ function MonthHead({
   comp: Comp;
   actuals: Awaited<ReturnType<typeof loadMonthActuals>> | null;
   active: boolean;
+  /** The month today is in: only there something "still" goes out. */
+  running: boolean;
   /** Running month with a bank balance: the hero counts from the account. */
   basis: BalanceBasis | null;
   inbox: Awaited<ReturnType<typeof loadInbox>>;
@@ -366,6 +373,25 @@ function MonthHead({
     : null;
   const free = account ? account.free : active ? left.free : comp.restbetrag;
   const income = active ? left.income : comp.income;
+  const today = new Date(`${berlinToday(now)}T00:00:00Z`);
+  const toGo =
+    active && running
+      ? stillToGo({
+          columns: columns.map((c) => ({
+            ...c,
+            icon: categoryIcon(c),
+            weeksLeft: weekPlans[c.id]?.weeks.filter((w) => w.reserved > 0).length,
+          })),
+          reserves: {
+            icon: "🐷",
+            plan: comp.ruecklagen,
+            actual: actuals?.ruecklagen ?? 0,
+            entries: view.ruecklagen,
+          },
+          month: selected,
+          today,
+        })
+      : null;
   const rows = startRows({
     columns,
     reserves: { plan: comp.ruecklagen, actual: actuals?.ruecklagen ?? 0 },
@@ -376,7 +402,7 @@ function MonthHead({
       days: daysInMonth(selected.year, selected.month),
       daysLeft,
     },
-    today: new Date(`${berlinToday(now)}T00:00:00Z`),
+    today,
   });
   const name = monthName.format(new Date(selected.year, selected.month - 1));
   const nextName = monthName.format(new Date(selected.year, selected.month));
@@ -396,7 +422,14 @@ function MonthHead({
             : moneyLeftBar(rows, income)
         }
         account={account ?? undefined}
-      />
+      >
+        {toGo && toGo.total > 0 && (
+          <StillToGoButton
+            toGo={toGo}
+            until={`bis ${daysInMonth(selected.year, selected.month)}. ${name}`}
+          />
+        )}
+      </MoneyLeftHero>
       {note}
       {account && account.held > 0 && (
         <HeldIncomeNote amount={account.held} monthName={nextName} />
