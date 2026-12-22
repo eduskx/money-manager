@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { groupPickerRows, isAtTarget, matchesPickerQuery, placeLabel, type PickerRow } from "@/lib/booking-picker";
+import {
+  groupPickerRows,
+  isAtTarget,
+  matchesPickerQuery,
+  monthsLosing,
+  neighbourMonth,
+  placeLabel,
+  type PickerRow,
+} from "@/lib/booking-picker";
 
 const row = (p: Partial<PickerRow>): PickerRow => ({
   id: "x",
@@ -9,6 +17,7 @@ const row = (p: Partial<PickerRow>): PickerRow => ({
   amount: -43.18,
   group: "inbox",
   place: null,
+  monthOffset: 0,
   ...p,
 });
 
@@ -56,5 +65,23 @@ describe("groupPickerRows", () => {
     ]);
     expect(groups.map((g) => g.group)).toEqual(["inbox", "assigned"]);
     expect(groups[0].rows.map((r) => r.id)).toEqual(["c", "b"]);
+  });
+});
+
+describe("neighbour months", () => {
+  it("crosses the year in both directions", () => {
+    expect(neighbourMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
+    expect(neighbourMonth(2027, 1, -1)).toEqual({ year: 2026, month: 12 });
+    expect(neighbourMonth(2026, 12, 0)).toEqual({ year: 2026, month: 12 });
+  });
+
+  it("names only months that lose a placed booking", () => {
+    const rows = [
+      row({ id: "salary", group: "assigned", monthOffset: -1 }),
+      row({ id: "open", group: "inbox", monthOffset: 1 }),
+      row({ id: "here", group: "assigned", monthOffset: 0 }),
+    ];
+    expect(monthsLosing(rows, ["salary", "open", "here"])).toEqual([-1]);
+    expect(monthsLosing(rows, ["open"])).toEqual([]);
   });
 });

@@ -18,8 +18,6 @@ const SECTIONS = {
   RUECKLAGE: { title: "Rücklagen", Icon: IconShield, anchor: "ruecklagen", emoji: "🐷" },
 } as const;
 
-const MONTH_NAME = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" });
-
 /**
  * The small line of a Monat tile: with bank data whether the income is there
  * and how much of the Rücklagen went out, else the number of entries.
@@ -128,15 +126,6 @@ export function SectionTile({
   const bookingsShown = actual !== undefined && tracked;
   const manual = (
     <div className="mt-5">
-      {carry !== null && (
-        <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 flex-1 px-2 py-2 text-sm text-faint">{carryLabel}</span>
-          <span className="w-20 shrink-0 px-2 py-2 text-right text-sm text-faint tabular-nums">
-            {formatEuro(carry)}
-          </span>
-          <span className="h-9 w-9 shrink-0" aria-hidden />
-        </div>
-      )}
       <BudgetColumn
         section={section}
         entries={entries}
@@ -205,6 +194,13 @@ export function SectionTile({
           Plan {formatEuro(plan)}
           {istText && ` · ${istText}`}
         </p>
+        {/* The carry-over belongs to the head, set by hand or not (T3). */}
+        {carry !== null && (
+          <p className="mx-1 mt-1 flex justify-between gap-3 text-[13px] text-muted tabular-nums">
+            <span className="min-w-0">{carryLabel}</span>
+            <span className="shrink-0">{formatEuro(carry)}</span>
+          </p>
+        )}
         {/* Bookings first, typed entries under "Von Hand" (S2, Edu's pick
             2026-12-21). A real month lists what came in / went to
             Rücklagen (Granola 2026-12-20). */}
@@ -215,7 +211,7 @@ export function SectionTile({
             active={open}
             icon={emoji}
             columns={columns}
-            monthName={MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))}
+            month={tracking.month}
           >
             {manual}
           </CategoryBookings>

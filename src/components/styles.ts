@@ -73,3 +73,11 @@ export const fieldClass =
   "mt-1 h-11 w-full rounded-lg border border-line bg-surface px-3 text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20";
 
 export const labelClass = "block text-sm font-medium text-muted";
+
+/**
+ * Action bar that sticks to the bottom of a `Sheet`. It covers the sheet's
+ * own bottom padding too (same value as in Sheet.tsx), else the list would
+ * scroll past below the button.
+ */
+export const sheetFooter =
+  "sticky -mx-5 mt-4 bg-surface px-5 pt-2 bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] -mb-[max(2rem,env(safe-area-inset-bottom))] pb-[max(2rem,env(safe-area-inset-bottom))]";

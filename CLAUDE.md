@@ -40,6 +40,9 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   Passwort (gibt der Assistent nicht ein), der Knopf „Als Gast anmelden" aber
   nicht — darüber kann der Assistent das Dashboard selbst öffnen und prüfen (so
   wurde der Swatch-Bug gefunden). Konto-Spezifisches testet weiterhin der Nutzer.
+- **Not below Next 16.5:** in 16.2 (tested up to 16.2.12, production build)
+  the refresh after a server action sometimes hung until the next
+  interaction, so a new entry stayed invisible although it was saved.
 - **`prisma generate` scheitert mit `EPERM`, solange `next dev` läuft** (die
   Engine-DLL ist gesperrt). Die TS-Typen werden trotzdem erneuert, deshalb
   laufen `lint`/`build` weiter — aber der **laufende Dev-Server behält den alten
@@ -346,12 +349,17 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   both from the bank text or the merchant's gapless earlier months. „Nein"
   (`stopRepeating`) deletes that entry here, in later months and in the
   Monatsgrundlage; bookings stay. Richtwert categories are not offered.
-- **Bookings in every sheet + „Umsatz zuweisen"** (Granola 2026-12-20,
-  Edu's pick A, `booking-picker.ts` pure, `booking-picker-db.ts`, actions
+- **Bookings in every sheet + one „Neu" button** (Granola 2026-12-20 + T3,
+  Edu's picks A, `booking-picker.ts` pure, `booking-picker-db.ts`, actions
   in `category-transaction-actions.ts`, UI `CategoryBookings`): with bank
   data every category sheet (fixed ones too, below the entries) and the
-  Einnahmen/Rücklagen sheets list their bookings of the month. „Umsatz zuweisen" lists every booking that
-  counts for the month (inbox first, then placed elsewhere, then ignored;
+  Einnahmen/Rücklagen sheets list their bookings of the month. „Neu" at the end (`AddSheet`, replaced
+  „+ Eintrag" and „Umsatz zuweisen") has a switch „Aus Umsätzen | Selbst
+  eintragen" (Richtwert: bookings only). The list has a chip per month
+  (previous, this, next; `PickerRow.monthOffset` = the month a booking counts
+  for now), so a salary placed in November can be pulled into December; a
+  note names the month that loses it (`monthsLosing`). Per month it lists
+  every booking that counts for it (inbox first, then placed elsewhere, then ignored;
   savings-account rows, PayPal-paired bank rows and split originals left
   out), multi-select, assigned as a manual decision WITHOUT learning a rule
   (catching up old months must not redirect new bookings).
@@ -820,7 +828,9 @@ so CSV import and bank sync both get it.
   „Rückgängig". Viewers (disabled fieldset) can't lift a tile.
 - **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
   Konto", „Neuer Block"), benannt wird danach per Tippen auf den Namen. Kein Namensfeld vorab.
-- **Neuer Eintrag** (`AddEntry`): a small „+ Eintrag" button (S2,
+- **Neuer Eintrag**: with bank data via „Neu" (`AddSheet`, see „Bookings in
+  every sheet"). In the Monatsgrundlage and without bank data `AddEntry` (both
+  share `useNewEntry`): a small „+ Eintrag" button (S2,
   2026-12-21) opens two fields „Name" + „0,00 €" (Edu's pick A 2026-12-18);
   the round check appears only once both are filled (`isNewEntryReady` in
   `new-entry.ts`), Enter saves or jumps to the empty field.
@@ -830,9 +840,10 @@ so CSV import and bank sync both get it.
   a pill (`CategoryTransaction.entryLabel`), then only the entries still
   expected under „Noch erwartet · x €" (`EntryList split`, `splitPaid` in
   `entry-pill.ts`), the paid ones behind „N bezahlte Einträge bearbeiten",
-  then „Umsatz zuweisen" (`CategoryBookings` takes the entries as
+  then „Neu" (`CategoryBookings` takes the entries as
   `children`). So no amount shows twice. Without bank data / in the Vorlage
-  only the entries.
+  only the entries. In Einnahmen the carry-over is a grey line under the
+  „Plan …" line, set by hand or not (T3).
 - **Nichts klappt mehr:** Budget und Sparkonten bestehen aus Kacheln mit
   Sheets. Der frühere Klapp-Hook `useCollapse` (localStorage `collapse:…`) ist
   seit Session 7 entfernt; alte Schlüssel im Browser sind harmlos.

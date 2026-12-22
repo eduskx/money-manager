@@ -27,6 +27,7 @@ import {
 } from "@/lib/category-transaction-actions";
 import { prisma } from "@/lib/prisma";
 import { merchantKey } from "@/lib/transaction-rules";
+import { categorizeInbox } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";
 
 let seq = 0;
@@ -93,7 +94,7 @@ describe("picker", () => {
     const here = await booking(1, -850, { monthId: nov, section: "EXPENSE", columnId: fix, counterparty: "Vonovia" });
     const ignored = await booking(9, -5, { ignored: true, counterparty: "Kiosk" });
     await booking(9, -5, { ignored: true, autoReason: "OWN_ACCOUNT" }); // savings account
-    await booking(20, -1, { bookingDate: new Date(Date.UTC(2026, 11, 2)) }); // December
+    await booking(20, -1, { bookingDate: new Date(Date.UTC(2027, 0, 2)) }); // two months later
 
     const rows = await loadAssignableBookings(nov, { kind: "column", columnId: fix });
     const byId = new Map(rows!.map((r) => [r.id, r]));
@@ -102,6 +103,27 @@ describe("picker", () => {
     expect(byId.get(ignored.id)?.group).toBe("ignored");
     expect(byId.has(here.id)).toBe(false);
     expect(rows).toHaveLength(3);
+  });
+
+  it("offers the neighbouring months and pulls a salary from there", async () => {
+    const dec = await prisma.month.create({ data: { householdId: home.id, year: 2026, month: 12 } });
+    const salary = await booking(30, 2400, { monthId: nov, section: "INCOME", counterparty: "Arbeitgeber GmbH" });
+    const open = await booking(12, -9.5, { counterparty: "Kiosk" });
+    const after = await booking(1, -20, { bookingDate: new Date(Date.UTC(2027, 0, 5)), counterparty: "Kiosk" });
+
+    const income = { kind: "section", section: "INCOME" } as const;
+    const byId = new Map((await loadAssignableBookings(dec.id, income))!.map((r) => [r.id, r]));
+    // Same section, but another month: it can move.
+    expect(byId.get(salary.id)).toMatchObject({ group: "assigned", place: "Einnahme", monthOffset: -1 });
+    expect(byId.get(open.id)).toMatchObject({ group: "inbox", monthOffset: -1 });
+    expect(byId.get(after.id)).toMatchObject({ group: "inbox", monthOffset: 1 });
+
+    expect(await assignBookingsTo(dec.id, [salary.id], income)).toBe(1);
+    expect(await loadTargetTransactions(nov, income)).toHaveLength(0);
+    expect(await loadTargetTransactions(dec.id, income)).toHaveLength(1);
+    // A sync later must not send it back to November.
+    await categorizeInbox(prisma, home.id);
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: salary.id } })).monthId).toBe(dec.id);
   });
 
   it("refuses a month of another household", async () => {

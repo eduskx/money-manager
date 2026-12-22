@@ -9,6 +9,16 @@ export type BookingTarget =
 
 export type PickerGroup = "inbox" | "assigned" | "ignored";
 
+/** Previous month, the sheet's month, next month (T3: a late salary sits in the month before). */
+export type MonthOffset = -1 | 0 | 1;
+export const MONTH_OFFSETS: readonly MonthOffset[] = [-1, 0, 1];
+
+/** The month `offset` away from `year`/`month`. */
+export function neighbourMonth(year: number, month: number, offset: MonthOffset): { year: number; month: number } {
+  const d = new Date(Date.UTC(year, month - 1 + offset, 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+}
+
 export type PickerRow = {
   id: string;
   /** Merchant as the app shows it (own title, own merchant name, bank). */
@@ -20,6 +30,8 @@ export type PickerRow = {
   group: PickerGroup;
   /** Where it sits now ("Lebensmittel", "Einnahme", "Rücklage"), else null. */
   place: string | null;
+  /** The month it counts for now, seen from the sheet's month. */
+  monthOffset: MonthOffset;
 };
 
 export const PICKER_GROUP_TITLE: Record<PickerGroup, string> = {
@@ -78,6 +90,25 @@ export function groupPickerRows(rows: readonly PickerRow[]): { group: PickerGrou
       .filter((r) => r.group === group)
       .sort((a, b) => (a.date === b.date ? a.merchant.localeCompare(b.merchant, "de") : b.date.localeCompare(a.date))),
   })).filter((g) => g.rows.length > 0);
+}
+
+/**
+ * The neighbour months that lose a chosen booking, in order: only placed
+ * bookings count somewhere now, open and ignored ones don't.
+ */
+export function monthsLosing(rows: readonly PickerRow[], picked: readonly string[]): MonthOffset[] {
+  const ids = new Set(picked);
+  const offsets = new Set(rows.filter((r) => r.group === "assigned" && ids.has(r.id)).map((r) => r.monthOffset));
+  return MONTH_OFFSETS.filter((o) => o !== 0 && offsets.has(o));
+}
+
+/** "November": one month either side is never ambiguous, so no year. */
+export function neighbourName(year: number, month: number, offset: MonthOffset): string {
+  const n = neighbourMonth(year, month, offset);
+  return new Intl.DateTimeFormat("de-DE", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(n.year, n.month - 1, 1)));
 }
 
 /** At most this many bookings in one "zuweisen". */

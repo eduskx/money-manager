@@ -9,7 +9,15 @@ import { loadMerchantNames } from "@/lib/merchant-names";
 import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { merchantKey, transactionTitle } from "@/lib/transaction-rules";
-import { isAtTarget, placeLabel, type BookingTarget, type PickerRow } from "@/lib/booking-picker";
+import {
+  isAtTarget,
+  MONTH_OFFSETS,
+  neighbourMonth,
+  placeLabel,
+  type BookingTarget,
+  type MonthOffset,
+  type PickerRow,
+} from "@/lib/booking-picker";
 
 const DAY = 86_400_000;
 
@@ -28,9 +36,10 @@ async function realMonth(householdId: string, monthId: string) {
 }
 
 /**
- * Every booking that counts for the month and is not already at the target:
- * the open ones (inbox), the ones placed elsewhere in this month, and the
- * ignored ones (by hand or before the start point). Null when the month or
+ * Every booking that counts for the month, the one before or the one after
+ * and is not already at the target: the open ones (inbox), the ones placed
+ * elsewhere, and the ignored ones (by hand or before the start point).
+ * `monthOffset` says which month a row counts for. Null when the month or
  * the column is not the household's.
  */
 export async function loadPickerRows(
@@ -43,9 +52,13 @@ export async function loadPickerRows(
   if (target.kind === "column" && !month.columns.some((c) => c.id === target.columnId)) return null;
   const { year, month: m } = month;
 
-  // Money in during the last week of the previous month may count for this one.
-  const from = new Date(Date.UTC(year, m - 1, 1) - 7 * DAY);
-  const to = new Date(Date.UTC(year, m, 0));
+  const keyOf = (ym: { year: number; month: number }) => `${ym.year}-${ym.month}`;
+  const around = MONTH_OFFSETS.map((offset) => ({ offset, ...neighbourMonth(year, m, offset) }));
+  const offsetOf = new Map(around.map((a) => [keyOf(a), a.offset]));
+
+  // Money in during the last week of a month may count for the next one.
+  const from = new Date(Date.UTC(year, m - 2, 1) - 7 * DAY);
+  const to = new Date(Date.UTC(year, m + 1, 0));
   const select = {
     id: true,
     counterparty: true,
@@ -59,12 +72,19 @@ export async function loadPickerRows(
     section: true,
     columnId: true,
     monthId: true,
+    month: { select: { year: true, month: true } },
     column: { select: { name: true } },
   } satisfies Prisma.TransactionSelect;
 
   const [placed, open, names] = await Promise.all([
     prisma.transaction.findMany({
-      where: { householdId, monthId, ignored: false, section: { not: null }, ...MOVABLE },
+      where: {
+        householdId,
+        month: { isTemplate: false, OR: around.map((a) => ({ year: a.year, month: a.month })) },
+        ignored: false,
+        section: { not: null },
+        ...MOVABLE,
+      },
       select,
     }),
     prisma.transaction.findMany({
@@ -85,17 +105,13 @@ export async function loadPickerRows(
     householdId,
     open.map((t) => t.bookingDate),
   );
-  const openHere = open.filter((t) => {
-    const ym = counting(t);
-    return ym.year === year && ym.month === m;
-  });
   // A row with a month but no column is in the inbox AND in `placed`.
   const seen = new Set<string>();
   const rows: PickerRow[] = [];
-  for (const t of [...openHere, ...placed]) {
-    if (seen.has(t.id) || isAtTarget(t, target)) continue;
+  const add = (t: (typeof open)[number], monthOffset: MonthOffset | undefined) => {
+    if (monthOffset === undefined || seen.has(t.id)) return;
+    if (monthOffset === 0 && isAtTarget(t, target)) return;
     seen.add(t.id);
-    const place = t.ignored ? null : placeLabel(t.section, t.column?.name ?? null);
     const complete = !t.ignored && t.monthId !== null && t.section !== null && (t.section !== "EXPENSE" || t.columnId);
     rows.push({
       id: t.id,
@@ -103,8 +119,13 @@ export async function loadPickerRows(
       date: t.bookingDate.toISOString().slice(0, 10),
       amount: Number(t.amount),
       group: t.ignored ? "ignored" : complete ? "assigned" : "inbox",
-      place: complete ? place : null,
+      place: complete ? placeLabel(t.section, t.column?.name ?? null) : null,
+      monthOffset,
     });
+  };
+  for (const t of open) add(t, offsetOf.get(keyOf(counting(t))));
+  for (const t of placed) {
+    if (t.month?.year && t.month.month) add(t, offsetOf.get(keyOf({ year: t.month.year, month: t.month.month })));
   }
   return rows;
 }

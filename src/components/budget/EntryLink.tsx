@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useState, useTransition } from "react";
 
 import { IconCheck, IconSearch } from "@/components/icons";
 import { formatDay, formatMonthName, formatSigned } from "@/components/transactions/labels";
+import { sheetFooter } from "@/components/styles";
 import { Button, cx, focusRing, Sheet, Switch, Toast, useToast } from "@/components/ui";
 import {
   linkBookings,
@@ -277,7 +278,7 @@ function PickerSheet({
         <p className="mx-1 mt-5 text-callout text-muted">Kein passender Umsatz gefunden.</p>
       )}
 
-      <div className="sticky bottom-0 -mx-5 mt-4 bg-surface px-5 pt-2 pb-1">
+      <div className={sheetFooter}>
         <Button block disabled={picked.length === 0 || busy} onClick={() => onLink(picked)}>
           {picked.length > 1 ? `${picked.length} Umsätze verknüpfen` : "Verknüpfen"}
         </Button>
