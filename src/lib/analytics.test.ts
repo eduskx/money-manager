@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCategoryDetail,
   buildOverview,
+  categoryBreakdown,
   isoWeek,
   periodsOf,
   type CategoryInfo,
@@ -30,6 +31,27 @@ function row(date: string, category: string, amount: number, merchant: string | 
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+describe("categoryBreakdown", () => {
+  const text = (...categories: [string, number][]) =>
+    categoryBreakdown(categories.map(([name, amount]) => ({ name, amount })))?.replaceAll("\u00a0", " ");
+
+  it("names the amount per category", () => {
+    expect(text(["Weihnachten", 80], ["Luxus", 44.6], ["Raten", 20])).toBe(
+      "80 € für Weihnachten • 45 € für Luxus • 20 € für Raten",
+    );
+  });
+
+  it("shows only the name for a single category", () => {
+    expect(text(["Einkäufe", 230])).toBe("Einkäufe");
+    expect(text(["Einkäufe", 230], ["Luxus", 0.3])).toBe("Einkäufe");
+    expect(text()).toBeUndefined();
+  });
+
+  it("keeps a refund visible", () => {
+    expect(text(["Luxus", 50], ["Raten", -10])).toBe("50 € für Luxus • -10 € für Raten");
+  });
+});
 
 describe("isoWeek", () => {
   it("numbers weeks like the calendar", () => {
@@ -143,6 +165,22 @@ describe("buildOverview", () => {
     ];
     const o = buildOverview(amazon, plan, "2026-12-31", { year: 2026, month: 12 });
     expect(o.merchants).toEqual([expect.objectContaining({ name: "Amazon", amount: 60, share: 100 })]);
+  });
+
+  it("breaks a merchant down by category, most first", () => {
+    const amazon = [
+      row("2026-12-03", "Raten", 20, "Amazon"),
+      row("2026-12-05", "Weihnachten", 50, "Amazon"),
+      row("2026-12-06", "Luxus", 45, "Amazon"),
+      row("2026-12-09", "weihnachten", 30, "Amazon"),
+      row("2026-11-09", "Einkäufe", 99, "Amazon"),
+    ];
+    const o = buildOverview(amazon, plan, "2026-12-31", { year: 2026, month: 12 });
+    expect(o.merchants[0].categories).toEqual([
+      { name: "Weihnachten", amount: 80 },
+      { name: "Luxus", amount: 45 },
+      { name: "Raten", amount: 20 },
+    ]);
   });
 
   it("averages every earlier month of the range", () => {

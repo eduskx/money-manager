@@ -215,7 +215,7 @@ export function CategoryTrendList({
   );
 }
 
-/** Merchants with a share bar, each leading to its own page (T5); `detail` is the line under each name. */
+/** Merchants with a share bar, each leading to its own page (T5); `detail` is the text under each name, wrapping when it is long. */
 export function MerchantList({
   merchants,
   detail,
@@ -240,7 +240,7 @@ export function MerchantList({
                 {m.page && <IconChevronRight aria-hidden className="-mr-1 ml-1 inline h-5 w-5 align-text-bottom text-faint" />}
               </span>
             </div>
-            {sub && <p className="truncate text-callout text-muted tabular-nums">{sub}</p>}
+            {sub && <p className="text-callout break-words text-muted tabular-nums">{sub}</p>}
             <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-sunken">
               <i className="block h-full rounded-full bg-accent" style={{ width: `${(m.amount / max) * 100}%` }} />
             </div>
