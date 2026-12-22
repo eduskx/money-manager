@@ -87,10 +87,28 @@ describe("merchant card in the search", () => {
     await tx(home.id, "REWE Markt GmbH", -20, { monthId: march.id, columnId: luxus.id });
     await tx(home.id, "REWE SAGT DANKE 4711", -10, { monthId: march.id, columnId: luxus.id });
     await tx(home.id, "EDEKA Beispiel", -5);
-    const rewe = await searchTransactions(home.id, { q: "rewe", type: "all", category: null, period: "all" });
+    const rewe = await searchTransactions(home.id, { q: "rewe", type: "all", category: null, period: "all", months: null });
     expect(rewe.merchant).toMatchObject({ key: "rewe", ruleKey: "rewe", count: 2, averageOut: 15, mostlyIn: "Luxus" });
-    const all = await searchTransactions(home.id, { q: "e", type: "all", category: null, period: "all" });
+    const all = await searchTransactions(home.id, { q: "e", type: "all", category: null, period: "all", months: null });
     expect(all.merchant).toBeNull();
+  });
+
+  it("filters by the month a booking counts for, not its day", async () => {
+    // All booked on 10 March; the April one was moved there by hand.
+    const april = await prisma.month.create({ data: { householdId: home.id, year: 2026, month: 4 } });
+    const food = await prisma.expenseColumn.create({ data: { monthId: april.id, name: "Essen", position: 0 } });
+    const placed = await tx(home.id, "REWE Markt GmbH", -20, { monthId: march.id, columnId: essen.id });
+    const moved = await tx(home.id, "REWE Markt GmbH", -30, { monthId: april.id, columnId: food.id });
+    const open = await tx(home.id, "EDEKA Beispiel", -5);
+    const ids = async (from: number, to: number) => {
+      const months = { from: { year: 2026, month: from }, to: { year: 2026, month: to } };
+      const r = await searchTransactions(home.id, { q: "", type: "all", category: null, period: "all", months });
+      return r.groups.flatMap((g) => g.items.map((i) => i.id)).sort();
+    };
+    expect(await ids(3, 3)).toEqual([placed.id, open.id].sort());
+    expect(await ids(4, 4)).toEqual([moved.id]);
+    expect(await ids(3, 4)).toEqual([placed.id, moved.id, open.id].sort());
+    expect(await ids(1, 2)).toEqual([]);
   });
 });
 

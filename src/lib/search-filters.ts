@@ -1,8 +1,13 @@
 // Filters of the transaction search (pure, client-safe): parsing the URL
 // and turning the period into a date range.
 
+import type { MonthRef } from "@/lib/month-params";
+
 export type SearchType = "all" | "out" | "in";
 export type SearchPeriod = "all" | "3m" | "year" | "lastyear";
+
+/** Both ends included; one single month has `from` equal to `to`. */
+export type MonthRange = { from: MonthRef; to: MonthRef };
 
 export type SearchFilters = {
   q: string;
@@ -10,6 +15,8 @@ export type SearchFilters = {
   /** Lower-case category name, "einnahme" or "ruecklage"; null = every category. */
   category: string | null;
   period: SearchPeriod;
+  /** Months the bookings count for. Set, it takes the place of `period`. */
+  months: MonthRange | null;
 };
 
 export const PERIOD_LABEL: Record<SearchPeriod, string> = {
@@ -25,16 +32,34 @@ function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
-/** Reads `?q=&typ=&kat=&zeit=`; anything unknown falls back to the default. */
+function parseMonth(value: string): MonthRef | null {
+  const m = value.match(/^(20\d{2})-(0[1-9]|1[0-2])$/);
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : null;
+}
+
+function formatMonthParam({ year, month }: MonthRef): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+/** The range between two months in either order; the order they were picked in does not matter. */
+export function monthRange(a: MonthRef, b: MonthRef): MonthRange {
+  return a.year * 12 + a.month <= b.year * 12 + b.month ? { from: a, to: b } : { from: b, to: a };
+}
+
+/** Reads `?q=&typ=&kat=&zeit=&von=&bis=`; anything unknown falls back to the default. */
 export function parseSearchParams(params: Record<string, string | string[] | undefined>): SearchFilters {
   const type = one(params.typ);
   const period = one(params.zeit);
+  const from = parseMonth(one(params.von));
+  const to = parseMonth(one(params.bis));
+  const months = from || to ? monthRange((from ?? to)!, (to ?? from)!) : null;
   const category = one(params.kat).trim().toLowerCase().slice(0, 60);
   return {
     q: one(params.q).trim().slice(0, MAX_QUERY_LENGTH),
     type: type === "out" || type === "in" ? type : "all",
     category: category || null,
-    period: period === "3m" || period === "year" || period === "lastyear" ? period : "all",
+    period: !months && (period === "3m" || period === "year" || period === "lastyear") ? period : "all",
+    months,
   };
 }
 
@@ -44,7 +69,10 @@ export function searchQuery(f: SearchFilters): string {
   if (f.q) params.set("q", f.q);
   if (f.type !== "all") params.set("typ", f.type);
   if (f.category) params.set("kat", f.category);
-  if (f.period !== "all") params.set("zeit", f.period);
+  if (f.months) {
+    params.set("von", formatMonthParam(f.months.from));
+    params.set("bis", formatMonthParam(f.months.to));
+  } else if (f.period !== "all") params.set("zeit", f.period);
   const s = params.toString();
   return s ? `?${s}` : "";
 }

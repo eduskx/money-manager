@@ -4,7 +4,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { periodRange, searchAmount, type SearchFilters } from "@/lib/search-filters";
+import { periodRange, searchAmount, type MonthRange, type SearchFilters } from "@/lib/search-filters";
 import {
   applySubscriptionChoices,
   detectSubscriptions,
@@ -66,6 +66,32 @@ function categoryWhere(category: string): Prisma.TransactionWhereInput {
         : { section: "EXPENSE", column: { name: { equals: category, mode: "insensitive" } } };
   // A split original matches through any of its parts.
   return { OR: [own, { splitParts: { some: own } }] };
+}
+
+/**
+ * Rows that count for one of these months, the same month `groupByMonth`
+ * lists them under: the assigned month, else (inbox, ignored) the booking day's.
+ */
+function monthsWhere({ from, to }: MonthRange): Prisma.TransactionWhereInput {
+  return {
+    OR: [
+      {
+        month: {
+          AND: [
+            { OR: [{ year: { gt: from.year } }, { year: from.year, month: { gte: from.month } }] },
+            { OR: [{ year: { lt: to.year } }, { year: to.year, month: { lte: to.month } }] },
+          ],
+        },
+      },
+      {
+        monthId: null,
+        bookingDate: {
+          gte: new Date(Date.UTC(from.year, from.month - 1, 1)),
+          lt: new Date(Date.UTC(to.year, to.month, 1)),
+        },
+      },
+    ],
+  };
 }
 
 /**
@@ -140,6 +166,7 @@ export async function searchTransactions(householdId: string, f: SearchFilters, 
   const and: Prisma.TransactionWhereInput[] = [];
   if (f.q) and.push(textWhere(f.q, names));
   if (f.category) and.push(categoryWhere(f.category));
+  if (f.months) and.push(monthsWhere(f.months));
   const where: Prisma.TransactionWhereInput = {
     householdId,
     ...LISTED,

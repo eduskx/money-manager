@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSearchParams, periodRange, searchAmount, searchQuery } from "./search-filters";
+import { monthRange, parseSearchParams, periodRange, searchAmount, searchQuery } from "./search-filters";
 
 describe("parseSearchParams / searchQuery", () => {
   it("reads known values and drops unknown ones", () => {
@@ -9,14 +9,33 @@ describe("parseSearchParams / searchQuery", () => {
       type: "out",
       category: "lebensmittel",
       period: "3m",
+      months: null,
     });
-    expect(parseSearchParams({ typ: "x", zeit: "y" })).toEqual({ q: "", type: "all", category: null, period: "all" });
+    expect(parseSearchParams({ typ: "x", zeit: "y" })).toEqual({ q: "", type: "all", category: null, period: "all", months: null });
   });
   it("round-trips without defaults", () => {
-    expect(searchQuery({ q: "", type: "all", category: null, period: "all" })).toBe("");
-    expect(searchQuery({ q: "dm drogerie", type: "in", category: null, period: "year" })).toBe(
+    expect(searchQuery({ q: "", type: "all", category: null, period: "all", months: null })).toBe("");
+    expect(searchQuery({ q: "dm drogerie", type: "in", category: null, period: "year", months: null })).toBe(
       "?q=dm+drogerie&typ=in&zeit=year",
     );
+  });
+});
+
+describe("month range", () => {
+  const oct = { year: 2026, month: 10 };
+  const feb = { year: 2027, month: 2 };
+  it("reads and writes both ends, in place of the period", () => {
+    const f = parseSearchParams({ von: "2026-10", bis: "2027-02", zeit: "3m" });
+    expect(f.months).toEqual({ from: oct, to: feb });
+    expect(f.period).toBe("all");
+    expect(searchQuery(f)).toBe("?von=2026-10&bis=2027-02");
+  });
+  it("takes one end as a single month and drops nonsense", () => {
+    expect(parseSearchParams({ bis: "2026-10" }).months).toEqual({ from: oct, to: oct });
+    expect(parseSearchParams({ von: "2026-13", bis: "x" }).months).toBeNull();
+  });
+  it("does not mind the order", () => {
+    expect(monthRange(feb, oct)).toEqual({ from: oct, to: feb });
   });
 });
 
