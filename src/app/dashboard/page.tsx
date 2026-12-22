@@ -33,11 +33,13 @@ import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
 import { prisma } from "@/lib/prisma";
 import { loadColumnSuggestions } from "@/lib/column-suggestions";
 import { loadBankStatus } from "@/lib/bank/actions";
+import { fillDueMonths, loadAutofillNote } from "@/lib/month-autofill";
 import { daysInMonth } from "@/lib/estimate";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
 import { berlinToday } from "@/lib/entry-pill";
 import { loadAccountOptions } from "@/lib/tagesgeld";
 import { BudgetBoard } from "@/components/BudgetBoard";
+import { AutofillNote } from "@/components/budget/AutofillNote";
 import type { CarryOut } from "@/components/budget/CarryOutRow";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
@@ -82,17 +84,21 @@ export default async function MonthPage({
     getActiveHousehold(session.user.id),
     getSessionUser(),
   ]);
+  const readOnly = household.role === "VIEWER";
+  // The running month (near its end also the next one) fills itself.
+  if (!readOnly) {
+    await fillDueMonths({ householdId: household.id, userId: session.user.id }, household.autoMonthUntil, now);
+  }
   const [budgetMonth, chain, hasTemplate] = await Promise.all([
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
     templateHasEntries(household.id),
   ]);
-  const readOnly = household.role === "VIEWER";
   // The running month with bank data counts from the account balance.
   const running =
     berlinToday(now).slice(0, 7) ===
     `${year}-${String(month).padStart(2, "0")}`;
-  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions] =
+  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, autofill] =
     await Promise.all([
       budgetMonth ? loadMonthView(budgetMonth.id) : null,
       budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
@@ -105,6 +111,7 @@ export default async function MonthPage({
       budgetMonth && running && !readOnly
         ? loadColumnSuggestions(household.id, budgetMonth.id, now)
         : undefined,
+      budgetMonth && !readOnly ? loadAutofillNote(household.id, budgetMonth) : null,
     ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
@@ -214,6 +221,20 @@ export default async function MonthPage({
                     inbox={inbox}
                     freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
                     now={now}
+                    note={
+                      autofill && (
+                        <AutofillNote
+                          monthId={budgetMonth.id}
+                          monthName={monthName.format(new Date(year, month - 1))}
+                          carryFrom={comp.carryFrom ? monthName.format(new Date(comp.carryFrom.year, comp.carryFrom.month - 1)) : null}
+                          previousName={
+                            autofill.previous
+                              ? monthName.format(new Date(autofill.previous.year, autofill.previous.month - 1))
+                              : null
+                          }
+                        />
+                      )
+                    }
                   />
                 }
               />
@@ -292,6 +313,7 @@ function MonthHead({
   inbox,
   freeAmountPeriod,
   now,
+  note,
 }: {
   selected: { year: number; month: number };
   view: View;
@@ -303,6 +325,8 @@ function MonthHead({
   inbox: Awaited<ReturnType<typeof loadInbox>>;
   freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
   now: Date;
+  /** Right under the hero: the app filled this month by itself. */
+  note: ReactNode;
 }) {
   const daysLeft = daysLeftInMonth(selected, now);
   const columns = view.columns.map((c) => ({
@@ -360,6 +384,7 @@ function MonthHead({
         }
         account={account ?? undefined}
       />
+      {note}
       {account && account.held > 0 && (
         <HeldIncomeNote amount={account.held} monthName={nextName} />
       )}

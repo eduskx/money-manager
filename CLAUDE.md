@@ -237,19 +237,20 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   bank balance (fetched on every sync now): balance − bookings since the
   start − bookings before the start that count for a plan month
   ("counted later", e.g. the salary of the day before the start).
-- **New months copy the previous month's plan** (simplify S3, Edu
-  2026-12-17). An empty month shows `EmptyMonthTile`: "Plan von ‹Vormonat›
-  übernehmen" (`createMonth`, source = latest EARLIER month, gaps skipped,
-  `findPlanSource`), the **Standardplan** (= the template month, UI name,
-  UI name „Monatsgrundlage“ since P3, route still `/dashboard/vorlage`, linked from the Monat tab) only when
-  there is no earlier month or when chosen ("Lieber mit dem Standardplan
-  starten"). `buildCopy` maps columns by `position` and copies limits, due
-  days and match keys. Copies are independent, nothing syncs back.
-- **Monate entstehen NICHT automatisch.** Bloßes Durchblättern legt nichts
-  an; `getMonth` liefert `Month | null`. Monat löschen = Zeile weg, man
-  **bleibt** auf dem Monat. „Generiert" = Zeile existiert, der Monats-Chip
-  markiert diese Monate (`generatedKeys`, Format wie `monthKey()`). Der
-  Gast-Seed legt seine Monate selbst an.
+- **New months fill themselves from the Monatsgrundlage** (T4, Edu
+  2026-12-22, replaced "copy the previous month"; `month-autofill.ts`):
+  opening the Monat tab as EDITOR creates the running month and, in the last
+  7 days of a month, the next one, so a month-end salary finds its month.
+  Each month at most once (`Household.autoMonthUntil`, yyyymm), so a deleted
+  month stays deleted (`keepDeleted`). An empty Monatsgrundlage falls back to
+  the month before; a household without any plan is left alone. Such a month
+  has `Month.autoFilled` until its note (`AutofillNote`) is closed or "Lieber
+  den Plan vom ‹Vormonat› nehmen" swaps the plan (`takePreviousPlan`, bookings
+  stay, mapped by category name). Months further ahead still need a tap
+  (`EmptyMonthTile`, `createMonth`); browsing them creates nothing. `buildCopy`
+  maps columns by `position` and copies limits, due days and match keys.
+  Copies are independent, nothing syncs back. Delete a month = row gone, you
+  **stay** on it. "Generated" = the row exists (`generatedKeys`).
 - **Guided first plan** (`/dashboard/einrichten`, onboarding step 1,
   `first-plan.ts` + `createFirstPlan`): income (entry "Gehalt") and the
   suggested categories Fixkosten (no amount, entries later), Lebensmittel,
@@ -298,8 +299,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Dez." (Einträge des laufenden Jahres, die diesen Monat **angelegt** wurden:
   `TagesgeldEntry` hat kein Monatsfeld, also `createdAt`, Berliner Zeit), sonst
   das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
-  „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen legt an und öffnet
-  das Konto. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
+  „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen führt zum
+  zweiten Schritt (Name, Ziel, Guthaben), der das Konto anlegt und öffnet. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
   S4 die Bewegungsliste (siehe oben), unten „Konto" mit Name (antippen), Art,
   Löschen.
 
@@ -826,8 +827,24 @@ so CSV import and bank sync both get it.
   Standardplan, matched by name (`orderByNames` in `column-order.ts`; a
   column the order doesn't know stays behind its predecessor). Toast with
   „Rückgängig". Viewers (disabled fieldset) can't lift a tile.
-- **Anlegen — auch eine Regel:** Button legt sofort an („Neue Spalte", „Neues
-  Konto", „Neuer Block"), benannt wird danach per Tippen auf den Namen. Kein Namensfeld vorab.
+- **Create in a sheet (T4, Edu's pick D, 2026-12-22; replaced "create at
+  once, name later"):** "Neue Kategorie" (`NewCategoryTile`,
+  `category-create.ts`) asks for name, emoji, Feste Beträge | Richtwert and
+  amount in one sheet; "Auch in neuen Monaten" (on by default) adds it to
+  later months and the Monatsgrundlage too. An empty Richtwert is stored as 0
+  (null would mean "Feste Beträge"). "Neues Konto" picks the type, then
+  slides to name, target and balance (first deposit "Startguthaben"). These
+  fields read amounts with `parseMoney` ("2.400" = 2400 €).
+- **Suggested fixed costs (T4, Edu's pick A, `column-suggestions.ts`):** in
+  the running month a category tile shows "3 gefunden" for steady charges the
+  plan lacks (`suggestPlanEntries`, only kind "fixed"), until its sheet was
+  opened on this device (`seen-suggestions.ts`, localStorage). The sheet lists
+  them ticked above "Neu"; one tap makes them repeating entries
+  (`acceptSuggestions`). Inbox bookings are suggested in the Fixkosten,
+  Richtwert categories get none.
+- **Inside a `$transaction` never query through the global `prisma`:**
+  production has `connection_limit=1`, the query would wait for the
+  transaction's own connection until it times out. Pass `db` along.
 - **Neuer Eintrag**: with bank data via „Neu" (`AddSheet`, see „Bookings in
   every sheet"). In the Monatsgrundlage and without bank data `AddEntry` (both
   share `useNewEntry`): a small „+ Eintrag" button (S2,

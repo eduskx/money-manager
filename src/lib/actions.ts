@@ -21,6 +21,7 @@ import {
   isMonthAfter,
   maxSelectableMonth,
 } from "@/lib/month";
+import { keepDeleted } from "@/lib/month-autofill";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
 import { FIRST_PLAN_INCOME_LABEL, parseFirstPlan, type FirstPlanState } from "@/lib/first-plan";
 import {
@@ -703,8 +704,7 @@ export async function deleteEntry(formData: FormData) {
 
 // Creates the shown month: by default a copy of the previous month's plan
 // ("Plan von November übernehmen"), with `source=standard` from the standard
-// plan. This is the ONLY way a month comes into existence; browsing creates
-// nothing.
+// plan. For months ahead: the running one fills itself (month-autofill.ts).
 export async function createMonthPlan(formData: FormData) {
   const ctx = await requireEditableHousehold();
   if (!ctx) return;
@@ -772,6 +772,7 @@ export async function deleteAllMonths() {
   await prisma.month.deleteMany({
     where: { householdId: ctx.household.id, isTemplate: false },
   });
+  await keepDeleted(ctx.household.id, "all");
 
   const now = new Date();
   revalidateBudget();
@@ -799,6 +800,7 @@ export async function deleteCurrentMonth(formData: FormData) {
   await prisma.month.deleteMany({
     where: { householdId: ctx.household.id, isTemplate: false, year, month },
   });
+  await keepDeleted(ctx.household.id, { year, month });
 
   revalidateBudget();
 }

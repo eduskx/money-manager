@@ -41,6 +41,8 @@ export type HouseholdAccess = {
   id: string;
   name: string;
   carryOver: boolean;
+  /** Months up to this one (yyyymm) are not filled automatically, see month-autofill.ts. */
+  autoMonthUntil: number | null;
   role: HouseholdRole;
 };
 
@@ -57,7 +59,7 @@ export async function requireMembership(
     where: { userId_householdId: { userId, householdId } },
     select: {
       role: true,
-      household: { select: { id: true, name: true, carryOver: true } },
+      household: { select: { id: true, name: true, carryOver: true, autoMonthUntil: true } },
     },
   });
   if (!membership || !hasRole(membership.role, minRole)) return null;
@@ -115,7 +117,7 @@ export const getActiveHousehold = cache(
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: {
             role: true,
-            household: { select: { id: true, name: true, carryOver: true } },
+            household: { select: { id: true, name: true, carryOver: true, autoMonthUntil: true } },
           },
         },
       },
