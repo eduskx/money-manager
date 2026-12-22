@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import type { Section } from "@prisma/client";
-import { addEntry } from "@/lib/actions";
-import { isNewEntryReady } from "@/lib/new-entry";
+import { useNewEntry } from "@/components/useNewEntry";
 import { IconCheck, IconPlus } from "@/components/icons";
 import { Button } from "@/components/ui";
 
-// New entry at the end of a sheet. Starts as a small "+ Eintrag" button (S2,
+// New entry at the end of a list where only typed entries exist (the
+// Monatsgrundlage, a month without bank data; with bank data the sheet has
+// "+ Neu", see budget/AddSheet). Starts as a small "+ Eintrag" button (S2,
 // Edu 2026-12-21: typed entries should be the exception, bookings come
 // first); a tap opens two fields "Name" and "0,00 €" (Edu's pick A,
 // 2026-12-18). The round confirm check only appears once both are filled,
@@ -26,42 +27,16 @@ export function AddEntry({
   columnId?: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [label, setLabel] = useState("");
-  const [amount, setAmount] = useState("");
-  const [pending, startTransition] = useTransition();
-  const labelRef = useRef<HTMLInputElement>(null);
-  const amountRef = useRef<HTMLInputElement>(null);
-  const ready = isNewEntryReady(label, amount);
+  const { label, setLabel, amount, setAmount, labelRef, amountRef, ready, pending, save, onKeyDown } = useNewEntry({
+    monthId,
+    section,
+    columnId,
+  });
 
   // The person asked for the fields, so the keyboard may come up here.
   useEffect(() => {
     if (expanded) labelRef.current?.focus();
-  }, [expanded]);
-
-  function save() {
-    if (!ready || pending) return;
-    const data = new FormData();
-    data.set("monthId", monthId);
-    data.set("section", section);
-    if (columnId) data.set("columnId", columnId);
-    data.set("label", label.trim());
-    data.set("amount", amount);
-    startTransition(async () => {
-      await addEntry(data);
-      // Fields are controlled, so they are cleared here. Focus deliberately
-      // stays where it is: on a phone the keyboard should not jump back up.
-      setLabel("");
-      setAmount("");
-    });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    if (ready) return save();
-    if (!label.trim()) labelRef.current?.focus();
-    else amountRef.current?.focus();
-  }
+  }, [expanded, labelRef]);
 
   const field =
     "min-w-0 rounded-field border border-transparent bg-sunken px-3 py-2.5 text-body text-ink outline-none transition-colors duration-(--motion-fast) placeholder:text-faint focus:border-accent focus:bg-surface";

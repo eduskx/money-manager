@@ -116,7 +116,7 @@ export function ColumnSheet({
           split={bookingsShown}
         />
       </div>
-      <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+      {!bookingsShown && <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />}
       {column.notDue.length > 0 && (
         <div className="mt-5">
           <GroupHeading
@@ -230,8 +230,8 @@ export function ColumnSheet({
         {/* Bookings first, then what was typed by hand (S2, Edu's pick
             2026-12-21): the goal is as few typed entries as possible. Every
             category of a real month lists its bookings (L3, since Granola
-            2026-12-20 also fixed ones), with "Umsatz zuweisen" at the end. */}
-        {bookingsShown ? (
+            2026-12-20 also fixed ones), with one "Neu" at the end (T3). */}
+        {bookingsShown && tracking ? (
           <CategoryBookings
             monthId={monthId}
             target={{ kind: "column", columnId: column.id }}
@@ -239,7 +239,8 @@ export function ColumnSheet({
             icon={column.emoji ?? fallbackIcon}
             columns={columns}
             entryCount={mode === "limit" ? column.entries.length : 0}
-            monthName={monthName ?? ""}
+            month={tracking.month}
+            typedEntries={mode === "sum"}
           >
             {manual}
           </CategoryBookings>

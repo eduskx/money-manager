@@ -1,8 +1,8 @@
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, type ComponentProps, type InputHTMLAttributes } from "react";
 
 import { cx } from "./cx";
 
-type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
+type FieldProps = Omit<ComponentProps<"input">, "id"> & {
   label: string;
   /** Short help below the field. */
   hint?: string;

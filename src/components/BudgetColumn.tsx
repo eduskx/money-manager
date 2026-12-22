@@ -23,7 +23,7 @@ export function BudgetColumn({
   tracking?: EntryTracking;
   /** Rücklagen: the accounts a reserve can go to (chip under each row). */
   savingsAccounts?: SavingsAccountOption[] | null;
-  /** Bookings are listed above: show only what is still expected. */
+  /** Bookings are listed above: show only what is still expected; "Neu" sits below the list. */
   split?: boolean;
 }) {
   return (
@@ -45,7 +45,7 @@ export function BudgetColumn({
             : undefined
         }
       />
-      <AddEntry monthId={monthId} section={section} />
+      {!split && <AddEntry monthId={monthId} section={section} />}
     </div>
   );
 }

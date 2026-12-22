@@ -102,5 +102,14 @@ export function monthsLosing(rows: readonly PickerRow[], picked: readonly string
   return MONTH_OFFSETS.filter((o) => o !== 0 && offsets.has(o));
 }
 
+/** "November": one month either side is never ambiguous, so no year. */
+export function neighbourName(year: number, month: number, offset: MonthOffset): string {
+  const n = neighbourMonth(year, month, offset);
+  return new Intl.DateTimeFormat("de-DE", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(n.year, n.month - 1, 1)));
+}
+
 /** At most this many bookings in one "zuweisen". */
 export const MAX_ASSIGN_AT_ONCE = 200;
