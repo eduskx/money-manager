@@ -699,9 +699,8 @@ export async function deleteEntry(formData: FormData) {
 // Monat erzeugen / Löschen / Zurücksetzen
 // ---------------------------------------------------------------------------
 
-// Creates the shown month: by default a copy of the previous month's plan
-// ("Plan von November übernehmen"), with `source=standard` from the standard
-// plan. For months ahead: the running one fills itself (month-autofill.ts).
+// Creates the shown month from the Monatsgrundlage (see createMonth). For
+// months ahead: the running one fills itself (month-autofill.ts).
 export async function createMonthPlan(formData: FormData) {
   const ctx = await requireEditableHousehold();
   if (!ctx) return;
@@ -728,7 +727,6 @@ export async function createMonthPlan(formData: FormData) {
     { householdId: ctx.household.id, userId: ctx.userId },
     year,
     month,
-    formData.get("source") === "standard" ? "standard" : "previous",
   );
   // Waiting transactions of this month can now find their columns.
   await categorizeInbox(prisma, ctx.household.id);

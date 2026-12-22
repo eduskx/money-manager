@@ -96,7 +96,7 @@ export function FirstPlanForm() {
         {pending ? "Wird angelegt …" : "Plan anlegen"}
       </Button>
       <p className="px-1 text-center text-caption text-muted">
-        Das wird dein Plan für diesen Monat. Neue Monate übernehmen ihn vom Monat davor.
+        Das wird dein Plan für diesen Monat. Neue Monate starten von selbst damit.
       </p>
     </form>
   );

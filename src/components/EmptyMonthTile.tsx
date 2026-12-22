@@ -1,38 +1,37 @@
 import Link from "next/link";
 
 import { createMonthPlan } from "@/lib/actions";
-import { loadEmptyMonthOptions, type PlanPreview } from "@/lib/month";
-import { buttonClasses } from "@/components/ui";
+import { formatEuroWhole } from "@/lib/format";
+import { loadMonthPreview } from "@/lib/month";
+import { categoryIcon } from "@/components/budget/column-status";
+import { buttonClasses, cx } from "@/components/ui";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
-const monthYear = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
+const dayMonth = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "UTC" });
 
-const wholeEuro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-
-/** "2.450 € rein · 3 Kategorien · 1.498 € verplant": a glance, so whole euros. */
-function summary(p: PlanPreview): string {
-  const columns = p.columns === 1 ? "1 Kategorie" : `${p.columns} Kategorien`;
-  return `${wholeEuro.format(p.income)} rein · ${columns} · ${wholeEuro.format(p.ausgaben)} verplant`;
-}
+/** Money that leaves: "−980 €", but a plain "0 €". */
+const minus = (amount: number) => formatEuroWhole(-amount || 0).replace("-", "−");
 
 /**
  * A month that has no plan yet: one far ahead, or a deleted one (the running
- * and the next month fill themselves, month-autofill.ts). One tap copies the
- * Monatsgrundlage, the source of every new month since T4 (Edu, 2026-12-22);
- * the previous month's plan is the second way. Browsing creates nothing.
+ * and the next month fill themselves, month-autofill.ts). Shows what the
+ * Monatsgrundlage would put into it (Edu's pick B, 2026-12-23), one tap
+ * creates it now. Browsing creates nothing.
  */
 export async function EmptyMonthTile({
   householdId,
   year,
   month,
+  fillsOn,
 }: {
   householdId: string;
   year: number;
   month: number;
+  /** Day (YYYY-MM-DD) the app fills this month by itself, null = it won't. */
+  fillsOn: string | null;
 }) {
-  const { previous, standard } = await loadEmptyMonthOptions(householdId, year, month);
-  const title = monthYear.format(new Date(year, month - 1));
-  const prevName = previous ? monthName.format(new Date(previous.year, previous.month - 1)) : null;
+  const preview = await loadMonthPreview(householdId, year, month);
+  const name = monthName.format(new Date(year, month - 1));
 
   const hidden = (
     <>
@@ -42,16 +41,15 @@ export async function EmptyMonthTile({
   );
 
   // Nothing to copy at all: the household was never set up (or wiped).
-  if (!previous && !standard) {
+  if (!preview) {
     return (
       <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-3 rounded-card bg-surface p-6 text-center">
-        <p className="text-body font-bold">{title} hat noch keinen Plan.</p>
+        <p className="text-body font-bold">Dein {name} hat noch keinen Plan.</p>
         <Link href="/dashboard/einrichten" className={buttonClasses({ size: "lg" })}>
           Plan anlegen
         </Link>
         <form action={createMonthPlan}>
           {hidden}
-          <input type="hidden" name="source" value="standard" />
           <button type="submit" className={buttonClasses({ variant: "ghost", size: "sm" })}>
             Leer starten
           </button>
@@ -60,27 +58,53 @@ export async function EmptyMonthTile({
     );
   }
 
+  const { columns, totals, copiedFrom } = preview;
+  const source = copiedFrom
+    ? `Mit dem Plan vom ${monthName.format(new Date(copiedFrom.year, copiedFrom.month - 1))}, denn deine Monatsgrundlage ist noch leer.`
+    : "Mit allem aus deiner Monatsgrundlage.";
+
   return (
-    <div className="flex min-h-[280px] min-w-0 flex-col items-center justify-center gap-2 rounded-card bg-surface p-6 text-center">
-      <p className="text-body font-bold">{title} hat noch keinen Plan.</p>
-      <form action={createMonthPlan} className="mt-2 flex w-full max-w-sm flex-col items-center gap-2">
+    <section className="mx-auto min-w-0 max-w-[560px] rounded-card bg-surface p-5">
+      <h2 className="text-headline">So startet dein {name}</h2>
+      <p className="mt-1 text-callout text-muted">
+        {fillsOn ? `Füllt sich am ${dayMonth.format(new Date(`${fillsOn}T00:00:00Z`))} von selbst.` : source}
+      </p>
+      {fillsOn && copiedFrom && <p className="text-callout text-muted">{source}</p>}
+
+      <dl className="mt-3.5 text-body tabular-nums">
+        <Row label="Einnahmen" value={formatEuroWhole(totals.income).replace("-", "−")} />
+        {columns.map((c, i) => (
+          <Row key={i} icon={categoryIcon(c)} label={c.name} value={minus(c.plan)} />
+        ))}
+        {totals.ruecklagen !== 0 && <Row icon="🐷" label="Rücklagen" value={minus(totals.ruecklagen)} />}
+        <Row strong label="Bleibt" value={formatEuroWhole(totals.restbetrag).replace("-", "−")} />
+      </dl>
+
+      <form action={createMonthPlan} className="mt-3">
         {hidden}
-        <input type="hidden" name="source" value={standard ? "standard" : "previous"} />
         <button type="submit" className={buttonClasses({ size: "md", block: true })}>
-          {standard ? "Monatsgrundlage übernehmen" : `Plan vom ${prevName} übernehmen`}
+          {fillsOn ? "Jetzt schon planen" : "Plan anlegen"}
         </button>
-        <p className="text-caption text-muted tabular-nums">{summary(standard ?? previous!)}</p>
       </form>
-      {previous && standard && (
-        <form action={createMonthPlan} className="mt-1">
-          {hidden}
-          <input type="hidden" name="source" value="previous" />
-          <button type="submit" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            Lieber den Plan vom {prevName} nehmen
-          </button>
-        </form>
-      )}
-      <p className="mt-1 max-w-xs text-caption text-faint">Du kannst danach alles ändern.</p>
+      <Link href="/dashboard/vorlage" className={cx(buttonClasses({ variant: "ghost", size: "md", block: true }), "mt-1")}>
+        Monatsgrundlage {copiedFrom ? "ausfüllen" : "ändern"}
+      </Link>
+    </section>
+  );
+}
+
+function Row({ icon, label, value, strong = false }: { icon?: string; label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={cx("flex min-h-11 items-center gap-2 border-t border-line", strong ? "font-extrabold" : "font-semibold")}>
+      <dt className="flex min-w-0 flex-1 items-center gap-2">
+        {icon && (
+          <span aria-hidden className="w-6 shrink-0 text-center">
+            {icon}
+          </span>
+        )}
+        <span className="truncate">{label}</span>
+      </dt>
+      <dd className={cx("shrink-0", !strong && "font-normal")}>{value}</dd>
     </div>
   );
 }
