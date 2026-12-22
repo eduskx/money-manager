@@ -8,22 +8,46 @@
 
 import { AVERAGE_DAYS_IN_MONTH, weekStart } from "@/lib/estimate";
 
-export type AnalyticsMode = "monate" | "wochen";
-
-/** Month ranges the view offers (Edu, 2026-12-21), the selected month last. */
-export const HISTORY_RANGES = [3, 6, 12] as const;
+/**
+ * Time ranges the view offers, short to long (Edu, 2026-12-23: one filter
+ * instead of a "Wochen | Monate" switch plus a month filter). Each shows one
+ * bar per week or month, the running or selected one last.
+ */
+export const HISTORY_RANGES = ["4w", "8w", "3m", "6m", "12m"] as const;
 export type HistoryRange = (typeof HISTORY_RANGES)[number];
-/** Months shown when no range is chosen. */
-export const DEFAULT_RANGE: HistoryRange = 6;
-/** The longest range: what the DB side loads at most. */
+/** Shown when no range is chosen. */
+export const DEFAULT_RANGE: HistoryRange = "6m";
+
+type RangeSpec = { unit: "week" | "month"; count: number };
+const RANGE_SPECS: Record<HistoryRange, RangeSpec> = {
+  "4w": { unit: "week", count: 4 },
+  "8w": { unit: "week", count: 8 },
+  "3m": { unit: "month", count: 3 },
+  "6m": { unit: "month", count: 6 },
+  "12m": { unit: "month", count: 12 },
+};
+/** The longest ranges: what the DB side loads. */
 export const HISTORY_MONTHS = 12;
-/** Weeks shown in the week view, the running one last. */
 export const HISTORY_WEEKS = 8;
+/** Weeks before the running one that its average looks at, at most. */
+const AVERAGE_WEEKS = 4;
+
+export const isWeekRange = (range: HistoryRange) => RANGE_SPECS[range].unit === "week";
+
+/** "4 Wochen", "6 Monate". */
+export function rangeLabel(range: HistoryRange): string {
+  const { unit, count } = RANGE_SPECS[range];
+  return `${count} ${unit === "week" ? "Wochen" : "Monate"}`;
+}
+
 /**
  * Earlier periods the average compares with: every earlier month of the
- * range (Edu's range filter, 2026-12-21), the 4 weeks before in weeks.
+ * range (Edu, 2026-12-21), in weeks the shown ones, at most 4.
  */
-const averageOf = (mode: AnalyticsMode, range: HistoryRange) => (mode === "wochen" ? 4 : range - 1);
+export function averageCount(range: HistoryRange): number {
+  const { unit, count } = RANGE_SPECS[range];
+  return unit === "week" ? Math.min(AVERAGE_WEEKS, count - 1) : count - 1;
+}
 /** Top merchants listed in the overview. */
 const TOP_MERCHANTS = 5;
 /** Merchants listed for one category. */
@@ -155,23 +179,23 @@ export function isoWeek(date: string): number {
  * after today's month), weeks end at the running week.
  */
 export function periodsOf(
-  mode: AnalyticsMode,
   today: string,
   selected: { year: number; month: number },
   range: HistoryRange = DEFAULT_RANGE,
 ): Period[] {
-  if (mode === "wochen") {
+  const { unit, count } = RANGE_SPECS[range];
+  if (unit === "week") {
     const current = weekStart(today);
-    return Array.from({ length: HISTORY_WEEKS }, (_, i) => {
-      const start = addDays(current, -7 * (HISTORY_WEEKS - 1 - i));
+    return Array.from({ length: count }, (_, i) => {
+      const start = addDays(current, -7 * (count - 1 - i));
       return { key: start, label: String(isoWeek(start)), running: start === current };
     });
   }
   const [ty, tm] = today.split("-").map(Number);
   const last =
     selected.year * 12 + selected.month > ty * 12 + tm ? { year: ty, month: tm } : selected;
-  return Array.from({ length: range }, (_, i) => {
-    const index = last.year * 12 + (last.month - 1) - (range - 1 - i);
+  return Array.from({ length: count }, (_, i) => {
+    const index = last.year * 12 + (last.month - 1) - (count - 1 - i);
     const year = Math.floor(index / 12);
     const month = (index % 12) + 1;
     return {
@@ -183,8 +207,8 @@ export function periodsOf(
 }
 
 /** The period a booking falls into. */
-export function periodKey(mode: AnalyticsMode, row: SpendRow): string {
-  return mode === "wochen" ? weekStart(row.date) : `${row.year}-${pad(row.month)}`;
+export function periodKey(range: HistoryRange, row: SpendRow): string {
+  return isWeekRange(range) ? weekStart(row.date) : `${row.year}-${pad(row.month)}`;
 }
 
 /**
@@ -217,11 +241,11 @@ function firstIndex(values: number[]): number {
   return i === -1 ? values.length : i;
 }
 
-function sumBy(periods: Period[], rows: readonly SpendRow[], mode: AnalyticsMode): number[] {
+function sumBy(periods: Period[], rows: readonly SpendRow[], range: HistoryRange): number[] {
   const index = new Map(periods.map((p, i) => [p.key, i]));
   const values = periods.map(() => 0);
   for (const r of rows) {
-    const i = index.get(periodKey(mode, r));
+    const i = index.get(periodKey(range, r));
     if (i !== undefined) values[i] += r.amount;
   }
   return values.map(round2);
@@ -279,25 +303,24 @@ function categoryList(plan: readonly CategoryInfo[], rows: readonly SpendRow[]) 
 
 /** The "Verlauf" overview for one view. */
 export function buildOverview(
-  mode: AnalyticsMode,
   rows: readonly SpendRow[],
   plan: readonly CategoryInfo[],
   today: string,
   selected: { year: number; month: number },
   range: HistoryRange = DEFAULT_RANGE,
 ): Overview {
-  const periods = periodsOf(mode, today, selected, range);
+  const periods = periodsOf(today, selected, range);
   const keys = new Set(periods.map((p) => p.key));
-  const inView = rows.filter((r) => keys.has(periodKey(mode, r)));
+  const inView = rows.filter((r) => keys.has(periodKey(range, r)));
   const last = periods[periods.length - 1];
   const running = last.running;
-  const count = averageOf(mode, range);
+  const count = averageCount(range);
 
   const categories: CategoryTrend[] = [];
   const stacks: Overview["stacks"] = [];
   for (const [key, info] of categoryList(plan, inView)) {
     const own = inView.filter((r) => categoryKey(r.category) === key);
-    const values = sumBy(periods, own, mode);
+    const values = sumBy(periods, own, range);
     if (values.every((v) => v === 0) && !plan.some((c) => categoryKey(c.name) === key)) continue;
     const amount = values[values.length - 1];
     const average = averageBefore(values, firstIndex(values), count);
@@ -317,7 +340,7 @@ export function buildOverview(
   const totals = periods.map((_, i) => round2(stacks.reduce((s, c) => s + c.values[i], 0)));
   const total = totals[totals.length - 1];
   const average = averageBefore(totals, firstIndex(totals), count);
-  const lastRows = inView.filter((r) => periodKey(mode, r) === last.key);
+  const lastRows = inView.filter((r) => periodKey(range, r) === last.key);
 
   return {
     periods,
@@ -366,18 +389,17 @@ function pickHighlight(categories: CategoryTrend[], lastRows: readonly SpendRow[
 
 /** One category over the view: bars, its Richtwert and its merchants. */
 export function buildCategoryDetail(
-  mode: AnalyticsMode,
   rows: readonly SpendRow[],
   info: CategoryInfo,
   today: string,
   selected: { year: number; month: number },
   range: HistoryRange = DEFAULT_RANGE,
 ): CategoryDetail {
-  const periods = periodsOf(mode, today, selected, range);
+  const periods = periodsOf(today, selected, range);
   const keys = new Set(periods.map((p) => p.key));
   const key = categoryKey(info.name);
-  const own = rows.filter((r) => categoryKey(r.category) === key && keys.has(periodKey(mode, r)));
-  const values = sumBy(periods, own, mode);
+  const own = rows.filter((r) => categoryKey(r.category) === key && keys.has(periodKey(range, r)));
+  const values = sumBy(periods, own, range);
 
   const complete = values.filter((_, i) => i >= firstIndex(values) && !periods[i].running);
   const average = complete.length > 0 ? round2(complete.reduce((s, v) => s + v, 0) / complete.length) : null;
@@ -386,9 +408,9 @@ export function buildCategoryDetail(
   let estimate: number | null = null;
   if (info.monthlyEstimate !== null) {
     estimate =
-      mode === "monate"
-        ? info.monthlyEstimate
-        : (info.weeklyEstimate ?? round2((info.monthlyEstimate * 7) / AVERAGE_DAYS_IN_MONTH));
+      isWeekRange(range)
+        ? (info.weeklyEstimate ?? round2((info.monthlyEstimate * 7) / AVERAGE_DAYS_IN_MONTH))
+        : info.monthlyEstimate;
   }
 
   const used = Math.max(periods.length - firstIndex(values), 1);

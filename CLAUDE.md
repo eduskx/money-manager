@@ -381,21 +381,25 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 
 **Verlauf (`src/lib/analytics.ts` pure, `analytics-db.ts`, Edu 2026-12-18,
 pick A + C)**
-- Tab `/dashboard/verlauf` (`?zeit=wochen`, months default with `?y=&m=`):
-  spending per category over 6 months (by the month a booking counts for)
-  or 8 Monday weeks (by booking day), stacked accent-step bars with the
-  average (previous 3 months / 4 weeks since the history started) as a
+- Tab `/dashboard/verlauf` (`?zeit=`, months with `?y=&m=`):
+  spending per category by month (by the month a booking counts for)
+  or by Monday week (by booking day), stacked accent-step bars with the
+  average (see Range, only since the history started) as a
   dashed line, a highlight for the category furthest above its average
   (≥ 15 % and ≥ 20 €, with its two biggest merchants), category rows with
   sparkline and ± %, top merchants. A running period shows a change only
   once it is above the average. Categories = the plan's (latest month up
   to the selected one), then names only bookings still carry.
-- **Range (P5, Edu's pick A + C's filter, 2026-12-21):** months view shows
-  3, 6 (default) or 12 months (`?monate=`, `HISTORY_RANGES`, `parseRange`),
-  picked with the „6 Monate ▾" pill in the card (`RangePicker`, sheet
-  „Zeitraum"), on the overview and the category page; weeks stay 8. The
-  average then compares with every earlier month of the range since
-  spending started („Ø Jul–Nov"). More than 8 bars use one-letter labels.
+- **Range = one filter, no „Wochen | Monate" switch** (Edu, 2026-12-23):
+  4 or 8 weeks, 3, 6 (default) or 12 months, short to long
+  (`HISTORY_RANGES`, `?zeit=4w|8w|3m|6m|12m`, `parseRange` still reads the
+  old `?zeit=wochen` and `?monate=`), picked with the „6 Monate ▾" pill in
+  the card (`RangePicker`, sheet „Zeitraum"), on the overview and the
+  category page. One bar per week or month. Weeks are the only place that
+  shows PAST weeks against a weekly Richtwert (`WeekBoxes` = running month
+  only), so keep them. The average compares with every earlier month of the
+  range since spending started („Ø Jul–Nov"), in weeks with the shown ones
+  before, at most 4. More than 8 bars use one-letter labels.
   **Top merchants leave out Fixkosten bookings** (per booking via
   `SpendRow.fixed` = `ExpenseColumn.fixed`, so a purchase at a merchant with
   a contract still counts), shares are of the variable spending.
@@ -1169,7 +1173,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/umsaetze/bank` | Bankverbindungen (Status, abrufen, verlängern, verbinden), Ziel des Bank-Callbacks |
 | `/dashboard/umsaetze/regeln/[ruleId]` | Eine Regel: Ziel ändern/löschen, alle von ihr zugeordneten Umsätze |
 | `/dashboard/budget` | Redirect to `/dashboard` (keeps `?y=&m=`) |
-| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler ohne Fixkosten (`?zeit=wochen`, `?y=&m=`, `?monate=3\|6\|12`) |
+| `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler ohne Fixkosten (`?zeit=4w\|8w\|3m\|6m\|12m`, `?y=&m=`) |
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |

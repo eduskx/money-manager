@@ -56,7 +56,7 @@ export function CategoryLinks({
           onClick={remember}
         />
         <GroupLink
-          href={verlaufHref("monate", month, name)}
+          href={verlaufHref(month, name)}
           label="Verlauf ansehen"
           value={info?.average != null ? `Ø ${formatEuroWhole(info.average)}` : undefined}
           onClick={remember}

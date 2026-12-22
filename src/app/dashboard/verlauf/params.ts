@@ -1,29 +1,36 @@
-import { DEFAULT_RANGE, HISTORY_RANGES, type AnalyticsMode, type HistoryRange } from "@/lib/analytics";
+import { DEFAULT_RANGE, HISTORY_RANGES, isWeekRange, type HistoryRange } from "@/lib/analytics";
 import { monthQuery, type MonthRef } from "@/lib/month-params";
 
-/** `?zeit=wochen` shows weeks; months are the default. */
-export function parseMode(zeit: string | undefined): AnalyticsMode {
-  return zeit === "wochen" ? "wochen" : "monate";
+/**
+ * `?zeit=4w|8w|3m|6m|12m` (6 months by default). Links from before the one
+ * filter (`?zeit=wochen`, `?monate=12`) keep working.
+ */
+export function parseRange({ zeit, monate }: { zeit?: string; monate?: string }): HistoryRange {
+  const wanted = zeit === "wochen" ? "8w" : (zeit ?? `${monate}m`);
+  return HISTORY_RANGES.find((r) => r === wanted) ?? DEFAULT_RANGE;
 }
 
-/** `?monate=3|6|12`: how many months the month view shows (6 by default). */
-export function parseRange(monate: string | undefined): HistoryRange {
-  return HISTORY_RANGES.find((r) => String(r) === monate) ?? DEFAULT_RANGE;
+/** The range as a query part, undefined for the default. */
+export function rangeQuery(range: HistoryRange): string | undefined {
+  return range === DEFAULT_RANGE ? undefined : `zeit=${range}`;
 }
 
 /**
- * Link to the overview or a category page in a view. Months keep ?y=&m=
- * and a range other than the default; weeks need neither.
+ * Link to the overview or a category page. Months keep ?y=&m=; weeks always
+ * end with the running one and need no month.
  */
-export function verlaufHref(
-  mode: AnalyticsMode,
-  month: MonthRef,
-  category?: string,
-  range: HistoryRange = DEFAULT_RANGE,
-): string {
+export function verlaufHref(month: MonthRef, category?: string, range: HistoryRange = DEFAULT_RANGE): string {
   const base = category ? "/dashboard/verlauf/kategorie" : "/dashboard/verlauf";
-  const params = new URLSearchParams(mode === "monate" ? monthQuery(month).slice(1) : "zeit=wochen");
-  if (mode === "monate" && range !== DEFAULT_RANGE) params.set("monate", String(range));
+  const params = new URLSearchParams(isWeekRange(range) ? "" : monthQuery(month).slice(1));
+  if (range !== DEFAULT_RANGE) params.set("zeit", range);
   if (category) params.set("name", category);
   return `${base}?${params.toString()}`;
+}
+
+/** The current page in every range, for the filter. */
+export function rangeHrefs(month: MonthRef, category?: string): Record<HistoryRange, string> {
+  return Object.fromEntries(HISTORY_RANGES.map((r) => [r, verlaufHref(month, category, r)])) as Record<
+    HistoryRange,
+    string
+  >;
 }
