@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 
 import { setColumnEmoji } from "@/lib/actions";
-import { CATEGORY_EMOJIS } from "@/lib/emoji";
 import { cx, focusRing } from "@/components/ui";
+
+import { EmojiGrid } from "./EmojiGrid";
 
 /**
  * The category's emoji (Start rows, Budget tile). A tap on the icon opens
@@ -46,45 +47,7 @@ export function EmojiPicker({
       >
         <span aria-hidden>{current ?? fallback}</span>
       </button>
-      {open && (
-        <div
-          role="radiogroup"
-          aria-label="Symbol"
-          className="order-last mt-2 grid w-full grid-cols-6 gap-1.5 rounded-tile bg-sunken p-2"
-        >
-          {CATEGORY_EMOJIS.map((e) => (
-            <button
-              key={e}
-              type="button"
-              role="radio"
-              aria-checked={e === current}
-              aria-label={e}
-              onClick={() => choose(e)}
-              className={cx(
-                "grid aspect-square min-h-11 place-items-center rounded-field text-[22px]",
-                e === current
-                  ? "bg-accent/20 ring-2 ring-accent"
-                  : "hover:bg-surface",
-                focusRing,
-              )}
-            >
-              {e}
-            </button>
-          ))}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={current === null}
-            onClick={() => choose(null)}
-            className={cx(
-              "col-span-6 min-h-11 rounded-field text-callout font-semibold text-accent hover:bg-surface",
-              focusRing,
-            )}
-          >
-            Standard
-          </button>
-        </div>
-      )}
+      {open && <EmojiGrid value={current} onChoose={choose} className="order-last mt-2" />}
     </>
   );
 }

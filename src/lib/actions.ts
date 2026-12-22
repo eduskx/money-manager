@@ -19,7 +19,6 @@ import {
   createFirstPlan,
   createMonth,
   isMonthAfter,
-  MAX_EXPENSE_COLUMNS,
   maxSelectableMonth,
 } from "@/lib/month";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
@@ -325,34 +324,6 @@ export async function addEntry(formData: FormData) {
 // ---------------------------------------------------------------------------
 // Ausgaben-Spalten (frei benennbar, max. MAX_EXPENSE_COLUMNS)
 // ---------------------------------------------------------------------------
-
-export async function addExpenseColumn(formData: FormData) {
-  const userId = await requireUserId();
-
-  const monthId = String(formData.get("monthId") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  if (!monthId || !name) return;
-
-  const month = await prisma.month.findFirst({
-    where: { id: monthId, household: memberOf(userId, "EDITOR") },
-    select: { id: true },
-  });
-  if (!month) return;
-
-  const count = await prisma.expenseColumn.count({ where: { monthId } });
-  if (count >= MAX_EXPENSE_COLUMNS) return;
-
-  const last = await prisma.expenseColumn.aggregate({
-    where: { monthId },
-    _max: { position: true },
-  });
-
-  await prisma.expenseColumn.create({
-    data: { monthId, name, position: (last._max.position ?? -1) + 1 },
-  });
-
-  revalidateBudget();
-}
 
 export async function renameExpenseColumn(formData: FormData) {
   const userId = await requireUserId();

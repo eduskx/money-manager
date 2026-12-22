@@ -10,7 +10,7 @@ import type { MonthActuals } from "@/lib/transactions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 import { formatEuro } from "@/lib/format";
-import { AddExpenseColumn } from "@/components/AddExpenseColumn";
+import { NewCategoryTile } from "@/components/budget/NewCategoryTile";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
 import { SortableColumnGrid } from "@/components/budget/SortableColumnGrid";
 import { SaldoSummary } from "@/components/budget/SaldoSummary";
@@ -222,7 +222,7 @@ export function BudgetBoard({
           }))}
         >
           {view.columns.length < MAX_EXPENSE_COLUMNS && (
-            <AddExpenseColumn monthId={monthId} />
+            <NewCategoryTile monthId={monthId} isTemplate={tracking === null} />
           )}
         </SortableColumnGrid>
       </section>

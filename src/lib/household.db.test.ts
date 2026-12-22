@@ -31,7 +31,6 @@ vi.mock("next/headers", () => ({
 import { prisma } from "@/lib/prisma";
 import {
   addEntry,
-  addExpenseColumn,
   addQuickEntry,
   loadQuickAddOptions,
   addSavingsAccount,
@@ -52,6 +51,7 @@ import {
   updateEntry,
   updateTagesgeldEntry,
 } from "@/lib/actions";
+import { createCategory } from "@/lib/category-create-actions";
 import {
   getActiveHousehold,
   memberOf,
@@ -193,7 +193,7 @@ describe("a non-member cannot change another household", () => {
   });
 
   it("cannot touch expense columns", async () => {
-    await addExpenseColumn(form({ monthId: data.month.id, name: "Hack" }));
+    await createCategory({ monthId: data.month.id, name: "Hack", emoji: null, estimate: null, everyMonth: true });
     await renameExpenseColumn(form({ id: data.column.id, name: "Hack" }));
     await setColumnLimit(form({ id: data.column.id, limit: "1" }));
     await deleteExpenseColumn(form({ id: data.column.id }));
@@ -245,7 +245,7 @@ describe("a viewer can read but not change", () => {
   it("cannot run any write action", async () => {
     await updateEntry(form({ id: data.entry.id, label: "Neu", amount: "1" }));
     await addEntry(form({ monthId: data.month.id, section: "INCOME", label: "Neu", amount: "1" }));
-    await addExpenseColumn(form({ monthId: data.month.id, name: "Neu" }));
+    await createCategory({ monthId: data.month.id, name: "Neu", emoji: null, estimate: null, everyMonth: true });
     await setColumnLimit(form({ id: data.column.id, limit: "50" }));
     await createMonthPlan(form({ year: 2026, month: 11 }));
     await addSavingsAccount();
