@@ -75,7 +75,8 @@ export function TransactionList({
                         amount: t.amount,
                         currency: t.currency,
                         date: t.date,
-                        assigned: true,
+                        // "Alle Umsätze" also lists what is still to check.
+                        assigned: t.assignedTo !== null,
                         split: t.split && { year, month, columns, parts: t.split },
                       })
                     }

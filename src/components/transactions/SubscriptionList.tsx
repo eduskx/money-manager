@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { parseAmount } from "@/lib/calc";
+import { merchantHref } from "@/lib/merchant-links";
 import {
   createOwnSubscription,
   editOwnSubscription,
@@ -14,6 +15,7 @@ import type { Cadence, Subscription, SubscriptionList as List } from "@/lib/subs
 import { IconChevronRight } from "@/components/icons";
 import { AmountField, Button, Card, cx, focusRing, SegmentedControl, Sheet, TextField, Toast, useToast } from "@/components/ui";
 
+import { Group, GroupLink } from "./BookingRows";
 import { formatCents } from "./labels";
 import { FAILED } from "@/lib/messages";
 
@@ -66,7 +68,18 @@ function formOf(s: Subscription): Form {
  * form. "+ Abo hinzufügen" adds one by hand. Below, what was left out (rent,
  * installments) and the hidden ones, which can come back.
  */
-export function SubscriptionList({ list, today, readOnly }: { list: List; today: string; readOnly: boolean }) {
+export function SubscriptionList({
+  list,
+  bookingCounts,
+  today,
+  readOnly,
+}: {
+  list: List;
+  /** All bookings of a subscription's merchant, by its key. */
+  bookingCounts: Record<string, number>;
+  today: string;
+  readOnly: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [busy, startBusy] = useTransition();
@@ -147,7 +160,10 @@ export function SubscriptionList({ list, today, readOnly }: { list: List; today:
         nicht buchen.
       </p>
 
-      <DetailSheet sub={detail} busy={busy} readOnly={readOnly} onClose={() => setDetail(null)} onHide={(s) => setHidden(s, true)} />
+      <DetailSheet
+        sub={detail}
+        bookings={detail ? (bookingCounts[detail.key] ?? 0) : 0}
+        busy={busy} readOnly={readOnly} onClose={() => setDetail(null)} onHide={(s) => setHidden(s, true)} />
       <HiddenSheet
         open={showHidden}
         subs={list.hidden}
@@ -247,12 +263,14 @@ function Rows({
 
 function DetailSheet({
   sub,
+  bookings,
   busy,
   readOnly,
   onClose,
   onHide,
 }: {
   sub: Subscription | null;
+  bookings: number;
   busy: boolean;
   readOnly: boolean;
   onClose: () => void;
@@ -278,9 +296,19 @@ function DetailSheet({
               </li>
             ))}
           </ul>
+          {bookings > 0 && (
+            <Group>
+              <GroupLink
+                href={merchantHref(sub.key, "abos")}
+                label={`Alle Umsätze von ${sub.name}`}
+                value={bookings}
+                onClick={onClose}
+              />
+            </Group>
+          )}
           {!readOnly && (
             <>
-              <Button type="button" block className="mt-5" disabled={busy} onClick={() => onHide(sub)}>
+              <Button type="button" variant="outline" block className="mt-5" disabled={busy} onClick={() => onHide(sub)}>
                 Kein Abo
               </Button>
               <p className="mx-1 mt-2 text-center text-caption text-muted">

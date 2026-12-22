@@ -118,7 +118,7 @@ describe("own merchant names", () => {
     session.userId = anna.id;
     await setMerchantName("dominos pizza", "Domino's");
 
-    const result = await searchTransactions(home.id, { q: "domino's", type: "all", category: null, period: "all" });
+    const result = await searchTransactions(home.id, { q: "domino's", type: "all", category: null, months: null });
     expect(result.groups.flatMap((g) => g.items.map((i) => i.title))).toEqual(["Domino's"]);
   });
 

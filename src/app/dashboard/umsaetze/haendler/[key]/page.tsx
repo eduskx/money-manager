@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { loadCategoryChoices } from "@/lib/merchant-category";
+import { merchantBack } from "@/lib/merchant-links";
 import { prisma } from "@/lib/prisma";
 import { loadMerchantBookings, SEARCH_LIMIT } from "@/lib/transaction-search";
 import type { ColumnOption } from "@/lib/transactions";
@@ -17,11 +18,18 @@ export const metadata: Metadata = { title: "Händler" };
 
 // One merchant (S5, Edu's pick A): its numbers, rename / "Passt so" /
 // "immer in Kategorie", then every booking by the month it counts for.
-export default async function HaendlerDetailPage({ params }: { params: Promise<{ key: string }> }) {
+export default async function HaendlerDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<{ aus?: string }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const { key } = await params;
+  const back = merchantBack((await searchParams).aus);
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
   const result = await loadMerchantBookings(household.id, decodeURIComponent(key));
@@ -43,7 +51,7 @@ export default async function HaendlerDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="mx-auto max-w-[640px]">
-      <SubPageHeader backHref="/dashboard/umsaetze/haendler" backLabel="Händlernamen" />
+      <SubPageHeader backHref={back.href} backLabel={back.label} />
       <MerchantHeader merchant={result.merchant} categories={choices} readOnly={!canEdit} />
 
       {result.total > SEARCH_LIMIT && (

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { CategoryTrend, Highlight, MerchantShare, Period } from "@/lib/analytics";
+import { merchantHref } from "@/lib/merchant-links";
 import { formatEuroWhole } from "@/lib/format";
 import { IconChevronRight } from "@/components/icons";
 import { cx, focusRing } from "@/components/ui";
@@ -252,7 +253,7 @@ export function CategoryTrendList({
   );
 }
 
-/** Merchants with a share bar; `detail` is the line under each name. */
+/** Merchants with a share bar, each leading to its own page (T5); `detail` is the line under each name. */
 export function MerchantList({
   merchants,
   detail,
@@ -267,19 +268,34 @@ export function MerchantList({
     <ul className="rounded-[28px] bg-surface px-5 py-1">
       {merchants.map((m, i) => {
         const sub = detail(m);
-        return (
-          <li key={`${m.name}-${i}`} className={cx("py-4", i > 0 && "border-t border-line")}>
+        const content = (
+          <>
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-body font-bold">{m.name}</span>
               <span className="shrink-0 text-body font-bold tabular-nums">
                 {formatEuroWhole(m.amount)}
                 {showShare && <span className="ml-1.5 text-callout font-semibold text-muted">{m.share} %</span>}
+                {m.page && <IconChevronRight aria-hidden className="-mr-1 ml-1 inline h-5 w-5 align-text-bottom text-faint" />}
               </span>
             </div>
             {sub && <p className="truncate text-callout text-muted tabular-nums">{sub}</p>}
             <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-sunken">
               <i className="block h-full rounded-full bg-accent" style={{ width: `${(m.amount / max) * 100}%` }} />
             </div>
+          </>
+        );
+        return (
+          <li key={`${m.name}-${i}`} className={cx(i > 0 && "border-t border-line")}>
+            {m.page ? (
+              <Link
+                href={merchantHref(m.page, "verlauf")}
+                className={cx("-mx-2 block rounded-tile px-2 py-4 hover:bg-sunken/60", focusRing)}
+              >
+                {content}
+              </Link>
+            ) : (
+              <div className="py-4">{content}</div>
+            )}
           </li>
         );
       })}

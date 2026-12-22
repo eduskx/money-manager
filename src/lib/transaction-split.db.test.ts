@@ -149,7 +149,7 @@ describe("search", () => {
         { target: { kind: "column", columnId: home.id }, cents: 2480 },
       ],
     });
-    const base = { type: "all", category: null, period: "all" } as const;
+    const base = { type: "all", category: null, months: null } as const;
 
     const rewe = await searchTransactions(household.id, { ...base, q: "rewe" });
     expect(rewe.total).toBe(1);

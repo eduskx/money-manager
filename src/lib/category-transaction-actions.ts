@@ -18,6 +18,7 @@ import {
   setCustomTitle,
   type CategoryTransaction,
 } from "@/lib/category-transactions";
+import { loadCategoryLinkInfo, type CategoryLinkInfo } from "@/lib/category-links";
 import { MAX_ASSIGN_AT_ONCE, type BookingTarget, type PickerRow } from "@/lib/booking-picker";
 import { assignBookings, loadPickerRows, takeOutBooking } from "@/lib/booking-picker-db";
 
@@ -55,6 +56,13 @@ export async function clearColumnEntries(columnId: string): Promise<number> {
   const count = await removeColumnEntries(h.id, columnId);
   if (count > 0) revalidatePath("/dashboard", "layout");
   return count;
+}
+
+/** The numbers beside the category sheet's links to its bookings and Verlauf. */
+export async function loadCategoryLinks(columnId: string): Promise<CategoryLinkInfo | null> {
+  const h = await household();
+  if (!Id.safeParse(columnId).success) return null;
+  return loadCategoryLinkInfo(h.id, columnId);
 }
 
 /** The bookings of a category (by its column) or of Einnahmen/Rücklagen of a month. */

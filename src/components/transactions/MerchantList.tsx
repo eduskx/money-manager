@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { type ReactNode, useEffect, useMemo, useState, useTransition } from "react";
 
+import { merchantHref } from "@/lib/merchant-links";
 import { confirmMerchantName, confirmMerchantNames, setMerchantName } from "@/lib/merchant-name-actions";
 import { groupMerchants } from "@/lib/merchant-groups";
 import type { MerchantView } from "@/lib/merchant-names";
@@ -36,11 +37,6 @@ function matches(m: MerchantView, query: string): boolean {
   const q = query.trim().toLocaleLowerCase("de-DE");
   if (!q) return true;
   return m.name.toLocaleLowerCase("de-DE").includes(q) || m.bankName.toLocaleLowerCase("de-DE").includes(q);
-}
-
-/** The merchant page (S5, Edu's pick A): every booking, rename, category. */
-export function merchantHref(key: string): string {
-  return `/dashboard/umsaetze/haendler/${encodeURIComponent(key)}`;
 }
 
 /**

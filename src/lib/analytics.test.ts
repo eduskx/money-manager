@@ -24,6 +24,7 @@ function row(date: string, category: string, amount: number, merchant: string | 
     amount,
     merchant,
     merchantKey: merchant?.toLowerCase() ?? null,
+    merchantPage: merchant?.toLowerCase() ?? null,
     fixed: category === "Fixkosten",
   };
 }
