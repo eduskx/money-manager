@@ -19,9 +19,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { loadCategoryLinkInfo } from "@/lib/category-links";
 import { setMerchantCategoryAction } from "@/lib/merchant-category-actions";
 import { prisma } from "@/lib/prisma";
-import { searchTransactions } from "@/lib/transaction-search";
+import { countTransactions, searchTransactions } from "@/lib/transaction-search";
 import { resetDatabase } from "@/test/db";
 
 let seq = 0;
@@ -87,9 +88,9 @@ describe("merchant card in the search", () => {
     await tx(home.id, "REWE Markt GmbH", -20, { monthId: march.id, columnId: luxus.id });
     await tx(home.id, "REWE SAGT DANKE 4711", -10, { monthId: march.id, columnId: luxus.id });
     await tx(home.id, "EDEKA Beispiel", -5);
-    const rewe = await searchTransactions(home.id, { q: "rewe", type: "all", category: null, period: "all", months: null });
+    const rewe = await searchTransactions(home.id, { q: "rewe", type: "all", category: null, months: null });
     expect(rewe.merchant).toMatchObject({ key: "rewe", ruleKey: "rewe", count: 2, averageOut: 15, mostlyIn: "Luxus" });
-    const all = await searchTransactions(home.id, { q: "e", type: "all", category: null, period: "all", months: null });
+    const all = await searchTransactions(home.id, { q: "e", type: "all", category: null, months: null });
     expect(all.merchant).toBeNull();
   });
 
@@ -102,13 +103,41 @@ describe("merchant card in the search", () => {
     const open = await tx(home.id, "EDEKA Beispiel", -5);
     const ids = async (from: number, to: number) => {
       const months = { from: { year: 2026, month: from }, to: { year: 2026, month: to } };
-      const r = await searchTransactions(home.id, { q: "", type: "all", category: null, period: "all", months });
+      const r = await searchTransactions(home.id, { q: "", type: "all", category: null, months });
       return r.groups.flatMap((g) => g.items.map((i) => i.id)).sort();
     };
     expect(await ids(3, 3)).toEqual([placed.id, open.id].sort());
     expect(await ids(4, 4)).toEqual([moved.id]);
     expect(await ids(3, 4)).toEqual([placed.id, moved.id, open.id].sort());
     expect(await ids(1, 2)).toEqual([]);
+  });
+
+  it("leaves own savings accounts out until a text asks for them", async () => {
+    const own = await tx(home.id, "Tagesgeld Beispiel", 50);
+    await prisma.transaction.update({ where: { id: own.id }, data: { ignored: true, autoReason: "OWN_ACCOUNT" } });
+    const none = { type: "all", category: null, months: null } as const;
+    expect((await searchTransactions(home.id, { ...none, q: "" })).total).toBe(0);
+    expect(await countTransactions(home.id, none)).toBe(0);
+    expect((await searchTransactions(home.id, { ...none, q: "tagesgeld" })).total).toBe(1);
+  });
+
+  it("sums every match, a split booking only through the parts of the category", async () => {
+    await tx(home.id, "REWE Markt GmbH", -20, { monthId: march.id, columnId: essen.id });
+    const split = await tx(home.id, "dm Drogerie", -30);
+    await prisma.transaction.update({ where: { id: split.id }, data: { ignored: true } });
+    for (const [amount, columnId] of [[-12, essen.id], [-18, luxus.id]] as const) {
+      const part = await tx(home.id, "dm Drogerie", amount, { monthId: march.id, columnId });
+      await prisma.transaction.update({ where: { id: part.id }, data: { source: "SPLIT", splitFromId: split.id } });
+    }
+    const essenOnly = await searchTransactions(home.id, { q: "", type: "all", category: "essen", months: null });
+    expect(essenOnly).toMatchObject({ total: 2, sum: -32, merchant: null });
+    expect(essenOnly.groups).toMatchObject([{ year: 2026, month: 3, sum: -32 }]);
+    expect((await searchTransactions(home.id, { q: "", type: "all", category: null, months: null })).sum).toBe(-50);
+    // The sheet's link says how many the list then shows, own household only.
+    const now = new Date("2026-03-20T12:00:00Z");
+    expect(await loadCategoryLinkInfo(home.id, essen.id, now)).toMatchObject({ count: 2 });
+    const other = await prisma.membership.findFirstOrThrow({ where: { userId: mallory.id } });
+    expect(await loadCategoryLinkInfo(other.householdId, essen.id, now)).toBeNull();
   });
 });
 

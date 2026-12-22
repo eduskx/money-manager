@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
+import { loadMerchants } from "@/lib/merchant-names";
 import { subscriptionTotals } from "@/lib/subscriptions";
 import { loadSubscriptionList } from "@/lib/transaction-search";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
@@ -20,7 +21,12 @@ export default async function AbosPage() {
   if (!session?.user?.id) redirect("/login");
   const household = await getActiveHousehold(session.user.id);
   const today = new Date();
-  const list = await loadSubscriptionList(household.id, today);
+  const [list, merchants] = await Promise.all([
+    loadSubscriptionList(household.id, today),
+    loadMerchants(household.id),
+  ]);
+  const shown = new Set(list.shown.map((s) => s.key));
+  const bookingCounts = Object.fromEntries(merchants.filter((m) => shown.has(m.key)).map((m) => [m.key, m.count]));
   const totals = subscriptionTotals(list.shown);
   const count = list.shown.length;
 
@@ -40,6 +46,7 @@ export default async function AbosPage() {
       )}
       <SubscriptionList
         list={list}
+        bookingCounts={bookingCounts}
         today={today.toISOString().slice(0, 10)}
         readOnly={!hasRole(household.role, "EDITOR")}
       />

@@ -70,6 +70,7 @@ export async function loadSpendRows(
         // The household's own merchant name wins (display only).
         merchant: (nameKey ? names.get(nameKey) : undefined) ?? displayName(r.counterparty, r.purpose),
         merchantKey: merchantKey(r.counterparty, r.purpose),
+        merchantPage: nameKey,
         fixed: r.column.fixed,
       },
     ];

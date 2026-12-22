@@ -2,6 +2,7 @@
 
 // Rows of the booking detail sheet: a card of settings or of options.
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { IconCheck, IconChevronRight } from "@/components/icons";
@@ -72,5 +73,26 @@ export function OptionRow({
       {selected && <IconCheck className="h-5 w-5 shrink-0 text-accent [stroke-width:2.6]" />}
       {more && <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />}
     </button>
+  );
+}
+
+/** A row that leads to another page: name left, a number right. */
+export function GroupLink({
+  href,
+  label,
+  value,
+  onClick,
+}: {
+  href: string;
+  label: string;
+  value?: ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <Link href={href} onClick={onClick} className={cx(rowClass, focusRing)}>
+      <span className="min-w-0 flex-1 truncate text-body font-semibold">{label}</span>
+      {value !== undefined && <span className="shrink-0 text-body text-muted tabular-nums">{value}</span>}
+      <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
+    </Link>
   );
 }

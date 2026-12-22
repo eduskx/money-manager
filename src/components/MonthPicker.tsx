@@ -25,6 +25,7 @@ const iconButton = cx(
  */
 export function MonthPicker({
   selected,
+  selectedEnd = null,
   initialYear,
   minYear,
   maxYear,
@@ -34,6 +35,8 @@ export function MonthPicker({
   onPick,
 }: {
   selected: { year: number; month: number } | null;
+  /** The other end of a range; the months between are tinted by the caller. */
+  selectedEnd?: { year: number; month: number } | null;
   initialYear: number;
   /** Earliest year the stepper reaches; leave out for no limit. */
   minYear?: number;
@@ -75,7 +78,7 @@ export function MonthPicker({
       <div className="mt-2 grid grid-cols-4 gap-2">
         {MONTH_SHORT.map((name, i) => {
           const m = i + 1;
-          const isSelected = selected?.year === year && selected.month === m;
+          const isSelected = [selected, selectedEnd].some((s) => s?.year === year && s.month === m);
           const locked = isLocked(year, m);
           const tinted = isTinted(year, m);
           return (

@@ -47,6 +47,8 @@ export type SpendRow = {
   merchant: string | null;
   /** Grouping key of the merchant (`merchantKey`), null if unknown. */
   merchantKey: string | null;
+  /** Key of the merchant's own page (`merchantNameKey`), null if unknown. */
+  merchantPage: string | null;
   /** Sits in the locked Fixkosten category: left out of the top merchants. */
   fixed: boolean;
 };
@@ -65,6 +67,8 @@ export type Period = { key: string; label: string; running: boolean };
 
 export type MerchantShare = {
   name: string;
+  /** Key of the merchant's own page, null when it has none. */
+  page: string | null;
   amount: number;
   /** Share of the total it is listed against, 0..100 whole. */
   share: number;
@@ -225,13 +229,14 @@ function sumBy(periods: Period[], rows: readonly SpendRow[], mode: AnalyticsMode
 
 /** Merchants of `rows` by spend, with their share of `total`. */
 function merchantsOf(rows: readonly SpendRow[], total: number, limit: number) {
-  const byKey = new Map<string, { name: string; date: string; amount: number; categories: Map<string, number> }>();
+  const byKey = new Map<string, { name: string; page: string | null; date: string; amount: number; categories: Map<string, number> }>();
   for (const r of rows) {
     const key = r.merchantKey ?? (r.merchant ? r.merchant.trim().toLowerCase() : null);
     if (!key || !r.merchant) continue;
-    const m = byKey.get(key) ?? { name: r.merchant, date: r.date, amount: 0, categories: new Map() };
+    const m = byKey.get(key) ?? { name: r.merchant, page: r.merchantPage, date: r.date, amount: 0, categories: new Map() };
     if (r.date >= m.date) {
       m.name = r.merchant;
+      m.page = r.merchantPage;
       m.date = r.date;
     }
     m.amount += r.amount;
@@ -244,6 +249,7 @@ function merchantsOf(rows: readonly SpendRow[], total: number, limit: number) {
     .slice(0, limit)
     .map((m) => ({
       name: m.name,
+      page: m.page,
       amount: round2(m.amount),
       share: total > 0 ? Math.round((m.amount / total) * 100) : 0,
       category: [...m.categories.entries()].sort((a, b) => b[1] - a[1])[0][0],
@@ -388,6 +394,7 @@ export function buildCategoryDetail(
   const used = Math.max(periods.length - firstIndex(values), 1);
   const merchants = merchantsOf(own, total, CATEGORY_MERCHANTS).map((m) => ({
     name: m.name,
+    page: m.page,
     amount: m.amount,
     share: m.share,
     perPeriod: Math.round(m.amount / used),

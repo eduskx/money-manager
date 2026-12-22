@@ -76,7 +76,9 @@ describe("withMonth", () => {
 describe("isMonthPage", () => {
   it("knows the month pages", () => {
     expect(isMonthPage("/dashboard")).toBe(true);
-    expect(isMonthPage("/dashboard/umsaetze/alle")).toBe(true);
+    expect(isMonthPage("/dashboard/umsaetze")).toBe(true);
     expect(isMonthPage("/dashboard/profil")).toBe(false);
+    // Has its own month range.
+    expect(isMonthPage("/dashboard/umsaetze/alle")).toBe(false);
   });
 });

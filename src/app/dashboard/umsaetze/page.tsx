@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { countRules } from "@/lib/category-rules";
 import { countMerchantNames } from "@/lib/merchant-names";
 import { hasTransactions, loadInbox, loadMonthTransactions } from "@/lib/transactions";
-import { loadSubscriptions } from "@/lib/transaction-search";
+import { ALL_BOOKINGS, bookingsHref } from "@/lib/search-filters";
+import { countTransactions, loadSubscriptions } from "@/lib/transaction-search";
 import { subscriptionTotals } from "@/lib/subscriptions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { BankSync } from "@/components/bank/BankSync";
@@ -42,9 +43,10 @@ export default async function UmsaetzePage({
   const max = maxSelectableMonth();
   if (isMonthAfter(year, month, max)) redirect(`/dashboard/umsaetze${monthQuery(max)}`);
 
+  const thisMonth = { from: { year, month }, to: { year, month } };
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, bank, ruleCount, subs, ownNames] = await Promise.all([
+  const [inbox, list, budgetMonth, chain, any, bank, ruleCount, subs, ownNames, total] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
@@ -55,6 +57,7 @@ export default async function UmsaetzePage({
     countRules(household.id),
     loadSubscriptions(household.id),
     countMerchantNames(household.id),
+    countTransactions(household.id, { type: "all", category: null, months: thisMonth }),
   ]);
   const columns = budgetMonth
     ? await prisma.expenseColumn.findMany({
@@ -104,7 +107,7 @@ export default async function UmsaetzePage({
       ) : (
         <>
           <Link
-            href="/dashboard/umsaetze/suche"
+            href={`${ALL_BOOKINGS}?suchen=1`}
             className={cx(
               "mt-4 flex min-h-13 items-center gap-2.5 rounded-field border border-line bg-surface px-3.5 text-body text-muted",
               "hover:border-ink",
@@ -137,17 +140,17 @@ export default async function UmsaetzePage({
                 columns={columns}
                 readOnly={!canEdit}
                 footer={
-                  list.length > PREVIEW_ROWS && (
+                  total > PREVIEW_ROWS && (
                     <div className="mx-2 mt-1 border-t border-line pt-1">
                       <Link
-                        href={`/dashboard/umsaetze/alle${monthQuery({ year, month })}`}
+                        href={bookingsHref({ months: thisMonth })}
                         className={cx(
                           "-mx-2 flex min-h-12 items-center justify-center gap-1 rounded-tile",
                           "text-body font-semibold text-accent hover:bg-sunken",
                           focusRing,
                         )}
                       >
-                        Alle {list.length} Umsätze
+                        Alle {total} Umsätze
                         <IconChevronRight className="h-5 w-5" />
                       </Link>
                     </div>

@@ -4,7 +4,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { periodRange, searchAmount, type MonthRange, type SearchFilters } from "@/lib/search-filters";
+import { searchAmount, type MonthRange, type SearchFilters } from "@/lib/search-filters";
 import {
   applySubscriptionChoices,
   detectSubscriptions,
@@ -30,7 +30,7 @@ export type SearchResult = {
   groups: SearchGroup[];
   /** Matches in total (may exceed the rows shown). */
   total: number;
-  /** Net of the rows shown, EUR, ignored rows left out. */
+  /** Net of every match (also those beyond the limit), EUR, ignored rows left out. */
   sum: number;
   /** Every result is this one merchant: the card above the list. */
   merchant: SearchMerchant | null;
@@ -57,13 +57,16 @@ export type SearchMerchant = {
 /** Listed once: no bank half of a PayPal pair, no part of a split. */
 const LISTED = { matchedToId: null, splitFromId: null } satisfies Prisma.TransactionWhereInput;
 
+function placeWhere(category: string): Prisma.TransactionWhereInput {
+  return category === "einnahme"
+    ? { section: "INCOME" }
+    : category === "ruecklage"
+      ? { section: "RUECKLAGE" }
+      : { section: "EXPENSE", column: { name: { equals: category, mode: "insensitive" } } };
+}
+
 function categoryWhere(category: string): Prisma.TransactionWhereInput {
-  const own: Prisma.TransactionWhereInput =
-    category === "einnahme"
-      ? { section: "INCOME" }
-      : category === "ruecklage"
-        ? { section: "RUECKLAGE" }
-        : { section: "EXPENSE", column: { name: { equals: category, mode: "insensitive" } } };
+  const own = placeWhere(category);
   // A split original matches through any of its parts.
   return { OR: [own, { splitParts: { some: own } }] };
 }
@@ -140,8 +143,7 @@ function groupByMonth(rows: readonly GroupRow[], names: MerchantNames): { groups
   const groups = new Map<string, SearchGroup & { cents: number }>();
   let sumCents = 0;
   for (const r of rows) {
-    const year = r.month?.year ?? r.bookingDate.getUTCFullYear();
-    const month = r.month?.month ?? r.bookingDate.getUTCMonth() + 1;
+    const { year, month } = countingMonth(r);
     const key = `${year}-${month}`;
     const group = groups.get(key) ?? { year, month, sum: 0, cents: 0, items: [] };
     const view = toView(r, names);
@@ -159,22 +161,69 @@ function groupByMonth(rows: readonly GroupRow[], names: MerchantNames): { groups
   return { groups: list, sum: sumCents / 100 };
 }
 
-/** Transactions matching the filters, newest first, grouped by the month they count for. */
-export async function searchTransactions(householdId: string, f: SearchFilters, today = new Date()): Promise<SearchResult> {
-  const { from, to } = periodRange(f.period, today);
-  const names = await loadMerchantNames(householdId);
-  const and: Prisma.TransactionWhereInput[] = [];
-  if (f.q) and.push(textWhere(f.q, names));
-  if (f.category) and.push(categoryWhere(f.category));
-  if (f.months) and.push(monthsWhere(f.months));
-  const where: Prisma.TransactionWhereInput = {
+/**
+ * The bookings a filter lists. Own savings accounts (listed under Sparen)
+ * only turn up when a text asks for them.
+ */
+function filterWhere(householdId: string, f: SearchFilters, names: MerchantNames): Prisma.TransactionWhereInput {
+  return {
     householdId,
     ...LISTED,
     ...(f.type === "out" ? { amount: { lt: 0 } } : f.type === "in" ? { amount: { gt: 0 } } : {}),
-    ...(from || to ? { bookingDate: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
-    AND: and,
+    AND: [
+      f.q ? textWhere(f.q, names) : NOT_OWN_ACCOUNT,
+      ...(f.category ? [categoryWhere(f.category)] : []),
+      ...(f.months ? [monthsWhere(f.months)] : []),
+    ],
   };
-  const [rows, total] = await Promise.all([
+}
+
+/** How many bookings a filter without text lists ("Alle 23 Umsätze"). */
+export async function countTransactions(householdId: string, f: Omit<SearchFilters, "q">): Promise<number> {
+  return prisma.transaction.count({ where: filterWhere(householdId, { ...f, q: "" }, new Map()) });
+}
+
+type Dated = { bookingDate: Date; month: { year: number | null; month: number | null } | null };
+
+function countingMonth(r: Dated): { year: number; month: number } {
+  return {
+    year: r.month?.year ?? r.bookingDate.getUTCFullYear(),
+    month: r.month?.month ?? r.bookingDate.getUTCMonth() + 1,
+  };
+}
+
+/**
+ * Net cents of every match, in total and per month, so a list cut at
+ * `SEARCH_LIMIT` still shows true sums. A split original counts through its
+ * parts (it is ignored itself), under the month it is listed in, and with a
+ * category filter only through the parts of that category.
+ */
+async function sumMatches(where: Prisma.TransactionWhereInput, category: string | null) {
+  const dated = { bookingDate: true, month: { select: { year: true, month: true } } } as const;
+  const rows = await prisma.transaction.findMany({
+    where: {
+      currency: "EUR",
+      ignored: false,
+      OR: [where, { splitFrom: where, ...(category ? { AND: [placeWhere(category)] } : {}) }],
+    },
+    select: { amount: true, ...dated, splitFrom: { select: dated } },
+  });
+  const byMonth = new Map<string, number>();
+  let total = 0;
+  for (const r of rows) {
+    const { year, month } = countingMonth(r.splitFrom ?? r);
+    const cents = Math.round(Number(r.amount) * 100);
+    total += cents;
+    byMonth.set(`${year}-${month}`, (byMonth.get(`${year}-${month}`) ?? 0) + cents);
+  }
+  return { total, byMonth };
+}
+
+/** Bookings matching the filters, newest first, grouped by the month they count for. */
+export async function searchTransactions(householdId: string, f: SearchFilters): Promise<SearchResult> {
+  const names = await loadMerchantNames(householdId);
+  const where = filterWhere(householdId, f, names);
+  const [rows, total, sums] = await Promise.all([
     prisma.transaction.findMany({
       where,
       orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
@@ -182,13 +231,17 @@ export async function searchTransactions(householdId: string, f: SearchFilters, 
       select: { ...VIEW_SELECT, month: { select: { year: true, month: true } } },
     }),
     prisma.transaction.count({ where }),
+    sumMatches(where, f.category),
   ]);
 
-  const { groups: list, sum } = groupByMonth(rows, names);
-  // Only when every match is shown: a merchant found among the newest 200
-  // may still hide others further back.
-  const merchant = total <= rows.length ? await searchMerchant(householdId, rows, names, total) : null;
-  return { groups: list, total, sum, merchant };
+  const groups = groupByMonth(rows, names).groups.map((g) => ({
+    ...g,
+    sum: (sums.byMonth.get(`${g.year}-${g.month}`) ?? 0) / 100,
+  }));
+  // Only for a text search, and only when every match is shown: a merchant
+  // found among the newest 200 may still hide others further back.
+  const merchant = f.q && total <= rows.length ? await searchMerchant(householdId, rows, names, total) : null;
+  return { groups, total, sum: sums.total / 100, merchant };
 }
 
 async function searchMerchant(

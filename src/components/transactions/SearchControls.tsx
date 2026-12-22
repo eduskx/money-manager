@@ -1,21 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 
-import {
-  MAX_QUERY_LENGTH,
-  PERIOD_LABEL,
-  searchQuery,
-  type SearchFilters,
-  type SearchPeriod,
-  type SearchType,
-} from "@/lib/search-filters";
-import { IconSearch } from "@/components/icons";
+import type { MonthRef } from "@/lib/month-params";
+import { bookingsHref, MAX_QUERY_LENGTH, monthRangeLabel, type SearchFilters, type SearchType } from "@/lib/search-filters";
+import { IconChevronDown, IconSearch } from "@/components/icons";
 import { cx, focusRing } from "@/components/ui";
 
+import { MonthRangePicker } from "./MonthRangePicker";
+
 const TYPES: { value: SearchType; label: string }[] = [
-  { value: "all", label: "Alle" },
+  { value: "all", label: "Art" },
   { value: "out", label: "Ausgaben" },
   { value: "in", label: "Einnahmen" },
 ];
@@ -29,19 +25,55 @@ const pill = cx(
   focusRing,
 );
 
+const active = "border-accent bg-accent text-on-accent";
+const idle = "border-line bg-surface text-ink hover:bg-sunken";
+
+const FIXED_CATEGORIES = [
+  { value: "einnahme", label: "Einnahme" },
+  { value: "ruecklage", label: "Rücklage" },
+];
+
 /**
- * Search field and filters. They live in the URL (`?q=&typ=&kat=&zeit=`),
- * so the server renders the results and the back button keeps a search.
+ * Search field and filter chips of "Alle Umsätze" (T5, Edu's pick A). They
+ * live in the URL (`?q=&typ=&kat=&von=&bis=`), so the server renders the
+ * list and the back button keeps it.
  */
-export function SearchControls({ filters, categories }: { filters: SearchFilters; categories: string[] }) {
+export function SearchControls({
+  filters,
+  categories,
+  origin,
+  focusField,
+  today,
+  max,
+}: {
+  filters: SearchFilters;
+  categories: string[];
+  /** `?aus=`: where the back link leads, kept while filtering. */
+  origin?: string;
+  /** Opened from the search field on the tab: type right away. */
+  focusField: boolean;
+  today: MonthRef;
+  /** Latest month of the range picker. */
+  max: MonthRef;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [text, setText] = useState(filters.q);
+  const [picking, setPicking] = useState(false);
   const go = useCallback(
     (next: SearchFilters) =>
-      startTransition(() => router.replace(`/dashboard/umsaetze/suche${searchQuery(next)}`, { scroll: false })),
-    [router],
+      startTransition(() => {
+        const href = bookingsHref(next);
+        const back = origin ? `${href.includes("?") ? "&" : "?"}aus=${encodeURIComponent(origin)}` : "";
+        router.replace(`${href}${back}`, { scroll: false });
+      }),
+    [router, origin],
   );
+  const categoryLabel =
+    filters.category &&
+    (FIXED_CATEGORIES.find((c) => c.value === filters.category)?.label ??
+      categories.find((c) => c.toLowerCase() === filters.category) ??
+      filters.category);
 
   useEffect(() => {
     if (text.trim() === filters.q) return;
@@ -63,8 +95,7 @@ export function SearchControls({ filters, categories }: { filters: SearchFilters
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          // The search field is why someone opens this page.
-          autoFocus={!filters.q}
+          autoFocus={focusField}
           maxLength={MAX_QUERY_LENGTH}
           placeholder="Händler, Zweck oder Betrag"
           value={text}
@@ -90,50 +121,101 @@ export function SearchControls({ filters, categories }: { filters: SearchFilters
       </label>
 
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        <div role="group" aria-label="Art" className="flex gap-2">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setPicking(true)}
+          className={cx(pill, "gap-1", filters.months ? active : idle)}
+        >
+          <span className="sr-only">Zeitraum: </span>
+          {monthRangeLabel(filters.months)}
+          <IconChevronDown className="h-4 w-4" />
+        </button>
+        {categoryLabel ? (
+          <button
+            type="button"
+            aria-label={`Kategorie ${categoryLabel} entfernen`}
+            onClick={() => go({ ...filters, category: null })}
+            className={cx(pill, "gap-1.5", active)}
+          >
+            <span className="max-w-44 truncate">{categoryLabel}</span>
+            <span aria-hidden>✕</span>
+          </button>
+        ) : (
+          <PillSelect label="Kategorie" value="" isActive={false} onChange={(category) => go({ ...filters, category })}>
+            <option value="">Kategorie</option>
+            {categories.map((c) => (
+              <option key={c} value={c.toLowerCase()}>
+                {c}
+              </option>
+            ))}
+            {FIXED_CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </PillSelect>
+        )}
+        <PillSelect
+          label="Art"
+          value={filters.type}
+          isActive={filters.type !== "all"}
+          onChange={(type) => go({ ...filters, type: type as SearchType })}
+        >
           {TYPES.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              aria-pressed={filters.type === t.value}
-              onClick={() => go({ ...filters, type: t.value })}
-              className={cx(
-                pill,
-                filters.type === t.value ? "border-ink bg-ink text-canvas" : "border-line bg-surface text-ink hover:bg-sunken",
-              )}
-            >
+            <option key={t.value} value={t.value}>
               {t.label}
-            </button>
-          ))}
-        </div>
-        <select
-          aria-label="Kategorie"
-          value={filters.category ?? ""}
-          onChange={(e) => go({ ...filters, category: e.target.value || null })}
-          className={cx(pill, filters.category ? "border-ink bg-ink text-canvas" : "border-line bg-surface text-ink")}
-        >
-          <option value="">Jede Kategorie</option>
-          {categories.map((c) => (
-            <option key={c} value={c.toLowerCase()}>
-              {c}
             </option>
           ))}
-          <option value="einnahme">Einnahme</option>
-          <option value="ruecklage">Rücklage</option>
-        </select>
-        <select
-          aria-label="Zeitraum"
-          value={filters.period}
-          onChange={(e) => go({ ...filters, period: e.target.value as SearchPeriod })}
-          className={cx(pill, filters.period !== "all" ? "border-ink bg-ink text-canvas" : "border-line bg-surface text-ink")}
-        >
-          {(Object.keys(PERIOD_LABEL) as SearchPeriod[]).map((p) => (
-            <option key={p} value={p}>
-              {PERIOD_LABEL[p]}
-            </option>
-          ))}
-        </select>
+        </PillSelect>
       </div>
+
+      {picking && (
+        <MonthRangePicker
+          value={filters.months}
+          today={today}
+          max={max}
+          onClose={() => setPicking(false)}
+          onPick={(months) => {
+            setPicking(false);
+            go({ ...filters, months });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** A native select that looks like the chips beside it. */
+function PillSelect({
+  label,
+  value,
+  isActive,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string;
+  isActive: boolean;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <span className="relative shrink-0">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cx(pill, "appearance-none pr-9 [field-sizing:content]", isActive ? active : idle)}
+      >
+        {children}
+      </select>
+      <IconChevronDown
+        className={cx(
+          "pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2",
+          isActive ? "text-on-accent" : "text-ink",
+        )}
+      />
+    </span>
   );
 }

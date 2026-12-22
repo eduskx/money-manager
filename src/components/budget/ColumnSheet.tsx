@@ -18,6 +18,7 @@ import { IconTrash } from "@/components/icons";
 import { ProgressBar, SegmentedControl, Sheet } from "@/components/ui";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
+import { CategoryLinks } from "./CategoryLinks";
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
 import { EntryList, NotDueList } from "./EntryList";
@@ -253,6 +254,7 @@ export function ColumnSheet({
             {showSuggestions && (
               <SuggestionList monthId={monthId} suggestions={suggestions} />
             )}
+            <CategoryLinks columnId={column.id} name={column.name} month={tracking.month} active={open} />
           </CategoryBookings>
         ) : (
           manual

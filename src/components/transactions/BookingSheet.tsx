@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import {
@@ -16,16 +15,16 @@ import {
 import { deleteManualBooking, forgetBookingRule, loadBookingDetail } from "@/lib/booking-detail-actions";
 import { cleanCustomTitle, MAX_CUSTOM_TITLE } from "@/lib/category-bookings";
 import { renameTransaction, takeOutTransaction } from "@/lib/category-transaction-actions";
+import { merchantHref } from "@/lib/merchant-links";
 import { assignTransaction } from "@/lib/transaction-actions";
 import type { ManualChoice } from "@/lib/transactions";
 import { categoryIcon } from "@/components/budget/column-status";
-import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { IconChevronLeft } from "@/components/icons";
 import { Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
 
 import { BookingRepeat } from "./BookingRepeat";
-import { Group, OptionRow, rowClass, SettingRow } from "./BookingRows";
+import { Group, GroupLink, OptionRow, rowClass, SettingRow } from "./BookingRows";
 import { ASSIGN_FAILED, formatDay, formatMonth, formatSigned, SOURCE_LABEL } from "./labels";
-import { merchantHref } from "./MerchantList";
 
 /** What the row that opened the sheet already knows, shown while the rest loads. */
 export type BookingHead = {
@@ -375,11 +374,12 @@ export function BookingSheet({
 
           {detail.merchantPage && (
             <Group>
-              <Link href={merchantHref(detail.merchantPage.key)} onClick={onClose} className={cx(rowClass, focusRing)}>
-                <span className="min-w-0 flex-1 truncate text-body font-semibold">Alle Umsätze von {merchant}</span>
-                <span className="shrink-0 text-body text-muted tabular-nums">{detail.merchantPage.count}</span>
-                <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
-              </Link>
+              <GroupLink
+                href={merchantHref(detail.merchantPage.key)}
+                label={`Alle Umsätze von ${merchant}`}
+                value={detail.merchantPage.count}
+                onClick={onClose}
+              />
             </Group>
           )}
 

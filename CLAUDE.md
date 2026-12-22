@@ -681,12 +681,24 @@ UI `MerchantList`, `/dashboard/umsaetze/haendler`, LinkRow under Regeln)
   their booking month.
 
 **Umsätze tools (review session B, Edu picked A + Abo tile below the list)**
-- **Search** (`/dashboard/umsaetze/suche`, `transaction-search.ts`,
-  filters in `search-filters.ts`, UI `SearchControls`): text in
-  counterparty/purpose/booking text or an exact amount ("13,99"), type,
-  category (by name, columns are per month), period. Filters live in the
-  URL; results grouped by the month they count for, at most 200 rows. The
-  tab shows a search field linking there.
+- **One list "Alle Umsätze"** (T5, Edu's pick A, 2026-12-22,
+  `/dashboard/umsaetze/alle`, `transaction-search.ts`, filters in
+  `search-filters.ts`, UI `SearchControls` + `MonthRangePicker`): search and
+  month list in one; never build a second one. Text in counterparty/purpose/
+  booking text or an exact amount ("13,99"), category (by name, columns are
+  per month), type, month range (one tap = one month, a second = a range).
+  Filters live in the URL (`?q=&typ=&kat=&von=2026-10&bis=2026-12`, build
+  links with `bookingsHref`), no params = every month. Months are the ones a
+  booking counts for (`monthsWhere`), inbox rows by booking day. Lists inbox
+  and ignored rows too; own savings accounts only when a text matches them.
+  At most 200 rows, but count and sums (`sumMatches`) cover every match;
+  split originals count through their parts. `/umsaetze/suche` redirects.
+- **Ways between the tabs** (T5): a category's sheet links to its bookings in
+  that list and to its Verlauf (`CategoryLinks`, `category-links.ts`);
+  `?aus=<column id>` makes the back link reopen the sheet (`#spalte-<id>`,
+  also set on the page left behind, for the phone's back gesture). Merchants
+  in Verlauf and a subscription's sheet lead to the merchant page
+  (`merchantHref(key, from)` in `merchant-links.ts`, `?aus=verlauf|abos`).
 - **Split** (`split.ts` pure, `transaction-split.ts` DB, `SplitSheet`):
   parts are own transactions (`source = SPLIT`, `splitFromId`, externalId
   `split:<id>:<n>`) with share + assignment in one month; the original is
@@ -1125,8 +1137,8 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, „Monat" + Monatsgrundlage button, Einnahmen/Rücklagen tiles, „Geht in den ‹Monat›" card, category tiles, delete month; onboarding when empty, `?y=&m=` |
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
-| `/dashboard/umsaetze/alle` | Alle Umsätze eines Monats, `?y=&m=` |
-| `/dashboard/umsaetze/suche` | Suche über alle Monate (`?q=&typ=&kat=&zeit=`) |
+| `/dashboard/umsaetze/alle` | Alle Umsätze: Suche, Kategorie, Art, Zeitraum (`?q=&kat=&typ=&von=&bis=`) |
+| `/dashboard/umsaetze/suche` | Redirect to `/dashboard/umsaetze/alle` (keeps the filters) |
 | `/dashboard/umsaetze/abos` | Abos & Verträge (erkannt aus den Umsätzen) |
 | `/dashboard/umsaetze/haendler` | Händlernamen: eigene Namen für Händler (gelten überall, auch künftig) |
 | `/dashboard/umsaetze/haendler/[key]` | Ein Händler: Zahlen, Umbenennen, Kategorie, Passt so, alle Umsätze nach Monat |
