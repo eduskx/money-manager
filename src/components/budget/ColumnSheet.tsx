@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
+import type { WeekPlan } from "@/lib/week-plan";
 import {
   deleteExpenseColumn,
   renameExpenseColumn,
@@ -25,6 +26,7 @@ import { EntryList, NotDueList } from "./EntryList";
 import { SuggestionList } from "./SuggestionList";
 import { categoryIcon, columnStatus } from "./column-status";
 import { GroupHeading } from "./GroupHeading";
+import { WeekBoxes } from "./WeekBoxes";
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -67,6 +69,7 @@ export function ColumnSheet({
   tracking = null,
   columns = [],
   suggestions = [],
+  weekPlan,
 }: {
   open: boolean;
   onClose: () => void;
@@ -81,6 +84,8 @@ export function ColumnSheet({
   columns?: ColumnOption[];
   /** Steady charges the plan does not know yet (T4). */
   suggestions?: ColumnSuggestion[];
+  /** Weekly Richtwert in the running month: its weeks replace the bar. */
+  weekPlan?: WeekPlan;
 }) {
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
   // limit. Local state, so the switch reacts at once; the server parks the
@@ -200,39 +205,44 @@ export function ColumnSheet({
             actual={actual}
             tracking={tracking}
             placeholder={formatAmountInput(entrySum)}
+            showForecast={!weekPlan}
           />
         )}
 
-        <div className="mx-1 mt-4">
-          {mode === "limit" && actual !== undefined && (
-            <p className="mb-2 flex items-baseline justify-between gap-3">
-              <span className="text-callout text-muted">
-                Diesen Monat ausgegeben
-              </span>
-              <span className="text-headline font-bold tabular-nums">
-                {formatEuro(actual)}
-              </span>
-            </p>
-          )}
-          <ProgressBar
-            value={ringValue}
-            max={ringMax}
-            label={status.ringLabel}
-            valueText={status.spoken}
-          />
-          <div className="mt-2 flex justify-between gap-3 text-[13px] tabular-nums">
-            <span className="text-muted">
-              {actual === undefined
-                ? `Plan ${formatEuro(plan)}`
-                : `${formatEuro(actual)} von ${formatEuro(plan)} ausgegeben`}
-            </span>
-            {status.over ? (
-              <span className="font-semibold text-warning">{status.over}</span>
-            ) : (
-              status.percent !== null && <span className="text-muted">{status.percent} %</span>
+        {mode === "limit" && weekPlan ? (
+          <WeekBoxes plan={weekPlan} />
+        ) : (
+          <div className="mx-1 mt-4">
+            {mode === "limit" && actual !== undefined && (
+              <p className="mb-2 flex items-baseline justify-between gap-3">
+                <span className="text-callout text-muted">
+                  Diesen Monat ausgegeben
+                </span>
+                <span className="text-headline font-bold tabular-nums">
+                  {formatEuro(actual)}
+                </span>
+              </p>
             )}
+            <ProgressBar
+              value={ringValue}
+              max={ringMax}
+              label={status.ringLabel}
+              valueText={status.spoken}
+            />
+            <div className="mt-2 flex justify-between gap-3 text-[13px] tabular-nums">
+              <span className="text-muted">
+                {actual === undefined
+                  ? `Plan ${formatEuro(plan)}`
+                  : `${formatEuro(actual)} von ${formatEuro(plan)} ausgegeben`}
+              </span>
+              {status.over ? (
+                <span className="font-semibold text-warning">{status.over}</span>
+              ) : (
+                status.percent !== null && <span className="text-muted">{status.percent} %</span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Bookings first, then what was typed by hand (S2, Edu's pick
             2026-12-21): the goal is as few typed entries as possible. Every

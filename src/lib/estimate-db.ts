@@ -10,6 +10,7 @@ import {
   historyFrom,
   learnedEstimate,
   weeklyHistory,
+  weeksOf,
   type WeeklyHistory,
 } from "@/lib/estimate";
 
@@ -119,7 +120,7 @@ export async function refreshAutoEstimates(db: Db, householdId: string, now: Dat
     const next = learnedEstimate(
       { budgetLimit: Number(c.budgetLimit), estimateWeekly: c.estimateWeekly === null ? null : Number(c.estimateWeekly) },
       average,
-      days,
+      { days, weeks: weeksOf(c.month) },
     );
     const same =
       Number(c.budgetLimit) === next.budgetLimit &&

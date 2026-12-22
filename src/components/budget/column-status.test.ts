@@ -40,6 +40,15 @@ describe("columnStatus", () => {
     expect(empty.detailTone).toBe("text-faint");
   });
 
+  it("shows the reserved weeks of a weekly Richtwert, never drüber", () => {
+    const s = columnStatus({ plan: 300, actual: 330, reserved: 60, income: 2800 });
+    expect(norm(s.detail)).toBe("ausgegeben");
+    expect(norm(s.reserved)).toBe("60,00 € reserviert");
+    expect(s.over).toBeNull();
+    expect(norm(s.spoken)).toBe("330,00 € ausgegeben, 60,00 € reserviert");
+    expect(columnStatus({ plan: 300, actual: 330, reserved: 0, income: 2800 }).reserved).toBeNull();
+  });
+
   it("shows the plan and its share of income in the template", () => {
     const s = columnStatus({ plan: 700, income: 2800 });
     expect(norm(s.headline)).toBe("700,00 €");

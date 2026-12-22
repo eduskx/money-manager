@@ -39,6 +39,7 @@ export function EstimatePanel({
   actual,
   tracking,
   placeholder,
+  showForecast = true,
 }: {
   column: {
     id: string;
@@ -50,6 +51,8 @@ export function EstimatePanel({
   tracking: EntryTracking;
   /** Shown while no Richtwert is stored yet. */
   placeholder: string;
+  /** False when the week boxes below already say what is still to come. */
+  showForecast?: boolean;
 }) {
   const weekly = column.estimateWeekly !== null;
   const amount = weekly ? column.estimateWeekly : column.budgetLimit;
@@ -126,6 +129,7 @@ export function EstimatePanel({
   const month = tracking?.month ?? null;
   const daysLeft = month && tracking ? daysLeftOf(month, tracking.today) : null;
   const expected =
+    showForecast &&
     month &&
     actual !== undefined &&
     tracking?.active &&

@@ -12,6 +12,8 @@ export type ColumnStatus = {
   percent: number | null;
   /** "+22,00 € drüber" when spent is above an amount the user set, else null. */
   over: string | null;
+  /** "120,00 € reserviert": a weekly Richtwert's coming weeks, else null. */
+  reserved: string | null;
   /** Accessible name of the ring/bar. */
   ringLabel: string;
   /** Full sentence for screen readers, e.g. "191,00 € von 350,00 € ausgegeben". */
@@ -25,6 +27,9 @@ export type ColumnStatus = {
  * Fixkosten). With an amount set, "von y · x %" and, above it, a "+x € drüber"
  * pill: the only place the warning tone appears. Without an amount (a
  * Richtwert left empty) just "ausgegeben", no percent, no warning.
+ * Weekly Richtwert in the running month (`reserved` set, Edu 2026-12-22):
+ * spent, plus what the coming weeks still need. The ring is both together,
+ * so there is no "drüber": every week has its own amount.
  * Template (`actual` undefined): the plan and its share of the income.
  */
 export function columnStatus({
@@ -32,12 +37,15 @@ export function columnStatus({
   actual,
   income,
   fixed = false,
+  reserved,
 }: {
   plan: number;
   actual?: number;
   income: number;
   /** The locked Fixkosten category: money is "abgebucht", not "ausgegeben". */
   fixed?: boolean;
+  /** Set aside for the coming weeks (`WeekPlan.reserved`). */
+  reserved?: number;
 }): ColumnStatus {
   if (actual === undefined) {
     const share = income > 0 ? Math.round((plan / income) * 100) : 0;
@@ -47,6 +55,7 @@ export function columnStatus({
       detailTone: "text-muted",
       percent: share,
       over: null,
+      reserved: null,
       ringLabel: "Anteil an den Einnahmen",
       spoken: `Plan ${formatEuro(plan)}, ${share} % der Einnahmen`,
     };
@@ -54,6 +63,19 @@ export function columnStatus({
 
   const verb = fixed ? "abgebucht" : "ausgegeben";
   const headline = formatEuro(actual);
+  if (reserved !== undefined) {
+    const hint = reserved > 0 ? `${formatEuro(reserved)} reserviert` : null;
+    return {
+      headline,
+      detail: verb,
+      detailTone: "text-muted",
+      percent: progress(actual, actual + reserved).percent,
+      over: null,
+      reserved: hint,
+      ringLabel: "Ausgegeben, der Rest ist reserviert",
+      spoken: `${formatEuro(actual)} ${verb}${hint ? `, ${hint}` : ""}`,
+    };
+  }
   if (plan <= 0) {
     return {
       headline,
@@ -61,6 +83,7 @@ export function columnStatus({
       detailTone: actual > 0 ? "text-muted" : "text-faint",
       percent: null,
       over: null,
+      reserved: null,
       ringLabel: fixed ? "Abgebucht" : "Ausgegeben",
       spoken: `${formatEuro(actual)} ${verb}`,
     };
@@ -76,6 +99,7 @@ export function columnStatus({
     detailTone: "text-muted",
     percent,
     over: isOver ? `+${formatEuro(actual - plan)} drüber` : null,
+    reserved: null,
     ringLabel: fixed ? "Abgebucht vom Plan" : "Ausgegeben vom Plan",
     spoken: `${formatEuro(actual)} von ${formatEuro(plan)} ${verb}${isOver ? `, ${formatEuro(actual - plan)} drüber` : ""}`,
   };

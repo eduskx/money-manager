@@ -61,8 +61,8 @@ describe("createCategory", () => {
     expect(await columnsOf(ids.nov)).toHaveLength(1);
     const [, dec] = await columnsOf(ids.dec);
     expect(dec).toMatchObject({ name: "Essen gehen", emoji: "🍕", position: 1 });
-    // 28 € per week: 31 days in December, 28 in February.
-    expect(Number(dec.budgetLimit)).toBe(124);
+    // 28 € per week: 5 weeks in December, 4 in February.
+    expect(Number(dec.budgetLimit)).toBe(140);
     expect(Number((await columnsOf(ids.feb))[1].budgetLimit)).toBe(112);
     expect(Number((await columnsOf(ids.template))[1].estimateWeekly)).toBe(28);
   });

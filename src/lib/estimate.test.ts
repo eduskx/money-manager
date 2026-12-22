@@ -7,22 +7,37 @@ import {
   monthlyFromWeekly,
   switchEstimateMode,
   weekStart,
+  weeksInMonth,
   weeklyHistory,
 } from "./estimate";
 
 describe("monthlyFromWeekly", () => {
-  it("scales a weekly amount to the month's days", () => {
-    expect(monthlyFromWeekly(90, 31)).toBe(398.57);
-    expect(monthlyFromWeekly(70, 28)).toBe(280);
+  it("multiplies a weekly amount with the month's weeks", () => {
+    expect(monthlyFromWeekly(60, 5)).toBe(300);
+    expect(monthlyFromWeekly(87.5, 4)).toBe(350);
+  });
+});
+
+describe("weeksInMonth", () => {
+  it("gives a week to the month that holds most of its days", () => {
+    expect(weeksInMonth(2026, 12)).toBe(5); // Thursdays 3., 10., 17., 24., 31.
+    expect(weeksInMonth(2027, 1)).toBe(4); // starts on a Friday: 1.–3. are December's week
+    expect(weeksInMonth(2027, 2)).toBe(4);
+  });
+
+  it("counts every week of a year exactly once", () => {
+    const sum = (year: number) => Array.from({ length: 12 }, (_, i) => weeksInMonth(year, i + 1)).reduce((a, b) => a + b);
+    expect(sum(2025)).toBe(52);
+    expect(sum(2026)).toBe(53); // ISO year with 53 weeks
   });
 });
 
 describe("expectedSpend", () => {
   const dec = { days: 31, daysLeft: 14 };
 
-  it("adds the weekly Richtwert for the days left", () => {
-    // 90 €/week = 12,857 €/day × 14 days = 180 € still expected.
-    expect(expectedSpend({ budgetLimit: 398.57, estimateWeekly: 90 }, 241.3, dec)).toBe(421.3);
+  it("spreads the month plan of a weekly Richtwert as well", () => {
+    // 5 weeks × 62 € = 310 € in 31 days.
+    expect(expectedSpend({ budgetLimit: 310, estimateWeekly: 62 }, 241.3, dec)).toBe(381.3);
   });
 
   it("spreads a monthly Richtwert evenly over the month", () => {
@@ -94,14 +109,14 @@ describe("weeklyHistory", () => {
 
 describe("learnedEstimate", () => {
   it("keeps a weekly Richtwert weekly", () => {
-    expect(learnedEstimate({ budgetLimit: 380, estimateWeekly: 90 }, 87, 31)).toEqual({
+    expect(learnedEstimate({ budgetLimit: 380, estimateWeekly: 90 }, 87, { days: 31, weeks: 5 })).toEqual({
       estimateWeekly: 87,
-      budgetLimit: 385.29,
+      budgetLimit: 435,
     });
   });
 
   it("turns the weekly average into a month plan for a monthly one", () => {
-    expect(learnedEstimate({ budgetLimit: 100, estimateWeekly: null }, 30, 31)).toEqual({
+    expect(learnedEstimate({ budgetLimit: 100, estimateWeekly: null }, 30, { days: 31, weeks: 5 })).toEqual({
       estimateWeekly: null,
       budgetLimit: 133,
     });
@@ -121,7 +136,7 @@ describe("switchEstimateMode", () => {
 
   it("parks the Richtwert under Feste Beträge", () => {
     const active = { budgetLimit: 400, estimateWeekly: null, estimateAuto: true, ...none };
-    expect(switchEstimateMode(active, "sum", 31)).toEqual({
+    expect(switchEstimateMode(active, "sum", 5)).toEqual({
       budgetLimit: null,
       estimateWeekly: null,
       estimateAuto: false,
@@ -140,7 +155,7 @@ describe("switchEstimateMode", () => {
       parkedWeekly: 90,
       parkedAuto: false,
     };
-    expect(switchEstimateMode(parked, "limit", 28)).toEqual({
+    expect(switchEstimateMode(parked, "limit", 4)).toEqual({
       budgetLimit: 360,
       estimateWeekly: 90,
       estimateAuto: false,
@@ -150,9 +165,9 @@ describe("switchEstimateMode", () => {
 
   it("changes nothing when already in that mode or nothing is parked", () => {
     const empty = { budgetLimit: null, estimateWeekly: null, estimateAuto: false, ...none };
-    expect(switchEstimateMode(empty, "sum", 31)).toBeNull();
-    expect(switchEstimateMode(empty, "limit", 31)).toBeNull();
+    expect(switchEstimateMode(empty, "sum", 5)).toBeNull();
+    expect(switchEstimateMode(empty, "limit", 5)).toBeNull();
     const active = { budgetLimit: 400, estimateWeekly: null, estimateAuto: false, ...none };
-    expect(switchEstimateMode(active, "limit", 31)).toBeNull();
+    expect(switchEstimateMode(active, "limit", 5)).toBeNull();
   });
 });

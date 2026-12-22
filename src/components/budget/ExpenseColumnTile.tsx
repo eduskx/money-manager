@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
+import type { WeekPlan } from "@/lib/week-plan";
 import { ProgressRing } from "@/components/ui";
 
 import { useUnseenSuggestions } from "./seen-suggestions";
@@ -16,7 +17,8 @@ import { TileTrigger } from "./TileTrigger";
  * One expense column as a tile: the emoji inside a ring that fills with what
  * was spent, the name, the amount spent and "von y · x %" underneath (S2,
  * Edu's pick 2026-12-21; no "x € frei"). Over an amount the user set, an
- * amber "+x € drüber" pill. A tap opens a
+ * amber "+x € drüber" pill. A weekly Richtwert in the running month shows
+ * "x € reserviert" for its coming weeks instead (`weekPlan`). A tap opens a
  * bottom sheet with the column's entries, where they are edited inline as
  * before (values directly, the name by tapping it). Held, the tile moves
  * (`SortableColumnGrid`).
@@ -34,6 +36,7 @@ export function ExpenseColumnTile({
   tracking = null,
   columns = [],
   suggestions = [],
+  weekPlan,
 }: {
   monthId: string;
   column: ColumnSheetColumn;
@@ -46,11 +49,13 @@ export function ExpenseColumnTile({
   columns?: ColumnOption[];
   /** Steady charges found in the bookings that the plan does not know yet (T4). */
   suggestions?: ColumnSuggestion[];
+  /** Weekly Richtwert in the running month: its weeks. */
+  weekPlan?: WeekPlan;
 }) {
   const [open, setOpen] = useState(false);
-  const status = columnStatus({ plan, actual, income, fixed: column.fixed });
+  const status = columnStatus({ plan, actual, income, fixed: column.fixed, reserved: weekPlan?.reserved });
   const ringValue = actual ?? plan;
-  const ringMax = actual === undefined ? income : plan;
+  const ringMax = actual === undefined ? income : weekPlan ? actual + weekPlan.reserved : plan;
   const icon = categoryIcon(column);
   // Once looked at, the hint has done its job: the list stays in the sheet.
   const { unseen, markSeen } = useUnseenSuggestions(suggestions);
@@ -107,7 +112,7 @@ export function ExpenseColumnTile({
               label={status.ringLabel}
               size={60}
               thickness={7}
-              track="sunken"
+              track={weekPlan && weekPlan.reserved > 0 ? "reserved" : "sunken"}
             >
               <span aria-hidden className="text-[24px] leading-none">
                 {icon}
@@ -129,6 +134,11 @@ export function ExpenseColumnTile({
             {status.over}
           </span>
         )}
+        {status.reserved && (
+          <span className="mt-1.5 -ml-0.5 self-start rounded-full bg-accent/12 px-2 py-0.5 text-[12px] font-bold whitespace-nowrap text-accent tabular-nums">
+            {status.reserved}
+          </span>
+        )}
       </TileTrigger>
 
       <ColumnSheet
@@ -142,6 +152,7 @@ export function ExpenseColumnTile({
         tracking={tracking}
         columns={columns}
         suggestions={suggestions}
+        weekPlan={weekPlan}
       />
     </>
   );

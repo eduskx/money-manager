@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, Section } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
-import { daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { monthlyFromWeekly, weeksInMonth } from "@/lib/estimate";
 import { effectivePaid } from "@/lib/entry-match";
 import { countsIn } from "@/lib/recurrence";
 import { isPaidOff, type YearMonth } from "@/lib/installments";
@@ -389,23 +389,23 @@ function buildCopy(
   templateColumns: TemplateColumn[],
   templateEntries: TemplateEntry[],
 ) {
-  const targetDays = daysInMonth(target.year, target.month);
+  const targetWeeks = weeksInMonth(target.year, target.month);
   const columns = templateColumns.map((c) => ({
     id: randomUUID(),
     monthId: targetMonthId,
     name: c.name,
     position: c.position,
-    // A weekly Richtwert gets the month plan of the target month's days.
+    // A weekly Richtwert gets the month plan of the target month's weeks.
     budgetLimit:
       c.estimateWeekly !== null
-        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.estimateWeekly), targetDays).toFixed(2))
+        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.estimateWeekly), targetWeeks).toFixed(2))
         : c.budgetLimit,
     estimateWeekly: c.estimateWeekly,
     estimateAuto: c.estimateAuto,
     // A Richtwert parked under "Feste Beträge" travels with the plan.
     parkedLimit:
       c.parkedWeekly !== null
-        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.parkedWeekly), targetDays).toFixed(2))
+        ? new Prisma.Decimal(monthlyFromWeekly(Number(c.parkedWeekly), targetWeeks).toFixed(2))
         : c.parkedLimit,
     parkedWeekly: c.parkedWeekly,
     parkedAuto: c.parkedAuto,

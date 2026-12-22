@@ -82,7 +82,7 @@ describe("Richtwert kept across the mode switch", () => {
     await setColumnLimit(form({ id: column.id, mode: "limit" }));
     const row = await columnOf(column.id);
     expect(Number(row.estimateWeekly)).toBe(90);
-    expect(Number(row.budgetLimit)).toBe(398.57); // 90 × 31 / 7
+    expect(Number(row.budgetLimit)).toBe(450); // 90 × 5 weeks
     expect(row.estimateAuto).toBe(true);
   });
 

@@ -3,6 +3,7 @@
 // takes from the month. Client-safe: no Prisma.
 
 import { entryStatus, openAmount, type YearMonth } from "@/lib/entry-match";
+import { openOfColumn, takenByColumn } from "@/lib/forecast";
 import { formatEuro, formatEuroWhole } from "@/lib/format";
 
 export type StartRowColumn = {
@@ -14,6 +15,8 @@ export type StartRowColumn = {
   /** The column's plan (limit or sum of entries). */
   plan: number;
   actual: number;
+  /** Weekly Richtwert, running month: what the weeks still ahead need. */
+  reserved?: number;
   entries: {
     label: string;
     amount: number;
@@ -52,9 +55,6 @@ export type StartRowsInput = {
   today: Date;
 };
 
-const openOf = (plan: number, actual: number) =>
-  Math.max(0, Math.round((plan - actual) * 100) / 100);
-
 function estimateLabel(c: StartRowColumn): string {
   return c.estimateWeekly !== null
     ? `≈ ${formatEuroWhole(c.estimateWeekly)} / Woche`
@@ -68,7 +68,7 @@ function fixedRow(c: StartRowColumn, input: StartRowsInput): StartRow {
     name: c.name,
     emoji: c.emoji,
     approximate: false,
-    open: openOf(c.plan, c.actual),
+    open: openOfColumn(c),
   };
   if (!input.active) {
     const n = c.entries.length;
@@ -118,16 +118,17 @@ function estimateRow(c: StartRowColumn, input: StartRowsInput): StartRow {
     name: c.name,
     emoji: c.emoji,
     approximate: true,
-    open: openOf(c.plan, c.actual),
+    open: openOfColumn(c),
   };
   if (!input.active)
     return { ...base, amount: c.plan, detail: estimateLabel(c), warning: null };
   // The Richtwert counts in full, no projection (Edu, 2026-12-19); spending
-  // above it counts as it is, and then it is no estimate any more.
+  // above it counts as it is, and then it is no estimate any more. A weekly
+  // one keeps its coming weeks on top of what was spent (2026-12-22).
   return {
     ...base,
-    approximate: c.actual < c.plan,
-    amount: Math.max(c.plan, c.actual),
+    approximate: openOfColumn(c) > 0,
+    amount: takenByColumn(c),
     detail: `${estimateLabel(c)} · ${formatEuroWhole(c.actual)} bisher`,
     warning: null,
   };
@@ -144,7 +145,7 @@ function reserveRow(
     emoji: null,
     approximate: false,
     warning: null,
-    open: openOf(plan, actual),
+    open: openOfColumn({ plan, actual }),
   };
   if (!active) return { ...base, amount: plan, detail: "laut Plan" };
   const detail =

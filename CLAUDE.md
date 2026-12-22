@@ -307,11 +307,23 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 **Richtwerte (`src/lib/estimate.ts` pure, `estimate-db.ts`, Edu 2026-12-18)**
 - A category is "Feste Beträge" (entries) or a "Richtwert" (`budgetLimit`
   set): about X € per month, or per week (`estimateWeekly`; `budgetLimit`
-  then = weekly × days / 7 of that month, recomputed by `buildCopy`). Saldo
-  and chain only ever see `budgetLimit`.
+  then = weekly × weeks of that month, 4 or 5, `weeksInMonth`: a week belongs
+  to the month of its Thursday; recomputed by `buildCopy`). Saldo and chain
+  only ever see `budgetLimit`.
+- **Weekly Richtwert = every week has its own amount** (Edu, 2026-12-22,
+  `week-plan.ts` pure, `week-plan-db.ts`; running month with bank data only):
+  coming weeks stay reserved in full however much the weeks before cost, the
+  running week keeps what is left of its amount. `openOfColumn`/
+  `takenByColumn` (`forecast.ts`) use `reserved` instead of plan − actual, so
+  the weekly shopping never moves "Wirklich übrig" while it stays within its
+  amount. Tile: "230 € ausgegeben" + pill "120 € reserviert", ring dark =
+  spent, light = reserved, no "drüber" (`columnStatus`). Sheet: `WeekBoxes`
+  replace the bar and the projection. Word: "reserviert" (not "zurückgelegt",
+  that is Rücklagen). Monthly Richtwerte, past and future months are unchanged.
 - `expectedSpend` (spent so far + Richtwert per day × days left) only
   feeds the month projection in the category sheet. Start and the Budget
-  head take the Richtwert in full, never projected (Edu, 2026-12-19).
+  head take the Richtwert in full, never projected (Edu, 2026-12-19), except
+  a weekly one in the running month (above).
 - `estimateAuto`: `refreshAutoEstimates` (last step of `categorizeInbox`,
   and when switched on) sets the Richtwert of the running month, later months
   and the Standardplan to the average of the category's last 8 complete

@@ -75,6 +75,19 @@ describe("startRows", () => {
   });
 });
 
+describe("a weekly Richtwert with its coming weeks reserved", () => {
+  it("takes what was spent plus the reserved weeks, the reserved part is open", () => {
+    const [row] = startRows({
+      columns: [{ ...einkaeufe, estimateWeekly: 60, budgetLimit: 300, plan: 300, actual: 230, reserved: 120 }],
+      reserves: { plan: 0, actual: 0 },
+      active: true,
+      month,
+      today,
+    });
+    expect(row).toMatchObject({ amount: 350, open: 120, approximate: true });
+  });
+});
+
 describe("moneyLeftBar and freePercent", () => {
   it("splits the income and says how much stays free", () => {
     const rows = startRows({ columns: [fixkosten, einkaeufe], reserves: { plan: 400, actual: 0 }, active: true, month, today });
