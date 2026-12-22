@@ -10,6 +10,7 @@ import type { MonthActuals } from "@/lib/transactions";
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
+import type { WeekPlan } from "@/lib/week-plan";
 import { formatEuro } from "@/lib/format";
 import { NewCategoryTile } from "@/components/budget/NewCategoryTile";
 import { ExpenseColumnTile } from "@/components/budget/ExpenseColumnTile";
@@ -58,6 +59,7 @@ export function BudgetBoard({
   carryOut = null,
   head = null,
   suggestions = {},
+  weekPlans = {},
 }: {
   monthId: string;
   view: MonthView;
@@ -75,6 +77,8 @@ export function BudgetBoard({
   head?: ReactNode;
   /** The running month: steady charges the plan lacks, by category id (T4). */
   suggestions?: Record<string, ColumnSuggestion[]>;
+  /** The running month: the weeks of every weekly Richtwert, by category id. */
+  weekPlans?: Record<string, WeekPlan>;
 }) {
   const columnOptions = view.columns.map((c) => ({
     id: c.id,
@@ -85,6 +89,7 @@ export function BudgetBoard({
     ? view.columns.map((c) => ({
         plan: columnPlan(c),
         actual: actuals.byColumn[c.id] ?? 0,
+        reserved: weekPlans[c.id]?.reserved,
       }))
     : undefined;
   const summary = budgetSummary(
@@ -222,6 +227,7 @@ export function BudgetBoard({
                 tracking={tracking}
                 columns={columnOptions}
                 suggestions={suggestions[c.id]}
+                weekPlan={weekPlans[c.id]}
               />
             ),
           }))}

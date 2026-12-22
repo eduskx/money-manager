@@ -5,7 +5,9 @@
 // minus, per category, the larger of plan and actual, minus the larger of
 // planned and transferred Rücklagen. No projection: a Richtwert of 400 €
 // takes 400 € until more than that was spent. Before any booking this is
-// the plan rest; overruns and extra income move it.
+// the plan rest; overruns and extra income move it. Exception: a weekly
+// Richtwert in the running month keeps every coming week set aside
+// (`reserved`, week-plan.ts; Edu, 2026-12-22).
 
 import { entryStatus, openAmount, type EntryStatus, type YearMonth } from "@/lib/entry-match";
 
@@ -47,13 +49,31 @@ export function countedIncome(
   return { counted: round(actualIncome + uncovered), missing: round(missing) };
 }
 
+/** Plan and actual of a category, as far as "what is left" needs them. */
+export type ColumnMoney = {
+  plan: number;
+  actual: number;
+  /** Weekly Richtwert, running month: what the weeks still ahead need. */
+  reserved?: number;
+};
+
+/** What of a category still goes out this month. */
+export function openOfColumn(c: ColumnMoney): number {
+  return c.reserved ?? Math.max(0, round(c.plan - c.actual));
+}
+
+/** What a category takes from the month in all: spent plus still open. */
+export function takenByColumn(c: ColumnMoney): number {
+  return c.reserved !== undefined ? round(c.actual + c.reserved) : Math.max(c.plan, c.actual);
+}
+
 export type MoneyLeftInput = {
   /** Carry from the previous month (already part of the chain). */
   carry: number;
   incomeEntries: readonly IncomeEntry[];
   /** All assigned money in this month. */
   actualIncome: number;
-  columns: readonly { plan: number; actual: number }[];
+  columns: readonly ColumnMoney[];
   planRuecklagen: number;
   actualRuecklagen: number;
 };
@@ -61,7 +81,7 @@ export type MoneyLeftInput = {
 export type MoneyLeft = {
   /** Carry + income that counts (`countedIncome`). */
   income: number;
-  /** Σ max(plan, actual) of the categories. */
+  /** Σ max(plan, actual) of the categories (`takenByColumn`). */
   expenses: number;
   /** max(plan, actual) of the Rücklagen. */
   ruecklagen: number;
@@ -71,7 +91,7 @@ export type MoneyLeft = {
 
 export function moneyLeft(input: MoneyLeftInput): MoneyLeft {
   const income = round(input.carry + countedIncome(input.incomeEntries, input.actualIncome).counted);
-  const expenses = round(input.columns.reduce((sum, c) => sum + Math.max(c.plan, c.actual), 0));
+  const expenses = round(input.columns.reduce((sum, c) => sum + takenByColumn(c), 0));
   const ruecklagen = round(Math.max(input.planRuecklagen, input.actualRuecklagen));
   return { income, expenses, ruecklagen, free: round(income - expenses - ruecklagen) };
 }
@@ -121,7 +141,7 @@ export type BalanceLeftInput = {
   balance: number;
   /** Planned income that arrived at the end of the month: next month's money. */
   held: number;
-  columns: readonly { plan: number; actual: number }[];
+  columns: readonly ColumnMoney[];
   planRuecklagen: number;
   actualRuecklagen: number;
 };
@@ -129,7 +149,7 @@ export type BalanceLeftInput = {
 export type BalanceLeft = {
   balance: number;
   held: number;
-  /** What still goes out this month: per category plan − actual (never below 0), then the Rücklagen. */
+  /** What still goes out this month: per category plan − actual (never below 0) or its reserved weeks, then the Rücklagen. */
   open: number;
   /** balance − held − open. Negative = the account will not cover the month. */
   free: number;
@@ -143,7 +163,7 @@ export type BalanceLeft = {
  * category over its plan adds nothing more.
  */
 export function balanceLeft(input: BalanceLeftInput): BalanceLeft {
-  const openColumns = input.columns.reduce((sum, c) => sum + Math.max(0, c.plan - c.actual), 0);
+  const openColumns = input.columns.reduce((sum, c) => sum + openOfColumn(c), 0);
   const openReserves = Math.max(0, input.planRuecklagen - input.actualRuecklagen);
   const open = round(openColumns + openReserves);
   return {

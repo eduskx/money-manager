@@ -3,7 +3,7 @@
 
 import { Prisma } from "@prisma/client";
 
-import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { monthlyFromWeekly, weeksOf } from "@/lib/estimate";
 import { lockHousehold } from "@/lib/household";
 import { MAX_EXPENSE_COLUMNS } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
@@ -33,13 +33,12 @@ const monthSelect = {
 
 type TargetMonth = Prisma.MonthGetPayload<{ select: typeof monthSelect }>;
 
-/** The Richtwert fields for one month: a weekly amount depends on its days. */
+/** The Richtwert fields for one month: a weekly amount depends on its weeks. */
 function estimateFields(estimate: NewCategory["estimate"], at: Pick<TargetMonth, "year" | "month">) {
   if (!estimate) return {};
   const dec = (n: number) => new Prisma.Decimal(n.toFixed(2));
   if (estimate.per === "month") return { budgetLimit: dec(estimate.amount) };
-  const days = at.year !== null && at.month !== null ? daysInMonth(at.year, at.month) : AVERAGE_DAYS_IN_MONTH;
-  return { estimateWeekly: dec(estimate.amount), budgetLimit: dec(monthlyFromWeekly(estimate.amount, days)) };
+  return { estimateWeekly: dec(estimate.amount), budgetLimit: dec(monthlyFromWeekly(estimate.amount, weeksOf(at))) };
 }
 
 /**

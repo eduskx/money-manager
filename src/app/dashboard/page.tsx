@@ -35,6 +35,8 @@ import { loadColumnSuggestions } from "@/lib/column-suggestions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { fillDueMonths, loadAutofillNote } from "@/lib/month-autofill";
 import { daysInMonth } from "@/lib/estimate";
+import { loadWeekPlans } from "@/lib/week-plan-db";
+import type { WeekPlan } from "@/lib/week-plan";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
 import { berlinToday } from "@/lib/entry-pill";
 import { loadAccountOptions } from "@/lib/tagesgeld";
@@ -98,7 +100,7 @@ export default async function MonthPage({
   const running =
     berlinToday(now).slice(0, 7) ===
     `${year}-${String(month).padStart(2, "0")}`;
-  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, autofill] =
+  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, autofill, plannedWeeks] =
     await Promise.all([
       budgetMonth ? loadMonthView(budgetMonth.id) : null,
       budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
@@ -112,7 +114,12 @@ export default async function MonthPage({
         ? loadColumnSuggestions(household.id, budgetMonth.id, now)
         : undefined,
       budgetMonth && !readOnly ? loadAutofillNote(household.id, budgetMonth) : null,
+      budgetMonth && running
+        ? loadWeekPlans(prisma, budgetMonth.id, selected, berlinToday(now))
+        : {},
     ]);
+  // Without bank data nothing says what a week has already cost.
+  const weekPlans = active ? plannedWeeks : {};
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
 
@@ -210,6 +217,7 @@ export default async function MonthPage({
                 savingsAccounts={savingsAccounts}
                 carryOut={carryOut}
                 suggestions={suggestions}
+                weekPlans={weekPlans}
                 head={
                   <MonthHead
                     selected={selected}
@@ -219,6 +227,7 @@ export default async function MonthPage({
                     active={active}
                     basis={active ? basis : null}
                     inbox={inbox}
+                    weekPlans={weekPlans}
                     freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
                     now={now}
                     note={
@@ -298,8 +307,8 @@ function carryLabel(comp: Comp, year: number, month: number): string {
 
 /**
  * The top of the Monat tab: what REALLY stays this month in the hero card
- * (`moneyLeft`, every category with the larger of plan and actual, no
- * projection; the running month with a bank balance counts from the
+ * (`moneyLeft`, every category with the larger of plan and actual, a weekly
+ * Richtwert with its coming weeks on top of what was spent; the running month with a bank balance counts from the
  * account), the note when next month's salary is already there, and the
  * transactions to review.
  */
@@ -311,6 +320,7 @@ function MonthHead({
   active,
   basis,
   inbox,
+  weekPlans,
   freeAmountPeriod,
   now,
   note,
@@ -323,6 +333,8 @@ function MonthHead({
   /** Running month with a bank balance: the hero counts from the account. */
   basis: BalanceBasis | null;
   inbox: Awaited<ReturnType<typeof loadInbox>>;
+  /** Weekly Richtwerte of the running month: their coming weeks stay set aside. */
+  weekPlans: Record<string, WeekPlan>;
   freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
   now: Date;
   /** Right under the hero: the app filled this month by itself. */
@@ -333,6 +345,7 @@ function MonthHead({
     ...c,
     plan: columnPlan(c),
     actual: actuals?.byColumn[c.id] ?? 0,
+    reserved: weekPlans[c.id]?.reserved,
   }));
   const left = moneyLeft({
     carry: comp.carry,

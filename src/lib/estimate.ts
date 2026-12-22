@@ -6,14 +6,13 @@
 // amount for the whole month, so the Saldo and the carry-over chain need no
 // special case. A weekly Richtwert also keeps its weekly amount
 // (`estimateWeekly`); the monthly plan is derived from it for each month's
-// number of days.
-//
-// Within a running month the forecast does not assume the full plan is
-// spent: it takes what was spent so far plus the Richtwert for the days still
-// left. Spending more than usual raises the expected total by itself.
+// number of weeks (4 or 5), so it matches the weeks the running month sets
+// aside (week-plan.ts).
 
 /** Average days per month, for the Standardplan (it has no month). */
 export const AVERAGE_DAYS_IN_MONTH = 365.25 / 12;
+/** Average weeks per month, for the same reason. */
+export const AVERAGE_WEEKS_IN_MONTH = AVERAGE_DAYS_IN_MONTH / 7;
 
 /** How many complete weeks the automatic Richtwert looks back. */
 export const LEARN_WEEKS = 8;
@@ -26,9 +25,25 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** The month plan of a weekly Richtwert: weekly × days / 7, in cents. */
-export function monthlyFromWeekly(weekly: number, days: number): number {
-  return round2((weekly * days) / 7);
+/**
+ * How many Monday weeks belong to a month. A week belongs to the month that
+ * holds most of its days, which is the month of its Thursday (as in ISO
+ * 8601): every week counts exactly once, so a month has 4 or 5.
+ */
+export function weeksInMonth(year: number, month: number): number {
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const firstThursday = 1 + ((4 - firstWeekday + 7) % 7);
+  return Math.floor((daysInMonth(year, month) - firstThursday) / 7) + 1;
+}
+
+/** Weeks of a stored month; the Standardplan (no year) gets the average. */
+export function weeksOf(month: { year: number | null; month: number | null }): number {
+  return month.year !== null && month.month !== null ? weeksInMonth(month.year, month.month) : AVERAGE_WEEKS_IN_MONTH;
+}
+
+/** The month plan of a weekly Richtwert: weekly × weeks, in cents. */
+export function monthlyFromWeekly(weekly: number, weeks: number): number {
+  return round2(weekly * weeks);
 }
 
 export type EstimateColumn = {
@@ -53,8 +68,7 @@ export function expectedSpend(
   month: { days: number; daysLeft: number | null },
 ): number {
   if (column.budgetLimit === null) return actual;
-  const perDay = column.estimateWeekly !== null ? column.estimateWeekly / 7 : column.budgetLimit / month.days;
-  return round2(actual + perDay * Math.max(month.daysLeft ?? 0, 0));
+  return round2(actual + (column.budgetLimit / month.days) * Math.max(month.daysLeft ?? 0, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -128,17 +142,17 @@ export function historyFrom(today: string): string {
 /**
  * The stored values an automatic Richtwert gets from a learned weekly
  * average: per week it keeps the weekly amount, per month only the month
- * plan. `days` = the month's days (`AVERAGE_DAYS_IN_MONTH` for the plan).
+ * plan. `month` = the month's days and weeks (the averages for the plan).
  */
 export function learnedEstimate(
   column: EstimateColumn,
   average: number,
-  days: number,
+  month: { days: number; weeks: number },
 ): { budgetLimit: number; estimateWeekly: number | null } {
   if (column.estimateWeekly !== null) {
-    return { estimateWeekly: average, budgetLimit: monthlyFromWeekly(average, days) };
+    return { estimateWeekly: average, budgetLimit: monthlyFromWeekly(average, month.weeks) };
   }
-  return { estimateWeekly: null, budgetLimit: Math.round((average * days) / 7) };
+  return { estimateWeekly: null, budgetLimit: Math.round((average * month.days) / 7) };
 }
 
 /**
@@ -166,11 +180,11 @@ export type EstimateFields = {
  * Switching a category between "Feste Beträge" (`sum`) and "Richtwert"
  * (`limit`) keeps the Richtwert (Edu, 2026-12-19): `sum` parks it, so only
  * the entries count, and `limit` brings it back, a weekly one with the
- * month plan of this month's days. Null when nothing changes (already in
+ * month plan of this month's weeks. Null when nothing changes (already in
  * that mode, or nothing parked). Only removing the Richtwert by hand
  * forgets it.
  */
-export function switchEstimateMode(column: EstimateFields, mode: "sum" | "limit", days: number): EstimateFields | null {
+export function switchEstimateMode(column: EstimateFields, mode: "sum" | "limit", weeks: number): EstimateFields | null {
   if (mode === "sum") {
     if (column.budgetLimit === null) return null;
     return {
@@ -184,7 +198,7 @@ export function switchEstimateMode(column: EstimateFields, mode: "sum" | "limit"
   }
   if (column.budgetLimit !== null || column.parkedLimit === null) return null;
   return {
-    budgetLimit: column.parkedWeekly !== null ? monthlyFromWeekly(column.parkedWeekly, days) : column.parkedLimit,
+    budgetLimit: column.parkedWeekly !== null ? monthlyFromWeekly(column.parkedWeekly, weeks) : column.parkedLimit,
     estimateWeekly: column.parkedWeekly,
     estimateAuto: column.parkedAuto,
     parkedLimit: null,

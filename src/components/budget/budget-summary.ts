@@ -1,6 +1,7 @@
 import {
   countedIncome,
   moneyLeft,
+  type ColumnMoney,
   type BalanceLeft,
   type IncomeEntry,
 } from "@/lib/forecast";
@@ -69,7 +70,7 @@ export function budgetSummary(
   carry: number | null,
   actuals: SummaryActuals | null,
   incomeEntries: readonly IncomeEntry[] = [],
-  columns?: readonly { plan: number; actual: number }[],
+  columns?: readonly ColumnMoney[],
   account: BalanceLeft | null = null,
 ): BudgetSummary {
   const left = actuals

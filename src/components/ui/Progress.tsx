@@ -41,6 +41,12 @@ export function ProgressBar({ value, max, label, valueText, className }: Progres
   );
 }
 
+const TRACK = {
+  surface: "stroke-surface",
+  sunken: "stroke-sunken",
+  reserved: "stroke-accent/40",
+} as const;
+
 type ProgressRingProps = {
   value: number;
   max: number;
@@ -53,8 +59,9 @@ type ProgressRingProps = {
   /** Content in the middle (the big number). */
   children?: ReactNode;
   /** Track color. The hero ring sits on the canvas (surface track); a ring
-   *  inside a surface tile needs the sunken track to stay visible. */
-  track?: "surface" | "sunken";
+   *  inside a surface tile needs the sunken track to stay visible. "reserved"
+   *  = the rest is set aside already: a light accent instead of an empty track. */
+  track?: "surface" | "sunken" | "reserved";
   className?: string;
 };
 
@@ -88,7 +95,7 @@ export function ProgressRing({
           r={r}
           fill="none"
           strokeWidth={thickness}
-          className={track === "sunken" ? "stroke-sunken" : "stroke-surface"}
+          className={TRACK[track]}
         />
         {/* No arc at 0: a round line cap would still draw a dot. */}
         {p.fraction > 0 && (

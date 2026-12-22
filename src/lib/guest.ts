@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { Prisma, Section, TagesgeldKind, type SavingsAccountType } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly } from "@/lib/estimate";
+import { monthlyFromWeekly, weeksOf } from "@/lib/estimate";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
 import { personalHouseholdId } from "@/lib/household";
 import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
@@ -326,7 +326,6 @@ async function createMonth(
 
   // … Ausgaben brauchen zusätzlich ihre Spalte. Die muss es vorher geben,
   // deshalb Spalte anlegen und danach ihre Zeilen.
-  const days = seed.year !== null && seed.month !== null ? daysInMonth(seed.year, seed.month) : AVERAGE_DAYS_IN_MONTH;
   for (const [i, column] of seed.columns.entries()) {
     const est = column.estimate;
     const created = await tx.expenseColumn.create({
@@ -339,7 +338,7 @@ async function createMonth(
         ...(est && "weekly" in est
           ? {
               estimateWeekly: new Prisma.Decimal(est.weekly),
-              budgetLimit: new Prisma.Decimal(monthlyFromWeekly(est.weekly, days).toFixed(2)),
+              budgetLimit: new Prisma.Decimal(monthlyFromWeekly(est.weekly, weeksOf(seed)).toFixed(2)),
             }
           : est
             ? { budgetLimit: new Prisma.Decimal(est.monthly) }

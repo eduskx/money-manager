@@ -33,7 +33,7 @@ import {
 import { dayToDate, movementBlockId } from "@/lib/savings-deposits";
 import { dayInBerlin } from "@/lib/savings-movements";
 import { categorizeInbox } from "@/lib/transactions";
-import { AVERAGE_DAYS_IN_MONTH, daysInMonth, monthlyFromWeekly, switchEstimateMode } from "@/lib/estimate";
+import { monthlyFromWeekly, switchEstimateMode, weeksOf } from "@/lib/estimate";
 import { refreshAutoEstimates } from "@/lib/estimate-db";
 import { isSingleEmoji } from "@/lib/emoji";
 import { linkEntries } from "@/lib/entry-links";
@@ -358,7 +358,7 @@ const MAX_COLUMN_LIMIT = 9_999_999_999.99;
  * - `period`: "week" | "month". With `limit` the amount is per that period;
  *   alone it converts the current Richtwert (90 €/Woche ⇄ its month plan).
  * - `auto`: "1" | "0", follow the average of the last weeks.
- * budgetLimit always holds the month plan (weekly × days / 7 for a weekly
+ * budgetLimit always holds the month plan (weekly × weeks for a weekly
  * Richtwert), so the Saldo and the carry chain stay as they are.
  */
 export async function setColumnLimit(formData: FormData) {
@@ -389,10 +389,7 @@ export async function setColumnLimit(formData: FormData) {
   });
   // The locked Fixkosten category is always "Feste Beträge".
   if (!column || column.fixed) return;
-  const days =
-    column.month.year !== null && column.month.month !== null
-      ? daysInMonth(column.month.year, column.month.month)
-      : AVERAGE_DAYS_IN_MONTH;
+  const weeks = weeksOf(column.month);
   const dec = (n: number) => new Prisma.Decimal(n.toFixed(2));
 
   const num = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));
@@ -412,7 +409,7 @@ export async function setColumnLimit(formData: FormData) {
         parkedAuto: column.parkedAuto,
       },
       mode,
-      days,
+      weeks,
     );
     if (!next) return;
     data = {
@@ -432,15 +429,15 @@ export async function setColumnLimit(formData: FormData) {
       if (amount === null || amount < 0 || amount > MAX_COLUMN_LIMIT) return;
       const weekly = period === "week" || (period === null && column.estimateWeekly !== null);
       data = weekly
-        ? { estimateWeekly: dec(amount), budgetLimit: dec(monthlyFromWeekly(amount, days)), estimateAuto: false, ...unpark }
+        ? { estimateWeekly: dec(amount), budgetLimit: dec(monthlyFromWeekly(amount, weeks)), estimateAuto: false, ...unpark }
         : { estimateWeekly: null, budgetLimit: dec(amount), estimateAuto: false, ...unpark };
     }
   } else if (period !== null) {
     if (column.budgetLimit === null) return;
     const monthly = Number(column.budgetLimit);
     if (period === "week" && column.estimateWeekly === null) {
-      const weekly = Math.round((monthly * 7) / days);
-      data = { estimateWeekly: dec(weekly), budgetLimit: dec(monthlyFromWeekly(weekly, days)) };
+      const weekly = Math.round(monthly / weeks);
+      data = { estimateWeekly: dec(weekly), budgetLimit: dec(monthlyFromWeekly(weekly, weeks)) };
     } else if (period === "month" && column.estimateWeekly !== null) {
       data = { estimateWeekly: null, budgetLimit: dec(Math.round(monthly)) };
     } else return;
