@@ -16,11 +16,10 @@ function summary(p: PlanPreview): string {
 }
 
 /**
- * A month that has no plan yet (never created, or deleted). One tap copies
- * the previous month's plan; the standard plan is the second way, for a gap
- * or a fresh start. Months are never created by just browsing.
- *
- * Dashed like every "nothing here yet" tile of the app.
+ * A month that has no plan yet: one far ahead, or a deleted one (the running
+ * and the next month fill themselves, month-autofill.ts). One tap copies the
+ * Monatsgrundlage, the source of every new month since T4 (Edu, 2026-12-22);
+ * the previous month's plan is the second way. Browsing creates nothing.
  */
 export async function EmptyMonthTile({
   householdId,
@@ -66,18 +65,18 @@ export async function EmptyMonthTile({
       <p className="text-body font-bold">{title} hat noch keinen Plan.</p>
       <form action={createMonthPlan} className="mt-2 flex w-full max-w-sm flex-col items-center gap-2">
         {hidden}
-        <input type="hidden" name="source" value={previous ? "previous" : "standard"} />
+        <input type="hidden" name="source" value={standard ? "standard" : "previous"} />
         <button type="submit" className={buttonClasses({ size: "md", block: true })}>
-          {previous ? `Plan von ${prevName} übernehmen` : "Monatsgrundlage übernehmen"}
+          {standard ? "Monatsgrundlage übernehmen" : `Plan vom ${prevName} übernehmen`}
         </button>
-        <p className="text-caption text-muted tabular-nums">{summary(previous ?? standard!)}</p>
+        <p className="text-caption text-muted tabular-nums">{summary(standard ?? previous!)}</p>
       </form>
       {previous && standard && (
         <form action={createMonthPlan} className="mt-1">
           {hidden}
-          <input type="hidden" name="source" value="standard" />
+          <input type="hidden" name="source" value="previous" />
           <button type="submit" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            Lieber mit der Monatsgrundlage starten
+            Lieber den Plan vom {prevName} nehmen
           </button>
         </form>
       )}

@@ -333,13 +333,13 @@ export function isMonthAfter(
 }
 
 // Plan content of a month or the standard plan: columns + entries, in display order.
-async function loadPlanContent(templateId: string) {
+async function loadPlanContent(templateId: string, db: Prisma.TransactionClient = prisma) {
   return Promise.all([
-    prisma.expenseColumn.findMany({
+    db.expenseColumn.findMany({
       where: { monthId: templateId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
-    prisma.entry.findMany({
+    db.entry.findMany({
       where: { monthId: templateId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
@@ -459,8 +459,13 @@ export async function getMonth(householdId: string, year: number, month: number)
  * BEFORE it (gaps are skipped, like the carry-over chain). null when there
  * is none, then the standard plan (the template) is the source.
  */
-export async function findPlanSource(householdId: string, year: number, month: number) {
-  return prisma.month.findFirst({
+export async function findPlanSource(
+  householdId: string,
+  year: number,
+  month: number,
+  db: Prisma.TransactionClient = prisma,
+) {
+  return db.month.findFirst({
     where: {
       householdId,
       isTemplate: false,
@@ -469,6 +474,14 @@ export async function findPlanSource(householdId: string, year: number, month: n
     orderBy: [{ year: "desc" }, { month: "desc" }],
     select: { id: true, year: true, month: true },
   });
+}
+
+/** Copies the plan of one month (or the template) into an empty month. */
+export async function copyPlan(db: Prisma.TransactionClient, sourceId: string, monthId: string, target: YearMonth) {
+  const [columns, entries] = await loadPlanContent(sourceId, db);
+  const copy = buildCopy(monthId, target, columns, entries);
+  if (copy.columns.length > 0) await db.expenseColumn.createMany({ data: copy.columns });
+  if (copy.entries.length > 0) await db.entry.createMany({ data: copy.entries });
 }
 
 /** Where a new month takes its plan from. */
@@ -480,8 +493,8 @@ export type PlanSource = "previous" | "standard";
  * there is none or when asked for. Columns, limits, entries, due days and
  * learned merchant keys are copied; the copy is independent afterwards.
  *
- * This is the ONLY way a month comes into existence: browsing never creates
- * one. The carry-over is never stored (see computeChain). Idempotent: an
+ * This is the ONLY way a month comes into existence: by a tap, or by the app
+ * once a month is due (month-autofill.ts). Browsing never creates one. The carry-over is never stored (see computeChain). Idempotent: an
  * existing month is returned unchanged, a parallel create (P2002) re-reads.
  */
 export async function createMonth(
@@ -489,6 +502,8 @@ export async function createMonth(
   year: number,
   month: number,
   source: PlanSource = "previous",
+  /** autoFilled: the app created it, the month shows a note about it. */
+  { autoFilled = false }: { autoFilled?: boolean } = {},
 ) {
   const { householdId, userId } = scope;
   const key = { householdId_year_month: { householdId, year, month } };
@@ -498,22 +513,14 @@ export async function createMonth(
 
   const previous = source === "previous" ? await findPlanSource(householdId, year, month) : null;
   const sourceId = previous?.id ?? (await getOrCreateTemplate(scope)).id;
-  const [sourceColumns, sourceEntries] = await loadPlanContent(sourceId);
 
   try {
     // One transaction: the whole month or none.
     return await prisma.$transaction(async (tx) => {
       const created = await tx.month.create({
-        data: { householdId, userId, year, month },
+        data: { householdId, userId, year, month, autoFilled },
       });
-      const copy = buildCopy(created.id, { year, month }, sourceColumns, sourceEntries);
-
-      if (copy.columns.length > 0) {
-        await tx.expenseColumn.createMany({ data: copy.columns });
-      }
-      if (copy.entries.length > 0) {
-        await tx.entry.createMany({ data: copy.entries });
-      }
+      await copyPlan(tx, sourceId, created.id, { year, month });
       return created;
     });
   } catch (err) {

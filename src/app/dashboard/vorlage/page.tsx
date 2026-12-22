@@ -18,8 +18,7 @@ import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { TemplateInfoButton } from "@/components/budget/TemplateInfoButton";
 
 // The standard plan (stored as the household's template month): same layout
-// as a month. A new month copies the previous month's plan; the standard plan
-// is only the source for the first month and when chosen on an empty month.
+// as a month. Every new month is filled from it (month-autofill.ts).
 // Lives under Profil since S3 (simplify plan). Head = V2: explanation behind
 // the ⓘ, the two functions as chips.
 export default async function VorlagePage() {
@@ -42,15 +41,14 @@ export default async function VorlagePage() {
           backHref="/dashboard"
           backLabel="Monat"
           title="Monatsgrundlage"
-          subtitle="Für den ersten Monat und Neustarts"
+          subtitle="Damit startet jeder neue Monat"
           action={
             <TemplateInfoButton>
               <p>
-                Neue Monate übernehmen normalerweise den Plan vom Monat davor.
-                Die Monatsgrundlage brauchst du nur, wenn es keinen gibt oder du
-                in einem leeren Monat{" "}
-                <strong className="text-ink">„Lieber mit der Monatsgrundlage starten“</strong>{" "}
-                antippst. Monate, die es schon gibt, ändern sich dadurch nicht.
+                Jeder neue Monat füllt sich von selbst mit dem, was hier steht.
+                Der nächste ist schon in den letzten sieben Tagen des Monats da.
+                Monate, die es schon gibt, ändern sich nicht, wenn du hier etwas
+                änderst.
               </p>
               {/* Says what the switch currently does, so the text never
                   claims a rule that is switched off. */}

@@ -137,6 +137,9 @@ model Household {
   startYear      Int?
   startMonth     Int?
   openingBalance Decimal? @db.Decimal(12, 2)
+  // Latest month the app filled by itself (or that was deleted by hand), as
+  // yyyymm (202701). Months up to it are never created automatically again.
+  autoMonthUntil Int?
   createdAt      DateTime @default(now())
 
   memberships         Membership[]
@@ -234,6 +237,8 @@ model Month {
   // Carry INTO this month set by hand (Edu, 2026-12-21): replaces the
   // computed carry in the chain; the difference shows as a correction.
   carryOverride Decimal? @db.Decimal(12, 2)
+  // Filled by the app and the note about it not dismissed yet.
+  autoFilled    Boolean  @default(false)
 
   householdId  String
   household    Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)

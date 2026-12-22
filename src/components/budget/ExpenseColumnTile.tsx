@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 
+import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import { ProgressRing } from "@/components/ui";
 
+import { useUnseenSuggestions } from "./seen-suggestions";
 import type { ColumnOption } from "./CategoryBookings";
 import { ColumnSheet, type ColumnSheetColumn } from "./ColumnSheet";
 import { categoryIcon, columnStatus } from "./column-status";
@@ -31,6 +33,7 @@ export function ExpenseColumnTile({
   income,
   tracking = null,
   columns = [],
+  suggestions = [],
 }: {
   monthId: string;
   column: ColumnSheetColumn;
@@ -41,12 +44,21 @@ export function ExpenseColumnTile({
   tracking?: EntryTracking;
   /** The month's categories: a booking can move to another one. */
   columns?: ColumnOption[];
+  /** Steady charges found in the bookings that the plan does not know yet (T4). */
+  suggestions?: ColumnSuggestion[];
 }) {
   const [open, setOpen] = useState(false);
   const status = columnStatus({ plan, actual, income, fixed: column.fixed });
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : plan;
   const icon = categoryIcon(column);
+  // Once looked at, the hint has done its job: the list stays in the sheet.
+  const { unseen, markSeen } = useUnseenSuggestions(suggestions);
+
+  function openSheet() {
+    setOpen(true);
+    markSeen();
+  }
 
   // Start links to a category with #spalte-<id>: open its sheet right away.
   useEffect(() => {
@@ -65,11 +77,18 @@ export function ExpenseColumnTile({
     <>
       <TileTrigger
         anchor={`spalte-${column.id}`}
-        label={`${column.name}: ${status.spoken}. Einträge anzeigen`}
-        onOpen={() => setOpen(true)}
+        label={`${column.name}: ${status.spoken}.${
+          unseen > 0 ? ` ${unseen} ${unseen === 1 ? "fester Betrag" : "feste Beträge"} gefunden.` : ""
+        } Einträge anzeigen`}
+        onOpen={openSheet}
         describedBy="sortier-hinweis"
-        className="min-h-40"
+        className="relative min-h-40"
       >
+        {unseen > 0 && (
+          <span className="absolute top-4 right-3 rounded-full bg-accent/12 px-2 py-0.5 text-[12px] font-bold text-accent tabular-nums">
+            {unseen} gefunden
+          </span>
+        )}
         {/* The emoji sits in the ring (S2, Edu's pick). Without an amount
             there is nothing to fill, so just the emoji on a sunken disc. */}
         {status.percent === null ? (
@@ -122,6 +141,7 @@ export function ExpenseColumnTile({
         income={income}
         tracking={tracking}
         columns={columns}
+        suggestions={suggestions}
       />
     </>
   );

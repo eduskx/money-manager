@@ -65,6 +65,19 @@ export function parseAmount(raw: string): number | null {
   return Math.round(value * 100) / 100;
 }
 
+// A dot followed by groups of exactly three digits: "2.400", "1.500,00".
+const THOUSANDS_DOTS = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/;
+
+/**
+ * parseAmount for fields that ask for a round sum (salary, savings target,
+ * a new category's amount). There "2.400" means 2400 €, not 2,40 €: nobody
+ * types a decimal with exactly three digits.
+ */
+export function parseMoney(raw: string): number | null {
+  const trimmed = raw.replace(/€/g, "").trim();
+  return parseAmount(THOUSANDS_DOTS.test(trimmed) ? trimmed.replace(/\./g, "") : trimmed);
+}
+
 // Normale deutsche Betragseingabe ohne Rechenoperationen.
 function parsePlainAmount(cleaned: string): number | null {
   const hasComma = cleaned.includes(",");

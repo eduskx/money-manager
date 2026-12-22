@@ -1,4 +1,4 @@
-import { parseAmount } from "@/lib/calc";
+import { parseMoney } from "@/lib/calc";
 
 /**
  * The guided first plan (onboarding): one income and up to three suggested
@@ -34,15 +34,10 @@ function readText(form: FormLike, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-// "2.400" is 2400 € in German, but parseAmount reads a lone dot as decimal
-// point (2,40 €). A dot followed by groups of exactly three digits is a
-// thousands separator here: nobody's salary is 2,4 €.
-const THOUSANDS_DOTS = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/;
-
 function readMoney(raw: string): number | null | "invalid" {
   const trimmed = raw.replace(/€/g, "").trim();
   if (!trimmed) return null;
-  const value = parseAmount(THOUSANDS_DOTS.test(trimmed) ? trimmed.replace(/\./g, "") : trimmed);
+  const value = parseMoney(trimmed);
   if (value === null || !Number.isFinite(value) || value < 0 || value > MAX_AMOUNT) return "invalid";
   return Math.round(value * 100) / 100;
 }

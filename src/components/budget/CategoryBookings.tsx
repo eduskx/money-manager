@@ -39,6 +39,7 @@ export function CategoryBookings({
   entryCount = 0,
   month,
   typedEntries = true,
+  quietAdd = false,
   children,
 }: {
   monthId: string;
@@ -53,6 +54,8 @@ export function CategoryBookings({
   month: YearMonth;
   /** False under "Richtwert": typed entries don't count there, so "Neu" only offers bookings. */
   typedEntries?: boolean;
+  /** "Neu" steps back while something above it asks for the main tap. */
+  quietAdd?: boolean;
   /** What sits between the bookings and "Neu": the typed entries. */
   children?: ReactNode;
 }) {
@@ -179,7 +182,7 @@ export function CategoryBookings({
       {children}
 
       <div className="mx-1 mt-5">
-        <Button block onClick={() => setAdding(true)}>
+        <Button block variant={quietAdd ? "outline" : "primary"} onClick={() => setAdding(true)}>
           <IconPlus className="h-4 w-4" />
           Neu
         </Button>

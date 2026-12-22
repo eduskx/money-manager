@@ -175,93 +175,106 @@ export async function planFromBooking(householdId: string, input: PlanFromBookin
   return prisma.$transaction(async (db) => {
     // A double tap waits here and then finds the entry of the first one.
     await lockHousehold(db, householdId);
-    const booking = await db.transaction.findFirst({
-      where: { id: input.transactionId, householdId, ignored: false, ...payingWhere },
-      select: {
-        id: true,
-        amount: true,
-        bookingDate: true,
-        counterparty: true,
-        purpose: true,
-        bookingText: true,
-        monthId: true,
-        columnId: true,
-        entryId: true,
-      },
-    });
-    if (!booking) return { ok: false, reason: "not-found" } as const;
-
-    const columnId = input.columnId ?? booking.columnId;
-    const column = columnId ? await findColumn(db, householdId, columnId) : null;
-    if (!column) return { ok: false, reason: "no-category" } as const;
-    const at: YearMonth = { year: column.month.year!, month: column.month.month! };
-    const booked = bookingMonth(booking.bookingDate);
-    const inMonth = booking.monthId
-      ? booking.monthId === column.monthId
-      : booked.year === at.year && booked.month === at.month;
-    if (!inMonth) return { ok: false, reason: "no-category" } as const;
-    if (column.budgetLimit !== null) return { ok: false, reason: "estimate-category" } as const;
-
-    const rhythm = rhythmFields(input, at);
-    if (!countsIn(rhythm, at)) return { ok: false, reason: "not-due" } as const;
-
-    const linked = column.entries.find((e) => e.id === booking.entryId) ?? null;
-    const key = merchantKey(booking.counterparty, booking.purpose);
-    const steady = key === null || (await isSteady(db, householdId, booking, key));
-    const label =
-      input.label ??
-      linked?.label ??
-      entryNameFor(
-        transactionTitle(booking, await loadMerchantNames(householdId)),
-        input.schedule.kind === "installment" ? "installment" : "fixed",
-        steady,
-      );
-    const namesake = column.entries.find((e) => e.id !== linked?.id && sameLabel(e.label, label)) ?? null;
-    const renames = !linked || !sameLabel(linked.label, label);
-    if (namesake && renames && (linked || namesake._count.transactions > 0)) {
-      return { ok: false, reason: "name-taken" } as const;
-    }
-    const existing = linked ?? namesake;
-
-    const learnedKey = steady ? key : null;
-    const typedAmount = input.cents === undefined ? null : new Prisma.Decimal(input.cents).div(100);
-    const amount = typedAmount ?? existing?.amount ?? booking.amount.abs();
-    const matchKey = existing?.matchKey ?? learnedKey;
-
-    let entryId: string;
-    if (existing) {
-      entryId = existing.id;
-      await db.entry.update({
-        where: { id: entryId },
-        // A formula belongs to the old amount.
-        data: { ...rhythm, label, matchKey, amount, ...(amount.equals(existing.amount) ? {} : { formula: null }) },
-      });
-    } else {
-      entryId = await createEntry(db, column, { ...rhythm, label, matchKey, amount });
-    }
-
-    await db.transaction.update({
-      where: { id: booking.id },
-      data: {
-        monthId: column.monthId,
-        section: Section.EXPENSE,
-        columnId: column.id,
-        ruleId: null,
-        autoReason: null,
-        entryId,
-        entryManual: true,
-      },
-    });
-
-    const laterMonths = await carryIntoPlan(db, householdId, column, at, {
-      oldLabel: existing?.label ?? label,
-      oldAmount: existing?.amount ?? null,
-      data: { ...rhythm, label, matchKey, amount },
-    });
+    const result = await planBooking(db, householdId, input);
     // The learned merchant and the due months decide links and plan guesses.
-    await categorizeInbox(db, householdId);
-    return { ok: true, entryId, created: !existing, laterMonths, recognises: matchKey !== null && matchKey === key } as const;
+    if (result.ok) await categorizeInbox(db, householdId);
+    return result;
   });
+}
+
+/**
+ * planFromBooking for one of several bookings: the caller holds the
+ * household lock and runs `categorizeInbox` once at the end.
+ */
+export async function planBooking(
+  db: Tx,
+  householdId: string,
+  input: PlanFromBookingInput,
+): Promise<PlanFromBookingResult> {
+  const booking = await db.transaction.findFirst({
+    where: { id: input.transactionId, householdId, ignored: false, ...payingWhere },
+    select: {
+      id: true,
+      amount: true,
+      bookingDate: true,
+      counterparty: true,
+      purpose: true,
+      bookingText: true,
+      monthId: true,
+      columnId: true,
+      entryId: true,
+    },
+  });
+  if (!booking) return { ok: false, reason: "not-found" } as const;
+
+  const columnId = input.columnId ?? booking.columnId;
+  const column = columnId ? await findColumn(db, householdId, columnId) : null;
+  if (!column) return { ok: false, reason: "no-category" } as const;
+  const at: YearMonth = { year: column.month.year!, month: column.month.month! };
+  const booked = bookingMonth(booking.bookingDate);
+  const inMonth = booking.monthId
+    ? booking.monthId === column.monthId
+    : booked.year === at.year && booked.month === at.month;
+  if (!inMonth) return { ok: false, reason: "no-category" } as const;
+  if (column.budgetLimit !== null) return { ok: false, reason: "estimate-category" } as const;
+
+  const rhythm = rhythmFields(input, at);
+  if (!countsIn(rhythm, at)) return { ok: false, reason: "not-due" } as const;
+
+  const linked = column.entries.find((e) => e.id === booking.entryId) ?? null;
+  const key = merchantKey(booking.counterparty, booking.purpose);
+  const steady = key === null || (await isSteady(db, householdId, booking, key));
+  const label =
+    input.label ??
+    linked?.label ??
+    entryNameFor(
+      transactionTitle(booking, await loadMerchantNames(householdId, db)),
+      input.schedule.kind === "installment" ? "installment" : "fixed",
+      steady,
+    );
+  const namesake = column.entries.find((e) => e.id !== linked?.id && sameLabel(e.label, label)) ?? null;
+  const renames = !linked || !sameLabel(linked.label, label);
+  if (namesake && renames && (linked || namesake._count.transactions > 0)) {
+    return { ok: false, reason: "name-taken" } as const;
+  }
+  const existing = linked ?? namesake;
+
+  const learnedKey = steady ? key : null;
+  const typedAmount = input.cents === undefined ? null : new Prisma.Decimal(input.cents).div(100);
+  const amount = typedAmount ?? existing?.amount ?? booking.amount.abs();
+  const matchKey = existing?.matchKey ?? learnedKey;
+
+  let entryId: string;
+  if (existing) {
+    entryId = existing.id;
+    await db.entry.update({
+      where: { id: entryId },
+      // A formula belongs to the old amount.
+      data: { ...rhythm, label, matchKey, amount, ...(amount.equals(existing.amount) ? {} : { formula: null }) },
+    });
+  } else {
+    entryId = await createEntry(db, column, { ...rhythm, label, matchKey, amount });
+  }
+
+  await db.transaction.update({
+    where: { id: booking.id },
+    data: {
+      monthId: column.monthId,
+      section: Section.EXPENSE,
+      columnId: column.id,
+      ruleId: null,
+      autoReason: null,
+      entryId,
+      entryManual: true,
+    },
+  });
+
+  const laterMonths = await carryIntoPlan(db, householdId, column, at, {
+    oldLabel: existing?.label ?? label,
+    oldAmount: existing?.amount ?? null,
+    data: { ...rhythm, label, matchKey, amount },
+  });
+  return { ok: true, entryId, created: !existing, laterMonths, recognises: matchKey !== null && matchKey === key } as const;
 }
 
 const columnSelect = {

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import {
@@ -20,6 +21,7 @@ import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
 import { EntryList, NotDueList } from "./EntryList";
+import { SuggestionList } from "./SuggestionList";
 import { categoryIcon, columnStatus } from "./column-status";
 import { GroupHeading } from "./GroupHeading";
 
@@ -63,6 +65,7 @@ export function ColumnSheet({
   income,
   tracking = null,
   columns = [],
+  suggestions = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -75,6 +78,8 @@ export function ColumnSheet({
   tracking?: EntryTracking;
   /** The month's categories: a booking can move to another one. */
   columns?: ColumnOption[];
+  /** Steady charges the plan does not know yet (T4). */
+  suggestions?: ColumnSuggestion[];
 }) {
   // Where the plan comes from (variant B, Edu's pick): the entries or an own
   // limit. Local state, so the switch reacts at once; the server parks the
@@ -97,6 +102,7 @@ export function ColumnSheet({
     : null;
 
   const bookingsShown = actual !== undefined && !!tracking?.active;
+  const showSuggestions = mode === "sum" && suggestions.length > 0;
   // The entries only under "Feste Beträge": with a Richtwert they don't set
   // the plan, and the sheet stays short (Edu's wish).
   const manual = mode === "sum" && (
@@ -241,8 +247,12 @@ export function ColumnSheet({
             entryCount={mode === "limit" ? column.entries.length : 0}
             month={tracking.month}
             typedEntries={mode === "sum"}
+            quietAdd={showSuggestions}
           >
             {manual}
+            {showSuggestions && (
+              <SuggestionList monthId={monthId} suggestions={suggestions} />
+            )}
           </CategoryBookings>
         ) : (
           manual
