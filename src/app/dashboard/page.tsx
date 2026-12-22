@@ -31,6 +31,7 @@ import {
 import { balanceLeft, moneyLeft } from "@/lib/forecast";
 import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
 import { prisma } from "@/lib/prisma";
+import { loadColumnSuggestions } from "@/lib/column-suggestions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { daysInMonth } from "@/lib/estimate";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
@@ -86,11 +87,12 @@ export default async function MonthPage({
     loadMonthChain(household.id, household.carryOver),
     templateHasEntries(household.id),
   ]);
+  const readOnly = household.role === "VIEWER";
   // The running month with bank data counts from the account balance.
   const running =
     berlinToday(now).slice(0, 7) ===
     `${year}-${String(month).padStart(2, "0")}`;
-  const [view, actuals, inbox, active, basis, savingsAccounts] =
+  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions] =
     await Promise.all([
       budgetMonth ? loadMonthView(budgetMonth.id) : null,
       budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
@@ -100,10 +102,12 @@ export default async function MonthPage({
         ? loadBalanceBasis(prisma, household.id, budgetMonth.id, selected)
         : null,
       loadAccountOptions(household.id),
+      budgetMonth && running && !readOnly
+        ? loadColumnSuggestions(household.id, budgetMonth.id, now)
+        : undefined,
     ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
-  const readOnly = household.role === "VIEWER";
 
   const header = (
     <AppHeader
@@ -198,6 +202,7 @@ export default async function MonthPage({
                 tracking={{ month: selected, today: berlinToday(now), active }}
                 savingsAccounts={savingsAccounts}
                 carryOut={carryOut}
+                suggestions={suggestions}
                 head={
                   <MonthHead
                     selected={selected}

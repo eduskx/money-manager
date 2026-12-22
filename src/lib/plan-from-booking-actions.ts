@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { acceptSuggestions } from "@/lib/column-suggestions";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
@@ -94,5 +95,19 @@ export async function createInstallment(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const result = await create(householdId, parsed.data);
   if (result.ok) revalidatePath("/dashboard", "layout");
+  return result;
+}
+
+const Accept = z.object({ monthId: Id, transactionIds: z.array(Id).min(1).max(50) });
+
+/** "3 eintragen" in a category sheet: the ticked suggestions become entries. */
+export async function acceptColumnSuggestions(
+  input: z.input<typeof Accept>,
+): Promise<{ added: number; refused: string[] } | null> {
+  const householdId = await editableHouseholdId();
+  const parsed = Accept.safeParse(input);
+  if (!householdId || !parsed.success) return null;
+  const result = await acceptSuggestions(householdId, parsed.data.monthId, parsed.data.transactionIds);
+  if (result.added > 0) revalidatePath("/dashboard", "layout");
   return result;
 }

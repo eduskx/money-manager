@@ -7,6 +7,7 @@ import {
   type Totals,
 } from "@/lib/month";
 import type { MonthActuals } from "@/lib/transactions";
+import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 import { formatEuro } from "@/lib/format";
@@ -56,6 +57,7 @@ export function BudgetBoard({
   savingsAccounts = null,
   carryOut = null,
   head = null,
+  suggestions = {},
 }: {
   monthId: string;
   view: MonthView;
@@ -71,6 +73,8 @@ export function BudgetBoard({
   carryOut?: CarryOut | null;
   /** Real months: the hero and what goes with it, in place of the slim Saldo. */
   head?: ReactNode;
+  /** The running month: steady charges the plan lacks, by category id (T4). */
+  suggestions?: Record<string, ColumnSuggestion[]>;
 }) {
   const columnOptions = view.columns.map((c) => ({
     id: c.id,
@@ -217,6 +221,7 @@ export function BudgetBoard({
                 income={totals.income}
                 tracking={tracking}
                 columns={columnOptions}
+                suggestions={suggestions[c.id]}
               />
             ),
           }))}

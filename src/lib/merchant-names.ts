@@ -3,6 +3,8 @@
 // original text. Pure helpers live in transaction-rules.ts. Callers pass a
 // householdId they have verified.
 
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/prisma";
 import { NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import {
@@ -13,8 +15,12 @@ import {
 } from "@/lib/transaction-rules";
 
 /** Own merchant names of a household, by `merchantNameKey`. */
-export async function loadMerchantNames(householdId: string): Promise<MerchantNames> {
-  const rows = await prisma.merchantName.findMany({
+export async function loadMerchantNames(
+  householdId: string,
+  /** Inside a transaction pass its client: production has one connection only. */
+  db: Prisma.TransactionClient = prisma,
+): Promise<MerchantNames> {
+  const rows = await db.merchantName.findMany({
     where: { householdId, name: { not: null } },
     select: { key: true, name: true },
   });
