@@ -455,17 +455,15 @@ export async function getMonth(householdId: string, year: number, month: number)
 }
 
 /**
- * The month a new month copies its plan from: the latest existing month
- * BEFORE it (gaps are skipped, like the carry-over chain). null when there
- * is none, then the standard plan (the template) is the source.
+ * The latest existing month BEFORE this one (gaps are skipped, like the
+ * carry-over chain): the plan source while the Monatsgrundlage is empty.
  */
 export async function findPlanSource(
   householdId: string,
   year: number,
   month: number,
-  db: Prisma.TransactionClient = prisma,
 ) {
-  return db.month.findFirst({
+  return prisma.month.findFirst({
     where: {
       householdId,
       isTemplate: false,
@@ -476,32 +474,42 @@ export async function findPlanSource(
   });
 }
 
+/** A Monatsgrundlage without entries and amounts has nothing to give: null. */
+export async function findMonthBasis(householdId: string) {
+  return prisma.month.findFirst({
+    where: {
+      householdId,
+      isTemplate: true,
+      OR: [{ entries: { some: {} } }, { columns: { some: { budgetLimit: { gt: 0 } } } }],
+    },
+    select: { id: true },
+  });
+}
+
 /** Copies the plan of one month (or the template) into an empty month. */
-export async function copyPlan(db: Prisma.TransactionClient, sourceId: string, monthId: string, target: YearMonth) {
+async function copyPlan(db: Prisma.TransactionClient, sourceId: string, monthId: string, target: YearMonth) {
   const [columns, entries] = await loadPlanContent(sourceId, db);
   const copy = buildCopy(monthId, target, columns, entries);
   if (copy.columns.length > 0) await db.expenseColumn.createMany({ data: copy.columns });
   if (copy.entries.length > 0) await db.entry.createMany({ data: copy.entries });
 }
 
-/** Where a new month takes its plan from. */
-export type PlanSource = "previous" | "standard";
-
 /**
- * Creates the month (year/month) as a copy of a plan: by default the latest
- * month before it ("Plan von November übernehmen"), the standard plan when
- * there is none or when asked for. Columns, limits, entries, due days and
- * learned merchant keys are copied; the copy is independent afterwards.
+ * Creates the month (year/month) as a copy of the Monatsgrundlage (Edu,
+ * 2026-12-23: always, never by choice from the month before). Only while the
+ * Monatsgrundlage is empty the latest earlier month is copied instead.
+ * Columns, limits, entries, due days and learned merchant keys are copied;
+ * the copy is independent afterwards.
  *
  * This is the ONLY way a month comes into existence: by a tap, or by the app
- * once a month is due (month-autofill.ts). Browsing never creates one. The carry-over is never stored (see computeChain). Idempotent: an
- * existing month is returned unchanged, a parallel create (P2002) re-reads.
+ * once a month is due (month-autofill.ts). Browsing never creates one. The
+ * carry-over is never stored (see computeChain). Idempotent: an existing
+ * month is returned unchanged, a parallel create (P2002) re-reads.
  */
 export async function createMonth(
   scope: HouseholdScope,
   year: number,
   month: number,
-  source: PlanSource = "previous",
   /** autoFilled: the app created it, the month shows a note about it. */
   { autoFilled = false }: { autoFilled?: boolean } = {},
 ) {
@@ -511,8 +519,8 @@ export async function createMonth(
   const existing = await prisma.month.findUnique({ where: key });
   if (existing) return existing;
 
-  const previous = source === "previous" ? await findPlanSource(householdId, year, month) : null;
-  const sourceId = previous?.id ?? (await getOrCreateTemplate(scope)).id;
+  const source = (await findMonthBasis(householdId)) ?? (await findPlanSource(householdId, year, month));
+  const sourceId = source?.id ?? (await getOrCreateTemplate(scope)).id;
 
   try {
     // One transaction: the whole month or none.
@@ -533,11 +541,6 @@ export async function createMonth(
     }
     throw err;
   }
-}
-
-/** Creates the month from the standard plan (the template), ignoring earlier months. */
-export function importMonthFromTemplate(scope: HouseholdScope, year: number, month: number) {
-  return createMonth(scope, year, month, "standard");
 }
 
 // ---------------------------------------------------------------------------
@@ -809,36 +812,42 @@ export async function createFirstPlan(
   });
   if (!done) return false;
 
-  await createMonth(scope, first.year, first.month, "standard");
+  await createMonth(scope, first.year, first.month);
   return true;
 }
 
-export type PlanPreview = { income: number; ausgaben: number; columns: number };
-export type EmptyMonthOptions = {
-  /** The month whose plan a new month copies by default, with its totals. */
-  previous: ({ year: number; month: number } & PlanPreview) | null;
-  /** The standard plan's totals; null when it is still empty. */
-  standard: PlanPreview | null;
+/** What a month without a plan would start with. */
+export type MonthPreview = {
+  /** The month copied because the Monatsgrundlage is still empty, else null. */
+  copiedFrom: YearMonth | null;
+  columns: { name: string; emoji: string | null; fixed: boolean; budgetLimit: number | null; plan: number }[];
+  totals: Totals;
 };
 
-async function previewOf(monthId: string): Promise<PlanPreview> {
-  const view = await loadMonthView(monthId);
-  const totals = totalsOfView(view);
-  return { income: totals.income, ausgaben: totals.ausgaben, columns: view.columns.length };
-}
+/**
+ * The plan `createMonth` would write, without writing it: weekly Richtwerte
+ * with the weeks of that month, only the entries that count in it. null when
+ * there is nothing to copy.
+ */
+export async function loadMonthPreview(householdId: string, year: number, month: number): Promise<MonthPreview | null> {
+  const basis = await findMonthBasis(householdId);
+  const previous = basis ? null : await findPlanSource(householdId, year, month);
+  const source = basis ?? previous;
+  if (!source) return null;
 
-/** What the empty-month tile offers: the previous month's plan and/or the standard plan. */
-export async function loadEmptyMonthOptions(householdId: string, year: number, month: number): Promise<EmptyMonthOptions> {
-  const [source, template] = await Promise.all([
-    findPlanSource(householdId, year, month),
-    prisma.month.findFirst({ where: { householdId, isTemplate: true }, select: { id: true } }),
-  ]);
-  const [previous, standard] = await Promise.all([
-    source ? previewOf(source.id) : null,
-    template ? previewOf(template.id) : null,
-  ]);
+  const target = { year, month };
+  const copy = buildCopy("", target, ...(await loadPlanContent(source.id)));
+  const entries = copy.entries.filter((e) => countsIn(e, target)).map((e) => ({ ...e, amount: Number(e.amount) }));
+  const columns = copy.columns.map((c) => ({ ...c, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) }));
   return {
-    previous: source && previous ? { year: source.year!, month: source.month!, ...previous } : null,
-    standard: standard && (standard.income > 0 || standard.ausgaben > 0) ? standard : null,
+    copiedFrom: previous ? { year: previous.year!, month: previous.month! } : null,
+    columns: columns.map(({ id, name, emoji, fixed, budgetLimit }) => ({
+      name,
+      emoji,
+      fixed,
+      budgetLimit,
+      plan: columnPlan({ budgetLimit, entries: entries.filter((e) => e.columnId === id) }),
+    })),
+    totals: computeTotals(entries, limitsOf(columns)),
   };
 }

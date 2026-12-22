@@ -244,10 +244,12 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Each month at most once (`Household.autoMonthUntil`, yyyymm), so a deleted
   month stays deleted (`keepDeleted`). An empty Monatsgrundlage falls back to
   the month before; a household without any plan is left alone. Such a month
-  has `Month.autoFilled` until its note (`AutofillNote`) is closed or "Lieber
-  den Plan vom ‹Vormonat› nehmen" swaps the plan (`takePreviousPlan`, bookings
-  stay, mapped by category name). Months further ahead still need a tap
-  (`EmptyMonthTile`, `createMonth`); browsing them creates nothing. `buildCopy`
+  has `Month.autoFilled` until its note (`AutofillNote`) is closed. **Always
+  the Monatsgrundlage, no choice of last month's plan** (Edu, 2026-12-23;
+  `createMonth` picks the source itself). Months further ahead still need a
+  tap: `EmptyMonthTile` previews exactly the plan that month would get
+  (`loadMonthPreview`, writes nothing) and says when it fills itself
+  (`fillsItselfOn`); browsing them creates nothing. `buildCopy`
   maps columns by `position` and copies limits, due days and match keys.
   Copies are independent, nothing syncs back. Delete a month = row gone, you
   **stay** on it. "Generated" = the row exists (`generatedKeys`).

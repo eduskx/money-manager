@@ -33,7 +33,7 @@ import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
 import { prisma } from "@/lib/prisma";
 import { loadColumnSuggestions } from "@/lib/column-suggestions";
 import { loadBankStatus } from "@/lib/bank/actions";
-import { fillDueMonths, loadAutofillNote } from "@/lib/month-autofill";
+import { fillDueMonths, fillsItselfOn } from "@/lib/month-autofill";
 import { daysInMonth } from "@/lib/estimate";
 import { loadWeekPlans } from "@/lib/week-plan-db";
 import type { WeekPlan } from "@/lib/week-plan";
@@ -103,7 +103,7 @@ export default async function MonthPage({
   const running =
     berlinToday(now).slice(0, 7) ===
     `${year}-${String(month).padStart(2, "0")}`;
-  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, autofill, plannedWeeks] =
+  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, plannedWeeks] =
     await Promise.all([
       budgetMonth ? loadMonthView(budgetMonth.id) : null,
       budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
@@ -116,7 +116,6 @@ export default async function MonthPage({
       budgetMonth && running && !readOnly
         ? loadColumnSuggestions(household.id, budgetMonth.id, now)
         : undefined,
-      budgetMonth && !readOnly ? loadAutofillNote(household.id, budgetMonth) : null,
       budgetMonth && running
         ? loadWeekPlans(prisma, budgetMonth.id, selected, berlinToday(now))
         : {},
@@ -195,7 +194,12 @@ export default async function MonthPage({
       {!budgetMonth || !view || !comp ? (
         <ReadOnlyScope readOnly={readOnly}>
           <div className="mt-6">
-            <EmptyMonthTile householdId={household.id} year={year} month={month} />
+            <EmptyMonthTile
+              householdId={household.id}
+              year={year}
+              month={month}
+              fillsOn={fillsItselfOn(selected, household.autoMonthUntil, berlinToday(now))}
+            />
           </div>
         </ReadOnlyScope>
       ) : (
@@ -235,16 +239,11 @@ export default async function MonthPage({
                     freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
                     now={now}
                     note={
-                      autofill && (
+                      budgetMonth.autoFilled && !readOnly && (
                         <AutofillNote
                           monthId={budgetMonth.id}
                           monthName={monthName.format(new Date(year, month - 1))}
                           carryFrom={comp.carryFrom ? monthName.format(new Date(comp.carryFrom.year, comp.carryFrom.month - 1)) : null}
-                          previousName={
-                            autofill.previous
-                              ? monthName.format(new Date(autofill.previous.year, autofill.previous.month - 1))
-                              : null
-                          }
                         />
                       )
                     }
@@ -256,12 +255,11 @@ export default async function MonthPage({
         </>
       )}
 
-
-      <ReadOnlyScope readOnly={readOnly}>
-        {/* Deleting stays quiet and apart from the rest, and only where
-            there is something to delete. */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-          {budgetMonth && (
+      {/* Deleting stays quiet and apart from the rest; a month without a
+          plan only offers the plan. */}
+      {budgetMonth && (
+        <ReadOnlyScope readOnly={readOnly}>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
             <form action={deleteCurrentMonth}>
               <input type="hidden" name="year" value={year} />
               <input type="hidden" name="month" value={month} />
@@ -272,8 +270,6 @@ export default async function MonthPage({
                 Diesen Monat löschen
               </ConfirmSubmit>
             </form>
-          )}
-          {generatedKeys.length > 0 && (
             <form action={deleteAllMonths}>
               <ConfirmSubmit
                 message="Wirklich alle Monate löschen? Alles, was du darin eingetragen hast, ist dann weg. Nur deine Monatsgrundlage bleibt."
@@ -282,9 +278,9 @@ export default async function MonthPage({
                 Alle Monate löschen
               </ConfirmSubmit>
             </form>
-          )}
-        </div>
-      </ReadOnlyScope>
+          </div>
+        </ReadOnlyScope>
+      )}
     </div>
   );
 }

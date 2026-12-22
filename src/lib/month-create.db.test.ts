@@ -1,11 +1,11 @@
-// New months copy the previous month's plan; the standard plan (template)
-// is the source only for the first month, a gap before every month, or when
-// asked for. The guided first plan fills the standard plan once. Synthetic data.
+// New months copy the Monatsgrundlage (template); the month before is the
+// source only while it is empty. The preview shows the same plan without
+// writing it. The guided first plan fills the template once. Synthetic data.
 
 import { Section } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createFirstPlan, createMonth, getOrCreateTemplate, loadEmptyMonthOptions, loadMonthView } from "@/lib/month";
+import { createFirstPlan, createMonth, getOrCreateTemplate, loadMonthPreview, loadMonthView, totalsOfView } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
 
@@ -36,8 +36,8 @@ beforeEach(async () => {
 });
 
 describe("createMonth", () => {
-  it("copies the latest earlier month across a gap, with limits, due days and keys", async () => {
-    await seedTemplate();
+  it("copies the latest earlier month while the Monatsgrundlage is empty, with limits, due days and keys", async () => {
+    await getOrCreateTemplate(scope());
     await seedMonth(2026, 10, 2000);
     await seedMonth(2026, 11, 2500);
 
@@ -51,31 +51,65 @@ describe("createMonth", () => {
     expect(copied.matchKey).toBe("haus");
   });
 
-  it("uses the standard plan without an earlier month or when asked", async () => {
+  it("uses the Monatsgrundlage, whatever the months before look like", async () => {
     await seedTemplate();
     await seedMonth(2026, 11, 2500);
 
-    const oct = await createMonth(scope(), 2026, 10);
-    expect((await loadMonthView(oct.id)).income.map((e) => e.label)).toEqual(["Standard"]);
-
-    const dec = await createMonth(scope(), 2026, 12, "standard");
+    const dec = await createMonth(scope(), 2026, 12);
     expect((await loadMonthView(dec.id)).income.map((e) => e.label)).toEqual(["Standard"]);
   });
 
   it("returns an existing month unchanged", async () => {
     const nov = await seedMonth(2026, 11, 2500);
-    expect((await createMonth(scope(), 2026, 11, "standard")).id).toBe(nov.id);
+    expect((await createMonth(scope(), 2026, 11)).id).toBe(nov.id);
     expect(await prisma.entry.count({ where: { monthId: nov.id } })).toBe(2);
   });
 });
 
-describe("loadEmptyMonthOptions", () => {
-  it("names the previous month with its totals and skips an empty standard plan", async () => {
+describe("loadMonthPreview", () => {
+  it("shows exactly the plan the month gets, and writes nothing", async () => {
+    const template = await seedTemplate();
+    const [fixed] = await Promise.all([
+      prisma.expenseColumn.create({ data: { monthId: template.id, name: "Verträge", position: 5, fixed: true } }),
+      prisma.expenseColumn.create({
+        data: { monthId: template.id, name: "Essen", position: 6, budgetLimit: 400, estimateWeekly: 100 },
+      }),
+    ]);
+    const entry = (label: string, amount: number, extra = {}) => ({
+      monthId: template.id, section: Section.EXPENSE, columnId: fixed.id, label, amount, ...extra,
+    });
+    await prisma.entry.createMany({
+      data: [
+        entry("Miete", 800),
+        entry("Versicherung", 90, { repeatMonths: 12, dueMonth: 4 }),
+        entry("Rate", 50, { installmentCount: 3, installmentFromYear: 2027, installmentFromMonth: 2 }),
+        { monthId: template.id, section: Section.RUECKLAGE, label: "Urlaub", amount: 60 },
+      ],
+    });
+
+    // April 2027: yearly charge due, last installment, 5 weeks.
+    const april = await loadMonthPreview(householdId, 2027, 4);
+    expect(april!.columns.find((c) => c.name === "Verträge")!.plan).toBe(940);
+    expect(april!.columns.find((c) => c.name === "Essen")!.plan).toBe(500);
+    // May: neither of them, 4 weeks.
+    const may = await loadMonthPreview(householdId, 2027, 5);
+    expect(may!.columns.find((c) => c.name === "Verträge")!.plan).toBe(800);
+    expect(may!.columns.find((c) => c.name === "Essen")!.plan).toBe(400);
+    expect(await prisma.month.count({ where: { householdId, isTemplate: false } })).toBe(0);
+
+    for (const [month, preview] of [[4, april], [5, may]] as const) {
+      const created = await createMonth(scope(), 2027, month);
+      expect(totalsOfView(await loadMonthView(created.id))).toEqual(preview!.totals);
+    }
+  });
+
+  it("names the month it copies while the Monatsgrundlage is empty, null without any plan", async () => {
     await getOrCreateTemplate(scope());
+    expect(await loadMonthPreview(householdId, 2027, 2)).toBeNull();
     await seedMonth(2026, 11, 2500);
-    expect(await loadEmptyMonthOptions(householdId, 2027, 2)).toEqual({
-      previous: { year: 2026, month: 11, income: 2500, ausgaben: 400, columns: 1 },
-      standard: null,
+    expect(await loadMonthPreview(householdId, 2027, 2)).toMatchObject({
+      copiedFrom: { year: 2026, month: 11 },
+      totals: { income: 2500, ausgaben: 400 },
     });
   });
 });
