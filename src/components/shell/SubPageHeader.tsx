@@ -41,7 +41,10 @@ export function SubPageHeader({
       </MonthLink>
       {title !== undefined && (
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3 px-1">
-          <div className="min-w-0">
+          {/* Starts at the width of its longest word: a long title breaks
+              between words beside the action, which only drops to its own row
+              when a single word needs the space. */}
+          <div className="min-w-0 grow basis-[min-content]">
             <h1 className="text-title break-words">{title}</h1>
             {subtitle && <p className="mt-1 text-callout text-muted">{subtitle}</p>}
           </div>

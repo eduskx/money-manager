@@ -10,29 +10,25 @@ import {
 } from "@/lib/tagesgeld";
 import { SAVINGS_TYPE_INFO, formatEuroShort } from "@/lib/savings-types";
 import { getActiveHousehold } from "@/lib/household";
-import { deleteSavingsAccount, renameSavingsAccount } from "@/lib/actions";
 import { formatEuro } from "@/lib/format";
 import { loadBankSavings } from "@/lib/savings-bank";
 import { loadMovements, loadPendingReserves, loadPlannedPerMonth } from "@/lib/savings-deposits";
 import { dayInBerlin, groupMovements } from "@/lib/savings-movements";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
-import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { EditableName } from "@/components/EditableName";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
+import { AccountSettingsButton } from "@/components/savings/AccountSettingsButton";
 import { MovementButtons, MovementEditor, MovementGroups } from "@/components/savings/MovementList";
 import { ReserveCard } from "@/components/savings/ReserveCard";
 import { SavingsBlockTile } from "@/components/savings/SavingsBlockTile";
 import { SavingsTargetField } from "@/components/savings/SavingsTargetField";
-import { SavingsTypeSwitch } from "@/components/savings/SavingsTypeSwitch";
-import { IconTrash } from "@/components/icons";
 import { ProgressBar } from "@/components/ui";
 import { bigNumber } from "@/components/styles";
 
 // One savings account (simplify S4, Edu's pick A): balance with
 // "Einzahlen" / "Abheben", reserves from the Budget that wait for a tap, then
 // every movement in one list by month. Own blocks of old accounts (ETF …)
-// stay below as "Weitere Werte"; new ones are not offered any more. Then the
-// account's settings (name, type, delete).
+// stay below as "Weitere Werte"; new ones are not offered any more. The
+// account's settings (name, type, delete) sit behind the gear in the header.
 export default async function SparkontoPage({ params }: { params: Promise<{ accountId: string }> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -72,6 +68,16 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
         title={account.name}
         // The type under the title, unless the name already says it.
         subtitle={account.name === info.label ? undefined : info.label}
+        action={
+          readOnly ? undefined : (
+            <AccountSettingsButton
+              accountId={account.id}
+              name={account.name}
+              type={account.type}
+              canDelete={accountCount > 1}
+            />
+          )
+        }
       />
 
       <ReadOnlyScope readOnly={readOnly}>
@@ -152,44 +158,6 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
             </section>
           )}
         </MovementEditor>
-
-        {/* Settings */}
-        {!readOnly && (
-          <section aria-labelledby="settings-heading" className="mt-8">
-            <h2 id="settings-heading" className="px-1 text-section font-bold">
-              Konto
-            </h2>
-            <div className="mt-3 space-y-5 rounded-card bg-surface p-4 shadow-sm">
-              <div>
-                <p className="mx-1 text-caption font-semibold text-muted">Name</p>
-                <div className="-mx-1 mt-0.5 flex min-w-0">
-                  <EditableName
-                    id={account.id}
-                    name={account.name}
-                    action={renameSavingsAccount}
-                    ariaLabel="Name des Kontos"
-                    className="text-body font-bold text-ink"
-                  />
-                </div>
-              </div>
-
-              <SavingsTypeSwitch accountId={account.id} type={account.type} />
-
-              {accountCount > 1 && (
-                <form action={deleteSavingsAccount} className="border-t border-line pt-3">
-                  <input type="hidden" name="id" value={account.id} />
-                  <ConfirmSubmit
-                    message={`Konto „${account.name}“ löschen? Alles, was du dort eingetragen hast, ist dann endgültig weg.`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
-                  >
-                    <IconTrash className="h-4 w-4" />
-                    Konto löschen
-                  </ConfirmSubmit>
-                </form>
-              )}
-            </div>
-          </section>
-        )}
       </ReadOnlyScope>
     </div>
   );
