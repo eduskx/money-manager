@@ -55,13 +55,13 @@ export default async function VorlagePage() {
                   claims a rule that is switched off. */}
               {household.carryOver ? (
                 <p>
-                  <strong className="text-ink">Rest mitnehmen ist an:</strong>{" "}
+                  <strong className="text-ink">Rest in Folgemonat mitnehmen ist an:</strong>{" "}
                   Was am Monatsende übrig ist, nimmst du in den nächsten Monat mit.
                   Änderst du einen älteren Monat, rechnet die App alle danach neu.
                 </p>
               ) : (
                 <p>
-                  <strong className="text-ink">Rest mitnehmen ist aus:</strong>{" "}
+                  <strong className="text-ink">Rest in Folgemonat mitnehmen ist aus:</strong>{" "}
                   Jeder Monat fängt bei null an. Schaltest du es wieder ein, ist
                   alles wie vorher.
                 </p>
@@ -81,7 +81,7 @@ export default async function VorlagePage() {
           <form action={clearTemplate}>
             <ConfirmSubmit
               message="Monatsgrundlage wirklich leeren? Alle Einträge UND alle Kategorien der Monatsgrundlage werden gelöscht. Bestehende Monate bleiben unberührt."
-              className="inline-flex min-h-11 items-center rounded-full border border-red-300 px-3.5 text-callout font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="inline-flex min-h-11 items-center rounded-full bg-red-600/10 px-4 text-callout font-semibold text-red-700 transition hover:bg-red-600/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:bg-red-400/15 dark:text-red-400 dark:hover:bg-red-400/20"
             >
               Monatsgrundlage leeren
             </ConfirmSubmit>

@@ -7,7 +7,6 @@ import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { EditableHead } from "@/components/EditableHead";
-import { IconCoin, IconShield } from "@/components/icons";
 import { ProgressRing, Sheet } from "@/components/ui";
 import { renameSection, setSectionEmoji } from "@/lib/section-label-actions";
 import { MAX_SECTION_NAME, STANDARD_SECTIONS, type SectionLabel } from "@/lib/section-labels";
@@ -17,8 +16,8 @@ import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { TileTrigger } from "./TileTrigger";
 
 const SECTIONS = {
-  INCOME: { Icon: IconCoin, anchor: "einnahmen" },
-  RUECKLAGE: { Icon: IconShield, anchor: "ruecklagen" },
+  INCOME: { anchor: "einnahmen" },
+  RUECKLAGE: { anchor: "ruecklagen" },
 } as const;
 
 /**
@@ -108,7 +107,7 @@ export function SectionTile({
   variant?: "tile" | "card";
 }) {
   const [open, setOpen] = useState(false);
-  const { Icon, anchor } = SECTIONS[section];
+  const { anchor } = SECTIONS[section];
   const count = entries.length + (carry !== null ? 1 : 0);
   const istText =
     received !== undefined
@@ -182,13 +181,9 @@ export function SectionTile({
       </TileTrigger>
     ) : (
       <TileTrigger anchor={anchor} label={spoken} onOpen={() => setOpen(true)}>
-        {ownEmoji ? (
-          <span aria-hidden className="text-[22px] leading-6">
-            {emoji}
-          </span>
-        ) : (
-          <Icon className="h-6 w-6 text-accent" />
-        )}
+        <span aria-hidden className="text-[22px] leading-6">
+          {emoji}
+        </span>
         <span className="mt-3 max-w-full text-[13px] text-muted wrap-anywhere">{title}</span>
         <span className="text-[17px] font-bold tabular-nums">
           {formatEuro(actual ?? plan)}

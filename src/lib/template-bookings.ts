@@ -100,6 +100,7 @@ export async function loadTemplatePickerRows(
         bookingDate: true,
         amount: true,
         customTitle: true,
+        entry: { select: { label: true } },
       },
     }),
     loadMerchantNames(householdId),
@@ -109,7 +110,13 @@ export async function loadTemplatePickerRows(
     const monthOffset = offsets.get(date.slice(0, 7));
     const merchant = t.customTitle ?? transactionTitle(t, names);
     const key = merchantKey(t.counterparty, t.purpose);
-    const known = found.here.some((e) => sameName(e.label, merchant) || (key !== null && e.matchKey === key));
+    const known = found.here.some(
+      (e) =>
+        sameName(e.label, merchant) ||
+        (key !== null && e.matchKey === key) ||
+        // "Beispiel Stadtwerke" pays the entry "Strom" in its month.
+        (t.entry !== null && sameName(e.label, t.entry.label)),
+    );
     if (monthOffset === undefined || known) return [];
     return { id: t.id, merchant, date, amount: Number(t.amount), group: "assigned" as const, place: null, monthOffset };
   });

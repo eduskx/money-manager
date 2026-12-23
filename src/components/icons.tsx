@@ -39,6 +39,18 @@ export function IconTrash({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+/** The sign of a category that can't be deleted (Fixkosten), inline before its name. */
+export function LockMark({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <>
+      <svg {...base} strokeWidth={2.2} className={`inline-block align-[-0.08em] text-muted ${className}`}>
+        <path d="M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5v-4A2.5 2.5 0 0 1 7.5 11zM8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+      <span className="sr-only">Lässt sich nicht löschen: </span>
+    </>
+  );
+}
+
 export function IconCheck({ className = "h-4 w-4" }: IconProps) {
   return (
     <svg {...base} className={className}>
@@ -200,17 +212,7 @@ export function IconSearch({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
-// Euro coin: the Einnahmen tile.
-export function IconCoin({ className = "h-5 w-5" }: IconProps) {
-  return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M15 9.2a3.5 3.5 0 1 0 0 5.6M8 11h5M8 13h5" />
-    </svg>
-  );
-}
-
-// Shield: the Rücklagen tile (money set aside).
+// Shield: a savings goal.
 export function IconShield({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg {...base} className={className}>

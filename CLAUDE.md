@@ -552,7 +552,8 @@ pick A + C)**
   the old assignment and forgets the key; „Lösen“ sends the booking to the
   inbox; „Künftig automatisch erkennen“ learns/forgets the key.
 - **Fixkosten (R3, Edu's pick A, 2026-12-19, `recurrence.ts` pure):**
-  `ExpenseColumn.fixed` = the locked Fixkosten category (lock icon, always
+  `ExpenseColumn.fixed` = the locked Fixkosten category (`LockMark` before the name on tile and
+  sheet, standard emoji 🏠 = `FIXED_EMOJI`, always
   „Feste Beträge“, no Richtwert switch, can't be deleted; set for new plans,
   the guided first plan, the guest and, by the migration, existing columns
   named „Fixkosten“ without a limit). Its entries can repeat:
@@ -899,8 +900,11 @@ so CSV import and bank sync both get it.
   production has `connection_limit=1`, the query would wait for the
   transaction's own connection until it times out. Pass `db` along.
 - **Neuer Eintrag**: with bank data via „Neu" (`AddSheet`, see „Bookings in
-  every sheet"). In the Monatsgrundlage and without bank data `AddEntry` (both
-  share `useNewEntry`): a small „+ Eintrag" button (S2,
+  every sheet"). In the Monatsgrundlage the same „Neu" (`TemplateAdd`, Edu
+  2026-12-23): it belongs to no month, so „Aus Umsätzen" COPIES name + amount
+  as an entry and never touches the booking (`template-bookings.ts`, last 3
+  calendar months, what the target already plans is left out). Real months
+  without bank data: `AddEntry` (all share `useNewEntry`): a small „+ Eintrag" button (S2,
   2026-12-21) opens two fields „Name" + „0,00 €" (Edu's pick A 2026-12-18);
   the round check appears only once both are filled (`isNewEntryReady` in
   `new-entry.ts`), Enter saves or jumps to the empty field.
@@ -1100,7 +1104,7 @@ kein `bg-gray-50`, kein `emerald`.
   (gespeichert beim Verlassen des Felds, nicht mitten im Tippen).
   `buildCopy` kopiert auch den geparkten Wert.
 - **Vorlage-Kopf = V2**: Erklärung hinter dem ⓘ (`TemplateInfoButton`, ohne
-  Hintergrund), „Rest mitnehmen" (`CarryOverSwitch`) und „Vorlage
+  Hintergrund), „Rest in Folgemonat mitnehmen" (`CarryOverSwitch`, Edu 2026-12-23) und „Vorlage
   leeren" als Chips (beide auf Edus Wunsch behalten).
 - **Start**: Rücklagen stehen nicht als Balken („übrig" las sich wie
   Ausgabegeld), sondern als Zeile „laut Budget-Plan" mit Ist daneben. Der

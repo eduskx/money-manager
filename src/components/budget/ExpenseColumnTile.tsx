@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { WeekPlan } from "@/lib/week-plan";
+import { LockMark } from "@/components/icons";
 import { ProgressRing } from "@/components/ui";
 
 import { useUnseenSuggestions } from "./seen-suggestions";
@@ -84,7 +85,7 @@ export function ExpenseColumnTile({
         anchor={`spalte-${column.id}`}
         label={`${column.name}: ${status.spoken}.${
           unseen > 0 ? ` ${unseen} ${unseen === 1 ? "fester Betrag" : "feste Beträge"} gefunden.` : ""
-        } Einträge anzeigen`}
+        }${column.fixed ? " Lässt sich nicht löschen." : ""} Einträge anzeigen`}
         onOpen={openSheet}
         describedBy="sortier-hinweis"
         className="relative min-h-40"
@@ -121,6 +122,7 @@ export function ExpenseColumnTile({
           </span>
         )}
         <span className="mt-3.5 line-clamp-2 text-[15px] font-bold leading-snug break-words">
+          {column.fixed && <LockMark className="mr-1.5 h-3.5 w-3.5" />}
           {column.name}
         </span>
         <span className="mt-0.5 text-[19px] font-extrabold tabular-nums">

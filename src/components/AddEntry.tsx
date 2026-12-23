@@ -6,9 +6,9 @@ import { useNewEntry } from "@/components/useNewEntry";
 import { IconCheck, IconPlus } from "@/components/icons";
 import { Button } from "@/components/ui";
 
-// New entry at the end of a list where only typed entries exist (the
-// Monatsgrundlage, a month without bank data; with bank data the sheet has
-// "+ Neu", see budget/AddSheet). Starts as a small "+ Eintrag" button (S2,
+// New entry at the end of a list where only typed entries exist (a
+// month without bank data; with bank data and in the Monatsgrundlage the
+// sheet has "Neu", see budget/AddSheet). Starts as a small "+ Eintrag" button (S2,
 // Edu 2026-12-21: typed entries should be the exception, bookings come
 // first); a tap opens two fields "Name" and "0,00 €" (Edu's pick A,
 // 2026-12-18). The round confirm check only appears once both are filled,

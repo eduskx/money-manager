@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { FAILED } from "@/lib/messages";
 import { EmojiGrid } from "@/components/budget/EmojiGrid";
+import { LockMark } from "@/components/icons";
 import { Button, cx, Sheet, TextField } from "@/components/ui";
 
 type FormAction = (formData: FormData) => Promise<void>;
@@ -37,6 +38,7 @@ export function EditableHead({
   name,
   rename,
   icon,
+  locked = false,
   className = "text-xl font-extrabold",
 }: {
   id: string;
@@ -44,6 +46,8 @@ export function EditableHead({
   /** Left out when the name is fixed. */
   rename?: Rename;
   icon?: Icon;
+  /** Can't be deleted: a small lock before the name says so. */
+  locked?: boolean;
   /** Type of the name. */
   className?: string;
 }) {
@@ -55,7 +59,10 @@ export function EditableHead({
           {icon.value ?? icon.fallback}
         </span>
       )}
-      <span className={cx("min-w-0 flex-1 text-ink wrap-anywhere", className)}>{name}</span>
+      <span className={cx("min-w-0 flex-1 text-ink wrap-anywhere", className)}>
+        {locked && <LockMark className="mr-1.5 h-[0.85em] w-[0.85em]" />}
+        {name}
+      </span>
       <Button
         type="button"
         variant="outline"

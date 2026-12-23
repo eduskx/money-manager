@@ -114,6 +114,15 @@ describe("loadTemplatePickerRows", () => {
     expect((await loadTemplatePickerRows(home.id, inFix(), NOW))?.map((r) => r.amount)).toEqual([-8.9]);
   });
 
+  it("leaves out a booking that pays the same entry under another name", async () => {
+    const dec = await prisma.month.create({ data: { householdId: home.id, year: 2026, month: 12 } });
+    const strom = { section: "EXPENSE", label: "Strom", amount: 62 } as const;
+    await prisma.entry.create({ data: { ...strom, monthId: template, columnId: fix } });
+    const paid = await prisma.entry.create({ data: { ...strom, monthId: dec.id } });
+    await booking(12, 2, -62, { counterparty: "Stadtwerke Nord", purpose: "Abschlag", entryId: paid.id });
+    expect(await loadTemplatePickerRows(home.id, inFix(), NOW)).toEqual([]);
+  });
+
   it("refuses a Richtwert category and another household's one", async () => {
     expect(await loadTemplatePickerRows(home.id, { kind: "column", columnId: food }, NOW)).toBeNull();
     const other = await prisma.household.create({ data: { name: "Fremd" } });

@@ -5,7 +5,8 @@ import { useState, useTransition } from "react";
 import { setCarryOver } from "@/lib/actions";
 import { cx, focusRing } from "@/components/ui";
 
-// Chip for the carry-over ("Rest mitnehmen": on/off) in the Vorlage head.
+// Chip for the carry-over (on/off) in the head of the Monatsgrundlage. The
+// text says where the rest goes (Edu's pick, 2026-12-23).
 //
 // The chip flips at once and saving follows in a transition; otherwise it
 // would hang in the old state for a moment although it was already tapped.
@@ -49,7 +50,7 @@ export function CarryOverSwitch({ enabled }: { enabled: boolean }) {
           )}
         />
       </span>
-      Rest mitnehmen
+      Rest in Folgemonat mitnehmen
     </button>
   );
 }

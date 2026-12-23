@@ -132,7 +132,7 @@ export function HighlightCard({ highlight, unit, href }: { highlight: Highlight;
       )}
     >
       <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface text-2xl">
-        {highlight.emoji ?? (highlight.estimate ? "≈" : "🔒")}
+        {highlight.emoji ?? (highlight.estimate ? "≈" : "🏷️")}
       </span>
       <span className="min-w-0">
         <span className="block text-body font-bold">
@@ -188,7 +188,7 @@ export function CategoryTrendList({
               className={cx("-mx-2 flex min-h-[76px] items-center gap-3 rounded-tile px-2 py-4", focusRing)}
             >
               <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sunken text-[18px]">
-                {c.emoji ?? (c.estimate ? "≈" : "🔒")}
+                {c.emoji ?? (c.estimate ? "≈" : "🏷️")}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-bold">{c.name}</span>
