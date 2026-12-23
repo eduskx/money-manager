@@ -31,6 +31,9 @@ export const STANDARD_SECTIONS = {
   RUECKLAGE: { name: "Rücklagen", one: "Rücklage", emoji: "🐷" },
 } as const;
 
+/** The Raten row keeps its name; only the emoji can be an own one. */
+export const STANDARD_INSTALLMENT_EMOJI = "🧾";
+
 export const MAX_SECTION_NAME = 40;
 
 export function sectionLabels(fields: SectionLabelFields): SectionLabels {

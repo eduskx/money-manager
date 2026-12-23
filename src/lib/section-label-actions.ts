@@ -34,17 +34,22 @@ export async function renameSection(formData: FormData) {
   revalidatePath("/dashboard", "layout");
 }
 
-/** Fields: `id` (INCOME | RUECKLAGE), `emoji`; empty = the standard one. */
+/** Fields: `id` (INCOME | RUECKLAGE | INSTALLMENTS), `emoji`; empty = the standard one. */
 export async function setSectionEmoji(formData: FormData) {
-  const section = readSection(formData);
+  const target = formData.get("id") === "INSTALLMENTS" ? "INSTALLMENTS" : readSection(formData);
   const householdId = await editableHouseholdId();
-  if (!section || !householdId) return;
+  if (!target || !householdId) return;
 
   const emoji = sectionEmojiToStore(String(formData.get("emoji") ?? ""));
   if (emoji === undefined) return;
   await prisma.household.update({
     where: { id: householdId },
-    data: section === "INCOME" ? { incomeEmoji: emoji } : { reserveEmoji: emoji },
+    data:
+      target === "INCOME"
+        ? { incomeEmoji: emoji }
+        : target === "RUECKLAGE"
+          ? { reserveEmoji: emoji }
+          : { installmentEmoji: emoji },
   });
   revalidatePath("/dashboard", "layout");
 }

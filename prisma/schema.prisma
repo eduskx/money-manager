@@ -124,29 +124,31 @@ enum HouseholdRole {
 // mindestens einen (seinen persönlichen); geteilte Haushalte (Paar, Familie)
 // haben mehrere Mitglieder mit eigenem Login.
 model Household {
-  id             String   @id @default(cuid())
-  name           String
+  id               String   @id @default(cuid())
+  name             String
   // Soll der Restbetrag eines Monats als „Vormonat" in den nächsten fließen?
   // Aus = jeder Monat steht für sich. Liegt am Haushalt, weil es eine Regel
   // fürs Rechnen der gemeinsamen Monate ist: Zwei Mitglieder müssen dieselben
   // Zahlen sehen.
-  carryOver      Boolean  @default(true)
+  carryOver        Boolean  @default(true)
   // Start point (Edu, 2026-12-18): the app counts from this month on.
   // Earlier months stay, but nothing carries out of them; the start month
   // begins with `openingBalance` (money on the budget accounts then).
-  startYear      Int?
-  startMonth     Int?
-  openingBalance Decimal? @db.Decimal(12, 2)
+  startYear        Int?
+  startMonth       Int?
+  openingBalance   Decimal? @db.Decimal(12, 2)
   // Latest month the app filled by itself (or that was deleted by hand), as
   // yyyymm (202701). Months up to it are never created automatically again.
-  autoMonthUntil Int?
+  autoMonthUntil   Int?
   // Own name and emoji of Einnahmen and Rücklagen, in every month and the
   // template. Null = the standard one (see section-labels.ts).
-  incomeName     String?
-  incomeEmoji    String?
-  reserveName    String?
-  reserveEmoji   String?
-  createdAt      DateTime @default(now())
+  incomeName       String?
+  incomeEmoji      String?
+  reserveName      String?
+  reserveEmoji     String?
+  // The Raten row of the Monat tab: only its emoji can change.
+  installmentEmoji String?
+  createdAt        DateTime @default(now())
 
   memberships         Membership[]
   months              Month[]

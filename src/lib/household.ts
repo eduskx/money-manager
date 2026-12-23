@@ -47,9 +47,12 @@ const HOUSEHOLD_ACCESS_SELECT = {
   incomeEmoji: true,
   reserveName: true,
   reserveEmoji: true,
+  installmentEmoji: true,
 } satisfies Prisma.HouseholdSelect;
 
 export type HouseholdAccess = SectionLabelFields & {
+  /** Own emoji of the Raten row, null = the standard one. */
+  installmentEmoji: string | null;
   id: string;
   name: string;
   carryOver: boolean;
