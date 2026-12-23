@@ -871,10 +871,17 @@ so CSV import and bank sync both get it.
   and overall. Count BEFORE the work (`takeAttempt`, one atomic upsert). A new
   action that anonymous visitors can repeat needs a limit there.
 - **Accounts by invitation only** (Edu's pick, 2026-12-23): `register` needs
-  an open household invite (`next=/einladung/<token>`) and checks it BEFORE it
-  looks up the address, so strangers can't learn who has an account. Guests
-  stay open to everyone. Never add an anonymous answer that depends on whether
-  an address exists.
+  an open link (`next=/einladung/<token>`) and checks it BEFORE it looks up the
+  address, so strangers can't learn who has an account. Two kinds of link share
+  that path: a household invite (leads back to it to join) and an **account
+  link** (`AccountInvite`, `account-invites.ts`, `account-invite-actions.ts`):
+  one account of its own, in nobody's household, 7 days, used up in the same
+  transaction that creates the user. Only a user with `User.canInvite` creates
+  account links (Einstellungen > Konto > Einladen); the migration set it for the
+  oldest account, there is no UI. A fresh database therefore needs its first
+  user and that flag set by hand (or use the guest). Guests stay open to
+  everyone. Never add an anonymous answer that depends on whether an address
+  exists.
 - **Passwords are checked only in `credentials.ts`** (`checkSignIn`,
   `confirmPassword`), so no check bypasses the limits. Unknown addresses cost
   the same bcrypt time as known ones.
@@ -1271,7 +1278,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
 | `/passwort-vergessen` | Public: new password with a recovery code |
-| `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |
+| `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren; ein Konto-Link zeigt hier direkt die Registrierung |
 
 ## Stand & offene Punkte
 

@@ -1,4 +1,8 @@
-// Paths that login and register may lead to. Client-safe (no node:crypto).
+// Invite links and paths that login and register may lead to. Client-safe (no
+// node:crypto).
+
+/** How long an invite link stays valid. */
+export const INVITE_TTL_DAYS = 7;
 
 /** The token in a `next` path that leads to an invite, else null. */
 export function inviteTokenFromPath(value: unknown): string | null {

@@ -27,6 +27,8 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }),
 }));
 
+import { createAccountInvite, revokeAccountInvite } from "@/lib/account-invite-actions";
+import { loadAccountInvites } from "@/lib/account-invites";
 import { deleteAccount, loginAsGuest, register, updateEmail, updatePassword } from "@/lib/actions";
 import { checkSignIn, checkTicket } from "@/lib/credentials";
 import { createInviteToken, hashInviteToken, inviteExpiry } from "@/lib/invites";
@@ -178,6 +180,70 @@ describe("new accounts", () => {
     });
     await updateEmail({}, form({ email: "Mustermann@Example.invalid", password: PASSWORD }));
     expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).email).toBe("mustermann@example.invalid");
+  });
+});
+
+describe("links for an own account", () => {
+  const signUp = (token: string, email = "neu@example.invalid") =>
+    register(undefined, form({ name: "Neu", email, password: PASSWORD, next: `/einladung/${token}` }));
+
+  beforeEach(async () => {
+    await prisma.user.update({ where: { id: userId }, data: { canInvite: true } });
+  });
+
+  it("opens one account that belongs to no household of the inviter", async () => {
+    await prisma.household.create({ data: { name: "Zuhause", memberships: { create: { userId, role: "OWNER" } } } });
+    const token = (await createAccountInvite()).token!;
+    await signUp(token);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "neu@example.invalid" }, include: { memberships: true } });
+    expect(user).toMatchObject({ memberships: [], canInvite: false });
+    expect(await prisma.accountInvite.findFirst()).toMatchObject({ usedById: user.id, usedAt: expect.any(Date) });
+    expect(request.signIn).toHaveBeenCalledWith("credentials", expect.objectContaining({ redirectTo: "/dashboard" }));
+
+    expect(await signUp(token, "zwei@example.invalid")).toBe(INVITE_NEEDED);
+    expect(await prisma.user.count()).toBe(2);
+  });
+
+  it("lets only one of several simultaneous sign-ups through", async () => {
+    const token = (await createAccountInvite()).token!;
+    await Promise.all([1, 2, 3, 4].map((n) => signUp(token, `neu${n}@example.invalid`)));
+    expect(await prisma.user.count()).toBe(2);
+  });
+
+  it("keeps the link open when the address is taken", async () => {
+    const token = (await createAccountInvite()).token!;
+    expect(await signUp(token, EMAIL)).toBe("Diese E-Mail-Adresse ist bereits registriert.");
+    expect(await loadAccountInvites(userId)).toHaveLength(1);
+  });
+
+  it("closes a link that is revoked or expired, for known addresses too", async () => {
+    const token = (await createAccountInvite()).token!;
+    const [{ id }] = (await loadAccountInvites(userId))!;
+    await revokeAccountInvite(form({ inviteId: id }));
+    expect([await signUp(token), await signUp(token, EMAIL)]).toEqual([INVITE_NEEDED, INVITE_NEEDED]);
+
+    await prisma.accountInvite.updateMany({ data: { revokedAt: null, expiresAt: new Date(0) } });
+    expect([await signUp(token), await signUp(token, EMAIL)]).toEqual([INVITE_NEEDED, INVITE_NEEDED]);
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("is for the owner of the app only", async () => {
+    await createAccountInvite();
+    const [{ id }] = (await loadAccountInvites(userId))!;
+    const other = await prisma.user.create({ data: { email: "andere@example.invalid", passwordHash: "x" } });
+    request.userId = other.id;
+
+    expect(await loadAccountInvites(other.id)).toBeNull();
+    expect((await createAccountInvite()).token).toBeUndefined();
+    await revokeAccountInvite(form({ inviteId: id }));
+    expect(await loadAccountInvites(userId)).toHaveLength(1);
+    expect(await prisma.accountInvite.count()).toBe(1);
+  });
+
+  it("stops at ten open links", async () => {
+    for (let i = 0; i < 10; i++) expect(await createAccountInvite()).toHaveProperty("token");
+    expect(await createAccountInvite()).toHaveProperty("error");
   });
 });
 

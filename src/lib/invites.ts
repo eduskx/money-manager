@@ -9,8 +9,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
-/** How long an invite link stays valid. */
-export const INVITE_TTL_DAYS = 7;
+import { INVITE_TTL_DAYS } from "@/lib/invite-path";
+
 /** Open (unused, unexpired) invites per household, against link spam. */
 export const MAX_OPEN_INVITES = 10;
 /** Households one user can belong to. */

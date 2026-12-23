@@ -50,6 +50,7 @@ import {
 } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
+import { createInvitedUser, findOpenAccountInvite } from "@/lib/account-invites";
 import { keepLinkedBookings } from "@/lib/entry-delete";
 import { isFreeAmountPeriod } from "@/lib/free-amount";
 import { inviteTokenFromPath, safeNextPath } from "@/lib/invite-path";
@@ -103,8 +104,9 @@ export async function register(
   // Accounts exist by invitation only, and this check comes before the address
   // lookup: a stranger must not learn whether an address has an account.
   const token = inviteTokenFromPath(formData.get("next"));
-  const invite = token ? await loadInvitePreview(token) : null;
-  if (invite?.state !== "open") return INVITE_NEEDED;
+  if (!token) return INVITE_NEEDED;
+  const joinsHousehold = (await loadInvitePreview(token))?.state === "open";
+  if (!joinsHousehold && !(await findOpenAccountInvite(token))) return INVITE_NEEDED;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -112,13 +114,16 @@ export async function register(
   }
 
   const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
-  await prisma.user.create({ data: { name, email, passwordHash } });
+  const data = { name, email, passwordHash };
+  if (joinsHousehold) await prisma.user.create({ data });
+  else if (!(await createInvitedUser(token, data))) return INVITE_NEEDED;
 
-  // Direkt einloggen und zurück zur Einladung, um sie anzunehmen.
+  // Direkt einloggen. Wer in einen Haushalt eingeladen ist, geht zurück zur
+  // Einladung und nimmt sie an; ein Konto-Link ist hier schon verbraucht.
   await signIn("credentials", {
     email,
     password,
-    redirectTo: safeNextPath(formData.get("next")),
+    redirectTo: joinsHousehold ? safeNextPath(formData.get("next")) : "/dashboard",
   });
 }
 

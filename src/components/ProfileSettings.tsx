@@ -2,6 +2,7 @@
 
 import { useActionState, useState, type ReactNode } from "react";
 
+import { AccountInviteSheet } from "@/components/account/AccountInviteSheet";
 import { PasskeysSheet } from "@/components/account/PasskeysSheet";
 import { PasswordSheet } from "@/components/account/PasswordSheet";
 import { RecoveryCodesSheet } from "@/components/account/RecoveryCodesSheet";
@@ -13,10 +14,12 @@ import {
   IconNote,
   IconPasskey,
   IconUser,
+  IconUserPlus,
 } from "@/components/icons";
 import { tile } from "@/components/styles";
 import { Button, buttonClasses, cx, focusRing, Sheet, TextField } from "@/components/ui";
 import type { AccountSecurity } from "@/lib/account-security";
+import type { AccountInviteView } from "@/lib/account-invites";
 import {
   deleteAccount,
   logout,
@@ -26,7 +29,7 @@ import {
 } from "@/lib/actions";
 import { RECOVERY_CODE_COUNT } from "@/lib/recovery-code-format";
 
-type Open = "name" | "email" | "passkeys" | "codes" | "password" | "delete" | null;
+type Open = "name" | "email" | "passkeys" | "codes" | "password" | "invite" | "delete" | null;
 
 /**
  * Einstellungen > Konto as a list (Edu's pick A, 2026-12-23): one row per
@@ -36,12 +39,14 @@ export function ProfileSettings({
   name,
   email,
   security,
+  invites = null,
   guestExpiresAt = null,
   passwordChanged = false,
 }: {
   name: string;
   email: string;
   security: AccountSecurity | null;
+  invites?: AccountInviteView[] | null; // null = may not invite
   guestExpiresAt?: string | null; // schon formatiert – der Server kennt die Zeitzone
   passwordChanged?: boolean; // just changed, see PASSWORD_CHANGED_HREF
 }) {
@@ -102,6 +107,17 @@ export function ProfileSettings({
         </Group>
       )}
 
+      {invites && (
+        <Group title="Einladen">
+          <Row
+            icon={<IconUserPlus className="h-6 w-6" />}
+            label="Zu Monatsblick einladen"
+            value="Eigenes Konto per Link"
+            onOpen={() => setOpen("invite")}
+          />
+        </Group>
+      )}
+
       <form action={logout} className="mt-6">
         <Button type="submit" variant="outline" block>
           Abmelden
@@ -130,6 +146,7 @@ export function ProfileSettings({
           <PasskeysSheet open={open === "passkeys"} onClose={close} passkeys={security.passkeys} email={email} />
           <RecoveryCodesSheet open={open === "codes"} onClose={close} codesLeft={security.codesLeft} email={email} />
           <PasswordSheet open={open === "password"} onClose={close} hasPasskey={security.passkeys.length > 0} />
+          {invites && <AccountInviteSheet open={open === "invite"} onClose={close} invites={invites} />}
           <Sheet open={open === "delete"} onClose={close} title="Konto löschen">
             {open === "delete" && <DeleteForm />}
           </Sheet>

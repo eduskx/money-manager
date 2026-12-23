@@ -124,6 +124,16 @@ export function IconUser({ className = "h-4 w-4" }: IconProps) {
   );
 }
 
+export function IconUserPlus({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6M16 11h6" />
+    </svg>
+  );
+}
+
 // --- Tab-Bar-Icons aus dem Prototyp (Richtung C · Fokus), Strichstärke 2 ---
 
 export function IconHome({ className = "h-6 w-6" }: IconProps) {
