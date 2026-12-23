@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { signIn } from "@/auth";
 import { resetPassword } from "@/lib/credentials";
-import { safeNextPath } from "@/lib/invites";
+import { safeNextPath } from "@/lib/invite-path";
 import {
   CHECK_INPUT,
   PASSKEY_FAILED,

@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { auth } from "@/auth";
+import { findOpenAccountInvite } from "@/lib/account-invites";
 import { loadInvitePreview } from "@/lib/household";
 import { ROLE_INVITE } from "@/lib/household-roles";
+import { getSessionUser } from "@/lib/user";
+import { AuthCard } from "@/components/account/AuthCard";
+import { RegisterForm } from "@/components/account/RegisterForm";
 import { AcceptInviteForm } from "@/components/household/AcceptInviteForm";
 import { buttonClasses, Card } from "@/components/ui";
 
@@ -27,6 +31,10 @@ const STATE_TEXT = {
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const [session, invite] = await Promise.all([auth(), loadInvitePreview(token)]);
+  if (!invite) {
+    const accountInvite = await findOpenAccountInvite(token);
+    if (accountInvite) return <AccountInvite token={token} inviterName={accountInvite.inviterName} />;
+  }
   const next = encodeURIComponent(`/einladung/${token}`);
 
   return (
@@ -79,5 +87,31 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         )}
       </Card>
     </main>
+  );
+}
+
+/** A link for an own account: the form is right here. A guest may use it too. */
+async function AccountInvite({ token, inviterName }: { token: string; inviterName: string | null }) {
+  const user = await getSessionUser();
+  const hasAccount = !!user && !user.isGuest;
+  return (
+    <AuthCard
+      title={hasAccount ? "Du hast schon ein Konto" : "Konto erstellen"}
+      text={
+        hasAccount
+          ? "Diesen Link kannst du jemandem ohne Konto schicken."
+          : `${inviterName ?? "Jemand"} lädt dich zu Monatsblick ein.`
+      }
+    >
+      {!hasAccount && <RegisterForm next={`/einladung/${token}`} />}
+      <p className="mt-4 text-center text-sm">
+        <Link
+          href={hasAccount ? "/dashboard" : "/login"}
+          className="inline-flex min-h-11 items-center px-3 font-medium text-accent hover:underline"
+        >
+          {hasAccount ? "Zu Monatsblick" : "Ich habe schon ein Konto"}
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

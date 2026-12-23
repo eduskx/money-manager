@@ -9,8 +9,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
-/** How long an invite link stays valid. */
-export const INVITE_TTL_DAYS = 7;
+import { INVITE_TTL_DAYS } from "@/lib/invite-path";
+
 /** Open (unused, unexpired) invites per household, against link spam. */
 export const MAX_OPEN_INVITES = 10;
 /** Households one user can belong to. */
@@ -43,16 +43,4 @@ export function inviteState(
   if (invite.revokedAt) return "revoked";
   if (invite.expiresAt.getTime() <= now.getTime()) return "expired";
   return "open";
-}
-
-/**
- * Where login and register may send the user afterwards. Only our own invite
- * and dashboard paths: anything else ("//evil.example", "https://…") would
- * turn the login form into an open redirect.
- */
-export function safeNextPath(value: unknown): string {
-  if (typeof value !== "string") return "/dashboard";
-  if (/^\/einladung\/[A-Za-z0-9_-]{43}$/.test(value)) return value;
-  if (/^\/dashboard(\/[A-Za-z0-9_/-]*)?$/.test(value)) return value;
-  return "/dashboard";
 }

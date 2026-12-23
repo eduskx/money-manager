@@ -6,6 +6,8 @@ export const CHECK_INPUT = "Da stimmt etwas nicht. Prüf bitte deine Eingaben.";
 
 /** The rate limit stopped a password check or a new account. */
 export const TOO_MANY_ATTEMPTS = "Das waren zu viele Versuche. Warte kurz und probier es dann noch einmal.";
+/** Accounts exist by invitation only, and this link is no longer open. */
+export const INVITE_NEEDED = "Dieser Einladungslink gilt nicht mehr. Bitte um einen neuen.";
 /** How the credentials provider tells the login action what is wrong. */
 export const TOO_MANY_ATTEMPTS_CODE = "too_many_attempts";
 export const SECOND_FACTOR_CODE = "second_factor";
