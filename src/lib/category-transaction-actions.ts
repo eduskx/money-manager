@@ -21,6 +21,7 @@ import {
 import { loadCategoryLinkInfo, type CategoryLinkInfo } from "@/lib/category-links";
 import { MAX_ASSIGN_AT_ONCE, type BookingTarget, type PickerRow } from "@/lib/booking-picker";
 import { assignBookings, loadPickerRows, takeOutBooking } from "@/lib/booking-picker-db";
+import { copyBookingsToTemplate, loadTemplatePickerRows } from "@/lib/template-bookings";
 
 const Id = z.string().min(1).max(64);
 const Target = z.discriminatedUnion("kind", [
@@ -93,6 +94,24 @@ export async function assignBookingsTo(monthId: string, ids: string[], target: B
   const list = z.array(Id).min(1).max(MAX_ASSIGN_AT_ONCE).safeParse(ids);
   if (!hasRole(h.role, "EDITOR") || !Id.safeParse(monthId).success || !t.success || !list.success) return 0;
   const count = await assignBookings(h.id, monthId, list.data, t.data);
+  if (count > 0) revalidatePath("/dashboard", "layout");
+  return count;
+}
+
+/** The recent bookings "Neu" offers in the Monatsgrundlage. */
+export async function loadTemplateBookings(target: BookingTarget): Promise<PickerRow[] | null> {
+  const h = await household();
+  const t = Target.safeParse(target);
+  return t.success ? loadTemplatePickerRows(h.id, t.data) : null;
+}
+
+/** Copies name and amount of the chosen bookings into the Monatsgrundlage; the bookings stay. */
+export async function addTemplateEntriesFrom(ids: string[], target: BookingTarget): Promise<number> {
+  const h = await household();
+  const t = Target.safeParse(target);
+  const list = z.array(Id).min(1).max(MAX_ASSIGN_AT_ONCE).safeParse(ids);
+  if (!hasRole(h.role, "EDITOR") || !t.success || !list.success) return 0;
+  const count = await copyBookingsToTemplate(h.id, list.data, t.data);
   if (count > 0) revalidatePath("/dashboard", "layout");
   return count;
 }

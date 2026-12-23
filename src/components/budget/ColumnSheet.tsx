@@ -26,6 +26,7 @@ import { EntryList, NotDueList } from "./EntryList";
 import { SuggestionList } from "./SuggestionList";
 import { categoryIcon, columnStatus } from "./column-status";
 import { GroupHeading } from "./GroupHeading";
+import { TemplateAdd } from "./TemplateAdd";
 import { WeekBoxes } from "./WeekBoxes";
 
 const MONTH_NAME = new Intl.DateTimeFormat("de-DE", {
@@ -128,7 +129,11 @@ export function ColumnSheet({
           split={bookingsShown}
         />
       </div>
-      {!bookingsShown && <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />}
+      {!tracking ? (
+        <TemplateAdd monthId={monthId} target={{ kind: "column", columnId: column.id }} columnName={column.name} />
+      ) : (
+        !bookingsShown && <AddEntry monthId={monthId} section="EXPENSE" columnId={column.id} />
+      )}
       {column.notDue.length > 0 && (
         <div className="mt-5">
           <GroupHeading
@@ -160,6 +165,7 @@ export function ColumnSheet({
         <EditableHead
           id={column.id}
           name={column.name}
+          locked={column.fixed}
           rename={{ action: renameExpenseColumn, label: "Name der Kategorie" }}
           icon={{ value: column.emoji, fallback: fallbackIcon, action: setColumnEmoji }}
         />

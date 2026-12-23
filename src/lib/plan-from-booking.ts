@@ -371,7 +371,7 @@ export async function createInstallment(householdId: string, input: NewInstallme
 }
 
 /** Whether most of the merchant's other payments of the last year cost about the same. */
-async function isSteady(
+export async function isSteady(
   db: Tx,
   householdId: string,
   booking: { id: string; amount: Prisma.Decimal; bookingDate: Date },

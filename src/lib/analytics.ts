@@ -109,7 +109,7 @@ export type CategoryTrend = {
   key: string;
   name: string;
   emoji: string | null;
-  /** A Richtwert category (default icon ≈), else fixed amounts (🔒). */
+  /** A Richtwert category (default icon ≈), else fixed amounts (🏷️). */
   estimate: boolean;
   amount: number;
   average: number | null;
@@ -145,7 +145,7 @@ export type Overview = {
 export type CategoryDetail = {
   name: string;
   emoji: string | null;
-  /** A Richtwert category (default icon ≈), else fixed amounts (🔒). */
+  /** A Richtwert category (default icon ≈), else fixed amounts (🏷️). */
   isEstimate: boolean;
   periods: Period[];
   values: number[];

@@ -1,5 +1,8 @@
 // Category emojis. Client-safe.
 
+/** Standard emoji of the Fixkosten category. */
+export const FIXED_EMOJI = "🏠";
+
 /** The choices offered in the emoji sheet, roughly by how often budgets need them. */
 export const CATEGORY_EMOJIS = [
   "🔒", "🏠", "🛒", "🍕", "☕", "🚗", "⛽", "🚆", "📱", "💡",

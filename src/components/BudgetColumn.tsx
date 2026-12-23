@@ -1,9 +1,10 @@
-import type { Section } from "@prisma/client";
 import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import { AddEntry } from "@/components/AddEntry";
 import { EntryList } from "@/components/budget/EntryList";
+import { TemplateAdd } from "@/components/budget/TemplateAdd";
 import { ReserveAccountChip } from "@/components/budget/ReserveAccountChip";
+import type { LabeledSection } from "@/lib/section-labels";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 // Die Zeilen eines Abschnitts (Einnahmen oder Rücklagen) mit „Neuer Eintrag".
@@ -17,7 +18,7 @@ export function BudgetColumn({
   savingsAccounts = null,
   split = false,
 }: {
-  section: Section;
+  section: LabeledSection;
   entries: EntryView[];
   monthId: string;
   tracking?: EntryTracking;
@@ -45,7 +46,11 @@ export function BudgetColumn({
             : undefined
         }
       />
-      {!split && <AddEntry monthId={monthId} section={section} />}
+      {!tracking ? (
+        <TemplateAdd monthId={monthId} target={{ kind: "section", section }} />
+      ) : (
+        !split && <AddEntry monthId={monthId} section={section} />
+      )}
     </div>
   );
 }

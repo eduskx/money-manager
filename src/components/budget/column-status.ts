@@ -1,4 +1,5 @@
 import { formatEuro } from "@/lib/format";
+import { FIXED_EMOJI } from "@/lib/emoji";
 import { progress } from "@/lib/progress";
 
 export type ColumnStatus = {
@@ -107,12 +108,12 @@ export function columnStatus({
 
 /**
  * The sign of a category in its ring and on its bookings: its own emoji,
- * else a lock for the Fixkosten, "≈" for a Richtwert, a label for the rest.
+ * else a house for the Fixkosten (their lock sits beside the name), "≈" for a Richtwert, a label for the rest.
  */
 export function categoryIcon(column: {
   emoji: string | null;
   fixed: boolean;
   budgetLimit: number | null;
 }): string {
-  return column.emoji ?? (column.fixed ? "🔒" : column.budgetLimit !== null ? "≈" : "🏷️");
+  return column.emoji ?? (column.fixed ? FIXED_EMOJI : column.budgetLimit !== null ? "≈" : "🏷️");
 }

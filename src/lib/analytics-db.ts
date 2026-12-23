@@ -3,6 +3,7 @@
 import { Section } from "@prisma/client";
 
 import { categoryKey, HISTORY_MONTHS, HISTORY_WEEKS, type CategoryInfo, type SpendRow } from "@/lib/analytics";
+import { FIXED_EMOJI } from "@/lib/emoji";
 import { weekStart } from "@/lib/estimate";
 import { prisma } from "@/lib/prisma";
 import { loadMerchantNames } from "@/lib/merchant-names";
@@ -96,7 +97,7 @@ export async function loadPlanCategories(
     select: {
       columns: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { name: true, emoji: true, budgetLimit: true, estimateWeekly: true },
+        select: { name: true, emoji: true, fixed: true, budgetLimit: true, estimateWeekly: true },
       },
     },
   });
@@ -108,7 +109,7 @@ export async function loadPlanCategories(
     return [
       {
         name: c.name,
-        emoji: c.emoji,
+        emoji: c.emoji ?? (c.fixed ? FIXED_EMOJI : null),
         monthlyEstimate: c.budgetLimit === null ? null : Number(c.budgetLimit),
         weeklyEstimate: c.estimateWeekly === null ? null : Number(c.estimateWeekly),
       },

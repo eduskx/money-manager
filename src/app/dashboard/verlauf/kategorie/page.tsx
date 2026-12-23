@@ -56,7 +56,7 @@ export default async function VerlaufKategoriePage({
         title={
           <span className="flex items-center gap-3">
             <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface text-2xl">
-              {d.emoji ?? (d.isEstimate ? "≈" : "🔒")}
+              {d.emoji ?? (d.isEstimate ? "≈" : "🏷️")}
             </span>
             {d.name}
           </span>

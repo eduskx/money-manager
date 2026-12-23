@@ -8,6 +8,7 @@ import {
   MAX_ASSIGN_AT_ONCE,
   MONTH_OFFSETS,
   monthsLosing,
+  neighbourMonth,
   neighbourName,
   PICKER_GROUP_TITLE,
   placeLabel,
@@ -16,7 +17,13 @@ import {
   type PickerRow,
 } from "@/lib/booking-picker";
 import { bookingDay } from "@/lib/category-bookings";
-import { assignBookingsTo, loadAssignableBookings } from "@/lib/category-transaction-actions";
+import {
+  addTemplateEntriesFrom,
+  assignBookingsTo,
+  loadAssignableBookings,
+  loadTemplateBookings,
+} from "@/lib/category-transaction-actions";
+import { berlinToday } from "@/lib/entry-pill";
 import type { YearMonth } from "@/lib/entry-match";
 import { formatEuro } from "@/lib/format";
 import { IconCheck, IconSearch } from "@/components/icons";
@@ -38,8 +45,11 @@ const TYPED_HINT = {
 
 /**
  * "Neu" in a budget sheet (T3, Edu's pick A 2026-12-21): one place to add
- * something, either bookings from the list or a typed  Replaces the two
+ * something, either bookings from the list or a typed entry. Replaces the two
  * buttons "+ Eintrag" and "Umsatz zuweisen". Unmounts when it closes.
+ *
+ * Without a `month` it is the Monatsgrundlage (Edu, 2026-12-23): bookings of
+ * the last three months are copied as entries, not assigned.
  */
 export function AddSheet({
   monthId,
@@ -51,14 +61,15 @@ export function AddSheet({
   onAdded,
 }: {
   monthId: string;
-  month: YearMonth;
+  /** Null in the Monatsgrundlage. */
+  month: YearMonth | null;
   target: BookingTarget;
   /** "Lebensmittel", "Einnahmen". */
   hereName: string;
   /** False where typed entries don't count (Richtwert): only bookings then. */
   typedEntries: boolean;
   onClose: () => void;
-  onAdded: () => Promise<void>;
+  onAdded?: () => Promise<void>;
 }) {
   const [way, setWay] = useState<"booking" | "typed">("booking");
   /** The bookings to pick from, null while loading. */
@@ -66,7 +77,7 @@ export function AddSheet({
 
   useEffect(() => {
     let stale = false;
-    loadAssignableBookings(monthId, target).then((list) => {
+    (month ? loadAssignableBookings(monthId, target) : loadTemplateBookings(target)).then((list) => {
       if (!stale) setRows(list ?? []);
     });
     return () => {
@@ -76,16 +87,22 @@ export function AddSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Nothing to copy (no bank data yet): only typing is left.
+  const onlyTyped = month === null && rows?.length === 0;
+  const shown = onlyTyped ? "typed" : way;
+
   return (
     <Sheet open onClose={onClose} title={`Neu in ${hereName}`}>
-      {typedEntries && (
+      {typedEntries && !onlyTyped && (
         <SegmentedControl label="Was du hinzufügst" options={WAYS} value={way} onChange={setWay} />
       )}
       {/* Hidden, not unmounted: switching back keeps the selection. */}
-      <div hidden={way !== "booking"}>
+      <div hidden={shown !== "booking"}>
         <BookingPicker rows={rows} monthId={monthId} month={month} target={target} onClose={onClose} onAdded={onAdded} />
       </div>
-      {way === "typed" && <TypedEntry monthId={monthId} target={target} onClose={onClose} />}
+      {shown === "typed" && (
+        <TypedEntry monthId={monthId} target={target} inTemplate={month === null} onClose={onClose} />
+      )}
     </Sheet>
   );
 }
@@ -93,12 +110,13 @@ export function AddSheet({
 /**
  * Bookings of the month and its neighbours that are not here yet, the open
  * ones first. Tap one or more, then assign. By hand, so no rule is learned
- * (catching up on old months must not change new bookings).
+ * (catching up on old months must not change new bookings). In the
+ * Monatsgrundlage the picked ones become entries and stay where they are.
  */
 function BookingPicker({
   rows,
   monthId,
-  month,
+  month: sheetMonth,
   target,
   onClose,
   onAdded,
@@ -106,13 +124,17 @@ function BookingPicker({
   /** Null while loading. */
   rows: PickerRow[] | null;
   monthId: string;
-  month: YearMonth;
+  /** Null in the Monatsgrundlage. */
+  month: YearMonth | null;
   target: BookingTarget;
   onClose: () => void;
-  onAdded: () => Promise<void>;
+  onAdded?: () => Promise<void>;
 }) {
   const sections = useSectionLabels();
-  const [offset, setOffset] = useState<MonthOffset>(0);
+  const inTemplate = sheetMonth === null;
+  // The Monatsgrundlage offers the running month and the two before it.
+  const month = sheetMonth ?? lastMonth();
+  const [offset, setOffset] = useState<MonthOffset>(inTemplate ? 1 : 0);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, startTransition] = useTransition();
@@ -122,7 +144,7 @@ function BookingPicker({
   const found = useMemo(() => (rows ?? []).filter((r) => matchesPickerQuery(r, query)), [rows, query]);
   const groups = useMemo(() => groupPickerRows(found.filter((r) => r.monthOffset === offset)), [found, offset]);
   const elsewhere = query ? MONTH_OFFSETS.filter((o) => o !== offset && found.some((r) => r.monthOffset === o)) : [];
-  const losing = monthsLosing(rows ?? [], picked);
+  const losing = inTemplate ? [] : monthsLosing(rows ?? [], picked);
 
   const toggle = (id: string) =>
     setPicked((list) =>
@@ -131,13 +153,21 @@ function BookingPicker({
 
   function assign() {
     startTransition(async () => {
-      if ((await assignBookingsTo(monthId, picked, target)) > 0) await onAdded();
+      const added = inTemplate
+        ? await addTemplateEntriesFrom(picked, target)
+        : await assignBookingsTo(monthId, picked, target);
+      if (added > 0) await onAdded?.();
       onClose();
     });
   }
 
   return (
     <>
+      {inTemplate && (
+        <p className="mx-1 mt-3 text-callout text-muted">
+          Name und Betrag kommen in die Monatsgrundlage. Der Umsatz selbst bleibt, wo er ist.
+        </p>
+      )}
       <div role="group" aria-label="Monat der Umsätze" className="mt-3 flex flex-wrap gap-2">
         {MONTH_OFFSETS.map((o) => (
           <Chip key={o} selected={o === offset} onClick={() => setOffset(o)}>
@@ -170,7 +200,7 @@ function BookingPicker({
       ) : groups.length === 0 ? (
         <p className="mx-1 mt-5 text-callout text-muted">
           {!query
-            ? offset === 0
+            ? offset === 0 && !inTemplate
               ? `Keine weiteren Umsätze im ${nameOf(0)}.`
               : `Keine Umsätze im ${nameOf(offset)}.`
             : elsewhere.length > 0
@@ -180,11 +210,13 @@ function BookingPicker({
       ) : (
         groups.map((g) => (
           <div key={g.group}>
-            <h4 className="mx-1 mt-5 mb-1 flex justify-between text-micro font-bold tracking-[0.12em] text-muted uppercase">
-              <span>{offset !== 0 && g.group === "assigned" ? "Zugeordnet" : PICKER_GROUP_TITLE[g.group]}</span>
-              <span className="tabular-nums">{g.rows.length}</span>
-            </h4>
-            <ul>
+            {!inTemplate && (
+              <h4 className="mx-1 mt-5 mb-1 flex justify-between text-micro font-bold tracking-[0.12em] text-muted uppercase">
+                <span>{offset !== 0 && g.group === "assigned" ? "Zugeordnet" : PICKER_GROUP_TITLE[g.group]}</span>
+                <span className="tabular-nums">{g.rows.length}</span>
+              </h4>
+            )}
+            <ul className={inTemplate ? "mt-3" : undefined}>
               {g.rows.map((r) => (
                 <li key={r.id}>
                   <PickerItem
@@ -212,11 +244,23 @@ function BookingPicker({
           </p>
         )}
         <Button block disabled={picked.length === 0 || busy} onClick={assign}>
-          {picked.length > 1 ? `${picked.length} Umsätze zuweisen` : "Umsatz zuweisen"}
+          {inTemplate
+            ? picked.length > 1
+              ? `${picked.length} Einträge hinzufügen`
+              : "Eintrag hinzufügen"
+            : picked.length > 1
+              ? `${picked.length} Umsätze zuweisen`
+              : "Umsatz zuweisen"}
         </Button>
       </div>
     </>
   );
+}
+
+/** The month before the running one, so the three month chips end with today's. */
+function lastMonth(): YearMonth {
+  const [year, month] = berlinToday().split("-").map(Number);
+  return neighbourMonth(year, month, -1);
 }
 
 /** One booking of the picker with its tick circle. */
@@ -271,12 +315,17 @@ function PickerItem({
 function TypedEntry({
   monthId,
   target,
+  inTemplate,
   onClose,
 }: {
   monthId: string;
   target: BookingTarget;
+  inTemplate: boolean;
   onClose: () => void;
 }) {
+  const hint = inTemplate
+    ? "Steht dann in jedem neuen Monat."
+    : TYPED_HINT[target.kind === "column" ? "EXPENSE" : target.section];
   const { label, setLabel, amount, setAmount, labelRef, amountRef, ready, pending, save, onKeyDown } = useNewEntry({
     monthId,
     section: target.kind === "column" ? "EXPENSE" : target.section,
@@ -309,7 +358,7 @@ function TypedEntry({
       <TextField
         ref={amountRef}
         label="Betrag"
-        hint={`${TYPED_HINT[target.kind === "column" ? "EXPENSE" : target.section]} Rechnen geht auch: =60+30`}
+        hint={`${hint} Rechnen geht auch: =60+30`}
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
         onKeyDown={onKeyDown}
