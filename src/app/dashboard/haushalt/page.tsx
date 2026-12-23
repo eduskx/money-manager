@@ -5,7 +5,7 @@ import { removeMember, renameHousehold, revokeInvite } from "@/lib/household-act
 import { ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
 import { getSessionUser } from "@/lib/user";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { EditableName } from "@/components/EditableName";
+import { EditableHead } from "@/components/EditableHead";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { HouseholdDangerZone } from "@/components/household/HouseholdDangerZone";
 import { InviteSheet } from "@/components/household/InviteSheet";
@@ -41,12 +41,11 @@ export default async function HouseholdPage({
         <div className="mt-6 px-1">
           <h1 className="text-caption font-semibold text-muted">Haushalt</h1>
           {isOwner ? (
-            <EditableName
+            <EditableHead
               id={household.id}
               name={household.name}
-              action={renameHousehold}
-              ariaLabel="Name des Haushalts"
-              className="text-title text-ink"
+              rename={{ action: renameHousehold, label: "Name des Haushalts" }}
+              className="text-title"
             />
           ) : (
             <p className="text-title text-ink">{household.name}</p>

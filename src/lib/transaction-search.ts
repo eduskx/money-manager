@@ -20,6 +20,8 @@ import { NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { summarizeMerchant } from "@/lib/search-merchant";
 import { displayName, merchantKey, merchantNameKey, transactionTitle, type MerchantNames } from "@/lib/transaction-rules";
 import { toView, VIEW_SELECT, type TransactionView } from "@/lib/transactions";
+import type { SectionLabels } from "@/lib/section-labels";
+import { loadSectionLabels } from "@/lib/section-labels-db";
 
 /** Most rows one search shows; the summary says when there are more. */
 export const SEARCH_LIMIT = 200;
@@ -139,14 +141,14 @@ type GroupRow = Prisma.TransactionGetPayload<{ select: typeof VIEW_SELECT }> & {
 };
 
 /** Rows (newest first) grouped by the month they count for, with net sums (EUR, ignored left out). */
-function groupByMonth(rows: readonly GroupRow[], names: MerchantNames): { groups: SearchGroup[]; sum: number } {
+function groupByMonth(rows: readonly GroupRow[], names: MerchantNames, sections: SectionLabels): { groups: SearchGroup[]; sum: number } {
   const groups = new Map<string, SearchGroup & { cents: number }>();
   let sumCents = 0;
   for (const r of rows) {
     const { year, month } = countingMonth(r);
     const key = `${year}-${month}`;
     const group = groups.get(key) ?? { year, month, sum: 0, cents: 0, items: [] };
-    const view = toView(r, names);
+    const view = toView(r, names, sections);
     group.items.push(view);
     if (!view.ignored && view.currency === "EUR") {
       const cents = Math.round(view.amount * 100);
@@ -221,7 +223,7 @@ async function sumMatches(where: Prisma.TransactionWhereInput, category: string 
 
 /** Bookings matching the filters, newest first, grouped by the month they count for. */
 export async function searchTransactions(householdId: string, f: SearchFilters): Promise<SearchResult> {
-  const names = await loadMerchantNames(householdId);
+  const [names, sections] = await Promise.all([loadMerchantNames(householdId), loadSectionLabels(householdId)]);
   const where = filterWhere(householdId, f, names);
   const [rows, total, sums] = await Promise.all([
     prisma.transaction.findMany({
@@ -234,7 +236,7 @@ export async function searchTransactions(householdId: string, f: SearchFilters):
     sumMatches(where, f.category),
   ]);
 
-  const groups = groupByMonth(rows, names).groups.map((g) => ({
+  const groups = groupByMonth(rows, names, sections).groups.map((g) => ({
     ...g,
     sum: (sums.byMonth.get(`${g.year}-${g.month}`) ?? 0) / 100,
   }));
@@ -290,7 +292,7 @@ export type MerchantBookings = SearchResult & { merchant: SearchMerchant };
  * household has no booking of this merchant.
  */
 export async function loadMerchantBookings(householdId: string, key: string): Promise<MerchantBookings | null> {
-  const names = await loadMerchantNames(householdId);
+  const [names, sections] = await Promise.all([loadMerchantNames(householdId), loadSectionLabels(householdId)]);
   // The key's words narrow it down in the DB; the exact key decides in JS.
   const candidates = await prisma.transaction.findMany({
     where: { householdId, ...LISTED, AND: [NOT_OWN_ACCOUNT, merchantKeyWhere(key)] },
@@ -300,7 +302,7 @@ export async function loadMerchantBookings(householdId: string, key: string): Pr
   const own = candidates.filter((r) => merchantNameKey(r.counterparty, r.purpose) === key);
   if (own.length === 0) return null;
   const rows = own.slice(0, SEARCH_LIMIT);
-  const { groups, sum } = groupByMonth(rows, names);
+  const { groups, sum } = groupByMonth(rows, names, sections);
   const merchant = await searchMerchant(householdId, rows, names, own.length, 1);
   if (!merchant) return null;
   return { groups, total: own.length, sum, merchant };

@@ -8,6 +8,8 @@ import { loadMerchantNames } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
 import { merchantNameKey } from "@/lib/transaction-rules";
 import type { Movement } from "@/lib/savings-movements";
+import type { SectionLabels } from "@/lib/section-labels";
+import { loadSectionLabels } from "@/lib/section-labels-db";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,10 +30,8 @@ export function transferLabel(incoming: boolean, otherAccount: string, purpose: 
 }
 
 /** What the budget side of a transfer counted as. */
-export function budgetNote(section: Section | null): string | null {
-  if (section === Section.RUECKLAGE) return "Rücklage im Budget";
-  if (section === Section.INCOME) return "Einnahme im Budget";
-  return null;
+export function budgetNote(section: Section | null, sections: SectionLabels): string | null {
+  return section === null || section === Section.EXPENSE ? null : `${sections[section].one} im Budget`;
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -49,7 +49,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
   if (linked.length === 0) return null;
   const ibans = linked.map((l) => l.iban!);
 
-  const [rows, budgetAccounts, names] = await Promise.all([
+  const [rows, budgetAccounts, names, sections] = await Promise.all([
     prisma.transaction.findMany({
       where: { householdId, account: { in: ibans }, autoReason: AutoReason.OWN_ACCOUNT },
       select: { id: true, bookingDate: true, amount: true, counterparty: true, counterpartyIban: true, purpose: true, createdAt: true },
@@ -60,6 +60,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
       select: { iban: true, name: true },
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
   const budgetName = new Map(budgetAccounts.map((b) => [b.iban!, b.name ?? "Girokonto"]));
   // The budget legs of these transfers, to say what they counted as.
@@ -91,7 +92,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
       createdAt: r.createdAt,
       fromBudget: false,
       fromBank: true,
-      note: leg && !leg.ignored ? budgetNote(leg.section) : null,
+      note: leg && !leg.ignored ? budgetNote(leg.section, sections) : null,
       locked: true,
     };
   });

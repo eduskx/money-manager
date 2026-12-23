@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import {
-  KIND_LABEL,
+  kindLabel,
   kindOf,
   placeInMonth,
   repeatText,
@@ -18,6 +18,7 @@ import { renameTransaction, takeOutTransaction } from "@/lib/category-transactio
 import { merchantHref } from "@/lib/merchant-links";
 import { assignTransaction } from "@/lib/transaction-actions";
 import type { ManualChoice } from "@/lib/transactions";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 import { categoryIcon } from "@/components/budget/column-status";
 import { IconChevronLeft } from "@/components/icons";
 import { Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
@@ -192,6 +193,7 @@ export function BookingSheet({
     });
   }
 
+  const sections = useSectionLabels();
   const merchant = detail?.merchant ?? head.title;
   const title = detail?.customTitle ?? merchant;
   const date = detail?.date ?? head.date;
@@ -242,7 +244,7 @@ export function BookingSheet({
           {(["EXPENSE", "INCOME", "RUECKLAGE"] as const).map((k) => (
             <OptionRow
               key={k}
-              label={KIND_LABEL[k]}
+              label={kindLabel(k, sections)}
               selected={kind === k}
               more={k === "EXPENSE"}
               busy={busy}
@@ -301,7 +303,7 @@ export function BookingSheet({
       ) : (
         <>
           <Group>
-            <SettingRow label="Art" value={kind ? KIND_LABEL[kind] : "wählen"} busy={busy} onClick={() => go("kind")} />
+            <SettingRow label="Art" value={kind ? kindLabel(kind, sections) : "wählen"} busy={busy} onClick={() => go("kind")} />
             {(kind === "EXPENSE" || kind === null) && (
               <SettingRow
                 label="Kategorie"

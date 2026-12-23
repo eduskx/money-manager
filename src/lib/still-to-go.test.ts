@@ -25,7 +25,7 @@ const fixed = (entries: StillToGoColumn["entries"], actual: number): StillToGoCo
 
 const input = (columns: StillToGoColumn[], reserves: Partial<StillToGoInput["reserves"]> = {}): StillToGoInput => ({
   columns,
-  reserves: { icon: "🐷", plan: 0, actual: 0, entries: [], ...reserves },
+  reserves: { name: "Rücklagen", icon: "🐷", plan: 0, actual: 0, entries: [], ...reserves },
   month: { year: 2026, month: 12 },
   today: new Date("2026-12-23T00:00:00Z"),
 });

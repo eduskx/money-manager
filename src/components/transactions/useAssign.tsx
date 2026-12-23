@@ -11,6 +11,7 @@ import { BookingSheet, type BookingHead } from "./BookingSheet";
 import { SplitSheet, type SplitSheetTarget } from "./SplitSheet";
 import { ASSIGN_FAILED, choiceLabel } from "./labels";
 import { FAILED } from "@/lib/messages";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
 export type AssignTarget = BookingHead & {
   /** Assigned already; false = still in "Zu prüfen". */
@@ -27,6 +28,7 @@ export type AssignTarget = BookingHead & {
  * sheet of a booking. `onChanged` reloads lists the page itself doesn't.
  */
 export function useAssign(onChanged?: () => unknown) {
+  const sections = useSectionLabels();
   const router = useRouter();
   const toast = useToast();
   const { show } = toast;
@@ -70,7 +72,7 @@ export function useAssign(onChanged?: () => unknown) {
           return;
         }
         setSheet(null);
-        const label = choiceLabel(choice, columns);
+        const label = choiceLabel(choice, columns, sections);
         const more = result.alsoAssigned > 0 ? ` · ${result.alsoAssigned} weitere automatisch` : "";
         show({
           text: `${label}${more}`,
@@ -79,7 +81,7 @@ export function useAssign(onChanged?: () => unknown) {
         router.refresh();
       });
     },
-    [router, show, undo],
+    [router, show, undo, sections],
   );
 
   const changed = () => {

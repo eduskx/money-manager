@@ -6,7 +6,7 @@ import { deleteCustomBlock, renameTagesgeldBlock } from "@/lib/actions";
 import { formatEuro } from "@/lib/format";
 import type { TagesgeldEntryView } from "@/lib/tagesgeld";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { EditableName } from "@/components/EditableName";
+import { EditableHead } from "@/components/EditableHead";
 import { TagesgeldAddEntry } from "@/components/TagesgeldAddEntry";
 import { TagesgeldEntryRow } from "@/components/TagesgeldEntryRow";
 import { TileTrigger } from "@/components/budget/TileTrigger";
@@ -20,7 +20,7 @@ function postenText(count: number) {
 /**
  * One block of a savings account as a tile (sum + count), like the expense
  * columns in Budget. A tap opens a sheet with the entries, edited inline:
- * values directly, the name of an own block by tapping it.
+ * values directly, the name of an own block with "Bearbeiten".
  *
  * `year` is set for Einnahmen/Ausgaben: they are kept per year, new entries
  * go into the shown year. `custom` blocks can be renamed and deleted and do
@@ -59,13 +59,11 @@ export function SavingsBlockTile({
 
       <Sheet open={open} onClose={() => setOpen(false)} title={heading} hideTitle={custom}>
         {custom && (
-          <div className="mx-1 mb-2 flex min-w-0 items-center gap-1">
-            <EditableName
+          <div className="mx-1 mb-2">
+            <EditableHead
               id={blockId}
               name={title}
-              action={renameTagesgeldBlock}
-              ariaLabel="Name des Blocks"
-              className="text-xl font-extrabold text-ink"
+              rename={{ action: renameTagesgeldBlock, label: "Name" }}
             />
           </div>
         )}

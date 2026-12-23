@@ -18,6 +18,7 @@ import {
   type MonthOffset,
   type PickerRow,
 } from "@/lib/booking-picker";
+import { loadSectionLabels } from "@/lib/section-labels-db";
 
 const DAY = 86_400_000;
 
@@ -76,7 +77,7 @@ export async function loadPickerRows(
     column: { select: { name: true } },
   } satisfies Prisma.TransactionSelect;
 
-  const [placed, open, names] = await Promise.all([
+  const [placed, open, names, sections] = await Promise.all([
     prisma.transaction.findMany({
       where: {
         householdId,
@@ -98,6 +99,7 @@ export async function loadPickerRows(
       select,
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
 
   const counting = await loadCountingMonth(
@@ -119,7 +121,7 @@ export async function loadPickerRows(
       date: t.bookingDate.toISOString().slice(0, 10),
       amount: Number(t.amount),
       group: t.ignored ? "ignored" : complete ? "assigned" : "inbox",
-      place: complete ? placeLabel(t.section, t.column?.name ?? null) : null,
+      place: complete ? placeLabel(t.section, t.column?.name ?? null, sections) : null,
       monthOffset,
     });
   };

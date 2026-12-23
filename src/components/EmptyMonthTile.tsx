@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createMonthPlan } from "@/lib/actions";
 import { formatEuroWhole } from "@/lib/format";
 import { loadMonthPreview } from "@/lib/month";
+import type { SectionLabels } from "@/lib/section-labels";
 import { categoryIcon } from "@/components/budget/column-status";
 import { buttonClasses, cx } from "@/components/ui";
 
@@ -20,11 +21,13 @@ const minus = (amount: number) => formatEuroWhole(-amount || 0).replace("-", "�
  */
 export async function EmptyMonthTile({
   householdId,
+  labels,
   year,
   month,
   fillsOn,
 }: {
   householdId: string;
+  labels: SectionLabels;
   year: number;
   month: number;
   /** Day (YYYY-MM-DD) the app fills this month by itself, null = it won't. */
@@ -72,11 +75,11 @@ export async function EmptyMonthTile({
       {fillsOn && copiedFrom && <p className="text-callout text-muted">{source}</p>}
 
       <dl className="mt-3.5 text-body tabular-nums">
-        <Row label="Einnahmen" value={formatEuroWhole(totals.income).replace("-", "−")} />
+        <Row icon={labels.INCOME.ownEmoji ? labels.INCOME.emoji : undefined} label={labels.INCOME.name} value={formatEuroWhole(totals.income).replace("-", "−")} />
         {columns.map((c, i) => (
           <Row key={i} icon={categoryIcon(c)} label={c.name} value={minus(c.plan)} />
         ))}
-        {totals.ruecklagen !== 0 && <Row icon="🐷" label="Rücklagen" value={minus(totals.ruecklagen)} />}
+        {totals.ruecklagen !== 0 && <Row icon={labels.RUECKLAGE.emoji} label={labels.RUECKLAGE.name} value={minus(totals.ruecklagen)} />}
         <Row strong label="Bleibt" value={formatEuroWhole(totals.restbetrag).replace("-", "−")} />
       </dl>
 

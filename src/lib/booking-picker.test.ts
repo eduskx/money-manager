@@ -9,6 +9,7 @@ import {
   placeLabel,
   type PickerRow,
 } from "@/lib/booking-picker";
+import { STANDARD_SECTION_LABELS } from "./section-labels";
 
 const row = (p: Partial<PickerRow>): PickerRow => ({
   id: "x",
@@ -23,10 +24,10 @@ const row = (p: Partial<PickerRow>): PickerRow => ({
 
 describe("placeLabel", () => {
   it("names sections and categories", () => {
-    expect(placeLabel("INCOME", null)).toBe("Einnahme");
-    expect(placeLabel("RUECKLAGE", null)).toBe("Rücklage");
-    expect(placeLabel("EXPENSE", "Fixkosten")).toBe("Fixkosten");
-    expect(placeLabel(null, null)).toBeNull();
+    expect(placeLabel("INCOME", null, STANDARD_SECTION_LABELS)).toBe("Einnahme");
+    expect(placeLabel("RUECKLAGE", null, STANDARD_SECTION_LABELS)).toBe("Rücklage");
+    expect(placeLabel("EXPENSE", "Fixkosten", STANDARD_SECTION_LABELS)).toBe("Fixkosten");
+    expect(placeLabel(null, null, STANDARD_SECTION_LABELS)).toBeNull();
   });
 });
 

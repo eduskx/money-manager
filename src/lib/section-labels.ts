@@ -49,6 +49,13 @@ export function sectionLabels(fields: SectionLabelFields): SectionLabels {
   };
 }
 
+export const STANDARD_SECTION_LABELS = sectionLabels({
+  incomeName: null,
+  incomeEmoji: null,
+  reserveName: null,
+  reserveEmoji: null,
+});
+
 /** What a typed name is stored as: the standard name (or nothing) resets it. */
 export function sectionNameToStore(section: LabeledSection, raw: string): string | null {
   const name = raw.trim().replace(/\s+/g, " ").slice(0, MAX_SECTION_NAME).trim();

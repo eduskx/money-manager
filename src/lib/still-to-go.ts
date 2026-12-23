@@ -50,7 +50,7 @@ export type StillToGo = { total: number; groups: StillToGoGroup[] };
 
 export type StillToGoInput = {
   columns: readonly StillToGoColumn[];
-  reserves: { icon: string; plan: number; actual: number; entries: readonly OpenEntry[] };
+  reserves: { name: string; icon: string; plan: number; actual: number; entries: readonly OpenEntry[] };
   month: YearMonth;
   /** Local calendar date in its UTC fields, like `entryStatus`. */
   today: Date;
@@ -160,7 +160,7 @@ export function stillToGo(input: StillToGoInput): StillToGo {
   const part = openEntries(
     {
       id: "ruecklagen",
-      name: "Rücklagen",
+      name: reserves.name,
       icon: reserves.icon,
       entries: reserves.entries,
       reserve: true,

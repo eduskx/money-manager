@@ -11,6 +11,7 @@ import { Button, Card, cx, focusRing } from "@/components/ui";
 
 import { choiceLabel, formatDay, formatMonth, formatSigned, SOURCE_LABEL } from "./labels";
 import { useAssign } from "./useAssign";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
 /**
  * The inbox ("zu prüfen", prototype C): one card per transaction with the
@@ -134,6 +135,7 @@ function InboxCard({
   onAssign: (choice: NonNullable<InboxItem["suggestion"]>) => void;
   onMore: () => void;
 }) {
+  const sections = useSectionLabels();
   const monthMissing = item.columns === null && item.amount < 0;
   const { suggestion, alternative } = item;
   return (
@@ -184,12 +186,12 @@ function InboxCard({
           <div className="mt-3 flex gap-2">
             {suggestion && (
               <Button className="min-w-0 flex-1" size="sm" disabled={busy} onClick={() => onAssign(suggestion)}>
-                <span className="truncate">{choiceLabel(suggestion, item.columns)}</span>
+                <span className="truncate">{choiceLabel(suggestion, item.columns, sections)}</span>
               </Button>
             )}
             {alternative && (
               <Button variant="secondary" size="sm" className="min-w-0 flex-1" disabled={busy} onClick={() => onAssign(alternative)}>
-                <span className="truncate">{choiceLabel(alternative, item.columns)}</span>
+                <span className="truncate">{choiceLabel(alternative, item.columns, sections)}</span>
               </Button>
             )}
             <button

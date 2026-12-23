@@ -2,6 +2,8 @@
 // the month, to pull into this category, Einnahmen or Rücklagen by hand.
 // Client-safe: no Prisma.
 
+import type { SectionLabels } from "@/lib/section-labels";
+
 /** Where a sheet's bookings live: a category of the month, or a section. */
 export type BookingTarget =
   | { kind: "column"; columnId: string }
@@ -46,11 +48,10 @@ const ORDER: PickerGroup[] = ["inbox", "assigned", "ignored"];
 export function placeLabel(
   section: "INCOME" | "EXPENSE" | "RUECKLAGE" | null,
   columnName: string | null,
+  sections: SectionLabels,
 ): string | null {
-  if (section === "INCOME") return "Einnahme";
-  if (section === "RUECKLAGE") return "Rücklage";
   if (section === "EXPENSE") return columnName;
-  return null;
+  return section && sections[section].one;
 }
 
 /** True when a booking already sits exactly where the sheet would put it. */

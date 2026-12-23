@@ -23,6 +23,7 @@ import { IconCheck, IconSearch } from "@/components/icons";
 import { useNewEntry } from "@/components/useNewEntry";
 import { sheetFooter } from "@/components/styles";
 import { Button, Chip, SegmentedControl, Sheet, Skeleton, TextField, cx, focusRing } from "@/components/ui";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
 const WAYS = [
   { value: "booking", label: "Aus Umsätzen" },
@@ -110,6 +111,7 @@ function BookingPicker({
   onClose: () => void;
   onAdded: () => Promise<void>;
 }) {
+  const sections = useSectionLabels();
   const [offset, setOffset] = useState<MonthOffset>(0);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -190,7 +192,7 @@ function BookingPicker({
                     on={picked.includes(r.id)}
                     // A November income in December's Einnahmen: the month is what differs.
                     place={
-                      target.kind === "section" && r.place === placeLabel(target.section, null)
+                      target.kind === "section" && r.place === placeLabel(target.section, null, sections)
                         ? `zählt für ${nameOf(r.monthOffset)}`
                         : r.place
                     }

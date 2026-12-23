@@ -5,7 +5,7 @@ import { useState } from "react";
 import { deleteSavingsAccount, renameSavingsAccount } from "@/lib/actions";
 import type { SavingsAccountType } from "@/lib/savings-types";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { EditableName } from "@/components/EditableName";
+import { EditableHead } from "@/components/EditableHead";
 import { IconGear, IconTrash } from "@/components/icons";
 import { cx, focusRing, Sheet } from "@/components/ui";
 
@@ -48,13 +48,12 @@ export function AccountSettingsButton({
         <div className="mt-2 space-y-5">
           <div>
             <p className="mx-1 text-caption font-semibold text-muted">Name</p>
-            <div className="mt-0.5 flex min-w-0 px-1">
-              <EditableName
+            <div className="mt-0.5 px-1">
+              <EditableHead
                 id={accountId}
                 name={name}
-                action={renameSavingsAccount}
-                ariaLabel="Name des Kontos"
-                className="text-body font-bold text-ink"
+                rename={{ action: renameSavingsAccount, label: "Name des Kontos" }}
+                className="text-body font-bold"
               />
             </div>
           </div>

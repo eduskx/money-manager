@@ -13,6 +13,7 @@ import { rememberDeletedRule } from "./rule-undo";
 import { countLabel, targetLabel } from "./rule-labels";
 import { RuleSheet } from "./RuleList";
 import { FAILED } from "@/lib/messages";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
 /**
  * Top of a rule's page: where the merchant's transactions land. Editors tap
@@ -29,6 +30,7 @@ export function RuleTargetCard({
   readOnly?: boolean;
 }) {
   const router = useRouter();
+  const sections = useSectionLabels();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const toast = useToast();
@@ -41,7 +43,7 @@ export function RuleTargetCard({
         toast.show({ text: FAILED });
         return;
       }
-      const where = targetLabel(target as RuleTarget);
+      const where = targetLabel(target as RuleTarget, sections);
       toast.show({ text: res.moved > 0 ? `→ ${where}, ${countLabel(res.moved)} verschoben` : `→ ${where}` });
     });
   }
@@ -63,7 +65,7 @@ export function RuleTargetCard({
     <>
       <span className="min-w-0 flex-1">
         <span className="block text-caption text-muted">Landet in</span>
-        <span className="block truncate text-body font-semibold">{targetLabel(rule.target)}</span>
+        <span className="block truncate text-body font-semibold">{targetLabel(rule.target, sections)}</span>
         {rule.columnMissing && (
           <span className="mt-0.5 block text-caption text-warning">Kategorie fehlt im aktuellen Monat</span>
         )}

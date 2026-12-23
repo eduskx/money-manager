@@ -16,8 +16,16 @@ const SEGMENT_CLASS = {
  * left. In a real month it is the same number as the Start hero; the
  * template shows the plan.
  */
-export function SaldoSummary({ summary }: { summary: BudgetSummary }) {
-  const { saldo, planOnly, over, split, account } = summary;
+export function SaldoSummary({
+  summary,
+  reserveName,
+}: {
+  summary: BudgetSummary;
+  /** What the household calls its Rücklagen. */
+  reserveName: string;
+}) {
+  const { saldo, planOnly, over, account } = summary;
+  const split = summary.split.map((s) => (s.key === "ruecklagen" ? { ...s, label: reserveName } : s));
   const spoken = split
     .map((s) => `${s.label} ${formatEuro(s.amount)}`)
     .join(", ");

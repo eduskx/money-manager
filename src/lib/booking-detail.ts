@@ -5,6 +5,7 @@ import type { TransactionSource } from "@prisma/client";
 
 import { firstInstallment, isInstallment, type Installment } from "@/lib/installments";
 import { isMonthly, isRepeatMonths, REPEAT_LABEL, type Recurrence, type RepeatMonths } from "@/lib/recurrence";
+import type { SectionLabels } from "@/lib/section-labels";
 import { similarAmount } from "@/lib/subscriptions";
 import { installmentInText } from "@/lib/plan-suggestions";
 import type { ManualChoice } from "@/lib/transactions";
@@ -77,12 +78,10 @@ export type RateHint = {
 
 export type BookingKind = "EXPENSE" | "INCOME" | "RUECKLAGE" | "IGNORE";
 
-export const KIND_LABEL: Record<BookingKind, string> = {
-  EXPENSE: "Ausgabe",
-  INCOME: "Einnahme",
-  RUECKLAGE: "Rücklage",
-  IGNORE: "Ignoriert",
-};
+export function kindLabel(kind: BookingKind, sections: SectionLabels): string {
+  if (kind === "EXPENSE") return "Ausgabe";
+  return kind === "IGNORE" ? "Ignoriert" : sections[kind].one;
+}
 
 export function kindOf(place: ManualChoice | null): BookingKind | null {
   if (!place) return null;
