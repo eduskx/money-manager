@@ -30,7 +30,9 @@ benennbare **Ausgaben-Spalten** und ein **Saldo** („was bleibt"), dazu eine
   ohne die Variable bricht der Lauf ab). Vorher wendet `prisma migrate
   deploy` alle Migrationen an, die Tests leeren die Tabellen. Server-Actions
   laufen unverändert, nur `@/auth` und die Next-Helfer sind gemockt.
-  `household.db.test.ts` beweist die Haushalts-Autorisierung. Lokal z. B.
+  `household.db.test.ts` beweist die Haushalts-Autorisierung,
+  `action-access.db.test.ts` calls the newer actions with foreign ids (a new
+  action that takes an id gets a line there). Lokal z. B.
   `TEST_DATABASE_URL=postgresql://postgres@localhost:5432/mmtest npm run test:db`.
 - **Tests:** Vitest, Dateien `src/**/*.test.ts` neben dem Code. Abgedeckt sind
   die reine Logik: Formel-Parser (`calc.test.ts`) und Übertrags-Kette
