@@ -20,6 +20,7 @@ import type { HouseholdRole, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import type { SectionLabelFields } from "@/lib/section-labels";
+import { householdDisplayName, PERSONAL_NAME, personalHouseholdId } from "@/lib/household-names";
 import { hasRole, pickSuccessor, rolesAtLeast } from "@/lib/household-roles";
 import {
   hashInviteToken,
@@ -54,6 +55,7 @@ export type HouseholdAccess = SectionLabelFields & {
   /** Own emoji of the Raten row, null = the standard one. */
   installmentEmoji: string | null;
   id: string;
+  /** As stored. On screen use householdDisplayName (household-names.ts). */
   name: string;
   carryOver: boolean;
   /** Months up to this one (yyyymm) are not filled automatically, see month-autofill.ts. */
@@ -81,13 +83,6 @@ export async function requireMembership(
   return { ...membership.household, role: membership.role };
 }
 
-// Feste IDs für den persönlichen Haushalt – dieselben, die die Migration
-// vergeben hat. Dadurch ist das Anlegen idempotent: Zwei gleichzeitige
-// Anfragen erzeugen keinen zweiten Haushalt, sondern treffen denselben.
-export function personalHouseholdId(userId: string): string {
-  return `hh_${userId}`;
-}
-
 /** Legt den persönlichen Haushalt an, falls es ihn noch nicht gibt. */
 export async function ensurePersonalHousehold(
   userId: string,
@@ -98,7 +93,7 @@ export async function ensurePersonalHousehold(
   // dann schreiben) – zwei gleichzeitige Anfragen liefen in einen
   // Unique-Fehler. Der DB-Test „a brand-new user" hat genau das gezeigt.
   await prisma.household.createMany({
-    data: [{ id, name: "Persönlich" }],
+    data: [{ id, name: PERSONAL_NAME }],
     skipDuplicates: true,
   });
   await prisma.membership.createMany({
@@ -148,6 +143,7 @@ export const getActiveHousehold = cache(
 
 export type HouseholdSummary = {
   id: string;
+  /** What this user sees, see householdDisplayName. */
   name: string;
   role: HouseholdRole;
   /** Initials of the members, oldest first, at most three (avatar stack). */
@@ -168,7 +164,7 @@ export async function listHouseholds(userId: string): Promise<HouseholdSummary[]
           name: true,
           memberships: {
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-            select: { user: { select: { name: true, email: true } } },
+            select: { userId: true, role: true, user: { select: { name: true, email: true } } },
           },
         },
       },
@@ -176,7 +172,11 @@ export async function listHouseholds(userId: string): Promise<HouseholdSummary[]
   });
   return memberships.map(({ role, household }) => ({
     id: household.id,
-    name: household.name,
+    name: householdDisplayName(
+      household,
+      household.memberships.map((m) => ({ userId: m.userId, name: m.user.name, role: m.role })),
+      userId,
+    ),
     role,
     initials: household.memberships
       .slice(0, 3)
@@ -321,13 +321,26 @@ export async function loadInvitePreview(token: string): Promise<InvitePreview | 
       acceptedAt: true,
       revokedAt: true,
       expiresAt: true,
-      household: { select: { name: true } },
+      household: {
+        select: {
+          id: true,
+          name: true,
+          memberships: {
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: { userId: true, role: true, user: { select: { name: true } } },
+          },
+        },
+      },
       createdBy: { select: { name: true } },
     },
   });
   if (!invite) return null;
   return {
-    householdName: invite.household.name,
+    householdName: householdDisplayName(
+      invite.household,
+      invite.household.memberships.map((m) => ({ userId: m.userId, name: m.user.name, role: m.role })),
+      null,
+    ),
     inviterName: invite.createdBy?.name?.trim() || null,
     role: invite.role,
     state: inviteState(invite),

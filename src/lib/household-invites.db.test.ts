@@ -40,7 +40,8 @@ import {
   revokeInvite,
   switchHousehold,
 } from "@/lib/household-actions";
-import { getActiveHousehold, listHouseholds } from "@/lib/household";
+import { getActiveHousehold, listHouseholds, loadInvitePreview } from "@/lib/household";
+import { personalHouseholdId } from "@/lib/household-names";
 import { hashInviteToken } from "@/lib/invites";
 import { form, resetDatabase } from "@/test/db";
 
@@ -57,8 +58,8 @@ async function createUser(name: string, opts: { isGuest?: boolean } = {}) {
   });
 }
 
-async function createHouseholdWith(name: string, members: [string, HouseholdRole][]) {
-  const household = await prisma.household.create({ data: { name } });
+async function createHouseholdWith(name: string, members: [string, HouseholdRole][], id?: string) {
+  const household = await prisma.household.create({ data: { id, name } });
   // One by one, so createdAt orders the members as listed.
   for (const [userId, role] of members) {
     await prisma.membership.create({ data: { userId, role, householdId: household.id } });
@@ -115,8 +116,8 @@ beforeEach(async () => {
   vera = await createUser("vera");
   lena = await createUser("lena");
 
-  annaHome = await createHouseholdWith("Persönlich", [[anna.id, "OWNER"]]);
-  lenaHome = await createHouseholdWith("Persönlich", [[lena.id, "OWNER"]]);
+  annaHome = await createHouseholdWith("Persönlich", [[anna.id, "OWNER"]], personalHouseholdId(anna.id));
+  lenaHome = await createHouseholdWith("Persönlich", [[lena.id, "OWNER"]], personalHouseholdId(lena.id));
   shared = await createHouseholdWith("Wir zwei", [
     [anna.id, "OWNER"],
     [ben.id, "EDITOR"],
@@ -283,6 +284,21 @@ describe("switching", () => {
     const list = await listHouseholds(anna.id);
     expect(list.map((h) => h.name)).toEqual(["Persönlich", "Wir zwei"]);
     expect(list[1]).toMatchObject({ role: "OWNER", memberCount: 3, initials: ["A", "B", "V"] });
+  });
+
+  it("an invited person sees whose household it is, not a second Persönlich", async () => {
+    actAs(anna.id);
+    const token = await invite(annaHome.id);
+    expect((await loadInvitePreview(token))?.householdName).toBe("Haushalt von anna");
+
+    await prisma.membership.create({
+      data: { userId: lena.id, householdId: annaHome.id, role: "EDITOR" },
+    });
+    expect((await listHouseholds(lena.id)).map((h) => h.name)).toEqual([
+      "Persönlich",
+      "Haushalt von anna",
+    ]);
+    expect((await listHouseholds(anna.id))[0].name).toBe("Persönlich");
   });
 
   it("creating a household makes the creator owner and switches to it", async () => {

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getActiveHousehold, loadHouseholdDetails } from "@/lib/household";
 import { removeMember, renameHousehold, revokeInvite } from "@/lib/household-actions";
+import { householdDisplayName } from "@/lib/household-names";
 import { ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
 import { getSessionUser } from "@/lib/user";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
@@ -33,6 +34,7 @@ export default async function HouseholdPage({
     searchParams,
   ]);
   const canInvite = isOwner && !user.isGuest;
+  const name = householdDisplayName(household, members, user.id);
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -43,12 +45,12 @@ export default async function HouseholdPage({
           {isOwner ? (
             <EditableHead
               id={household.id}
-              name={household.name}
+              name={name}
               rename={{ action: renameHousehold, label: "Name des Haushalts" }}
               className="text-title"
             />
           ) : (
-            <p className="text-title text-ink">{household.name}</p>
+            <p className="text-title text-ink">{name}</p>
           )}
           <p className="mt-1 text-callout text-muted">
             Du bist {ROLE_LABEL[household.role]}. {ROLE_HINT[household.role]}.
@@ -93,7 +95,7 @@ export default async function HouseholdPage({
                       <form action={removeMember}>
                         <input type="hidden" name="membershipId" value={m.membershipId} />
                         <ConfirmSubmit
-                          message={`${m.name} aus „${household.name}“ entfernen? Die Daten des Haushalts bleiben.`}
+                          message={`${m.name} aus „${name}“ entfernen? Die Daten des Haushalts bleiben.`}
                           className={cx(
                             "grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400",
                             focusRing,
@@ -118,7 +120,8 @@ export default async function HouseholdPage({
             </h2>
             <InviteSheet
               householdId={household.id}
-              householdName={household.name}
+              householdName={name}
+              shareName={householdDisplayName(household, members, null)}
               initiallyOpen={sp.einladen === "1"}
             />
             {invites.length > 0 && (
@@ -166,7 +169,7 @@ export default async function HouseholdPage({
         <div className="mt-8">
           <HouseholdDangerZone
             householdId={household.id}
-            householdName={household.name}
+            householdName={name}
             canLeave={members.length > 1}
             canDelete={isOwner}
           />
