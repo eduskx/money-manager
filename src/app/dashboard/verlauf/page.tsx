@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { averageCount, buildOverview, isWeekRange } from "@/lib/analytics";
+import { averageCount, buildOverview, categoryBreakdown, isWeekRange } from "@/lib/analytics";
 import { loadPlanCategories, loadSpendRows } from "@/lib/analytics-db";
 import { berlinToday } from "@/lib/entry-pill";
 import { formatEuroWhole } from "@/lib/format";
@@ -160,7 +160,7 @@ export default async function VerlaufPage({
                 </h2>
                 <span className="shrink-0 text-caption text-muted">ohne Fixkosten</span>
               </div>
-              <MerchantList merchants={o.merchants} detail={(m) => m.category ?? null} />
+              <MerchantList merchants={o.merchants} detail={(m) => categoryBreakdown(m.categories ?? [])} />
             </section>
           )}
         </>

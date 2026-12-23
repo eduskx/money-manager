@@ -404,6 +404,8 @@ pick A + C)**
   **Top merchants leave out Fixkosten bookings** (per booking via
   `SpendRow.fixed` = `ExpenseColumn.fixed`, so a purchase at a merchant with
   a contract still counts), shares are of the variable spending.
+  Under each name its categories, most first (`categoryBreakdown`, Edu
+  2026-12-23): „80 € für Weihnachten • 45 € für Luxus"; one category = name only.
 - `/dashboard/verlauf/kategorie?name=` = one category: bars vs. the
   Richtwert (weekly amount or `budgetLimit`; amber above), merchants with
   share and Ø per period. Category → merchant only, no subcategories.

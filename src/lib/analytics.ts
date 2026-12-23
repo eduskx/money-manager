@@ -7,6 +7,7 @@
 // weeks, like the Richtwerte).
 
 import { AVERAGE_DAYS_IN_MONTH, weekStart } from "@/lib/estimate";
+import { formatEuroWhole } from "@/lib/format";
 
 /**
  * Time ranges the view offers, short to long (Edu, 2026-12-23: one filter
@@ -89,6 +90,8 @@ export type CategoryInfo = {
 
 export type Period = { key: string; label: string; running: boolean };
 
+export type CategoryAmount = { name: string; amount: number };
+
 export type MerchantShare = {
   name: string;
   /** Key of the merchant's own page, null when it has none. */
@@ -96,8 +99,9 @@ export type MerchantShare = {
   amount: number;
   /** Share of the total it is listed against, 0..100 whole. */
   share: number;
-  /** Category name (overview) or average per period (category page). */
-  category?: string;
+  /** What was spent there per category, most first (overview only). */
+  categories?: CategoryAmount[];
+  /** Average per period (category page only). */
   perPeriod?: number;
 };
 
@@ -253,7 +257,7 @@ function sumBy(periods: Period[], rows: readonly SpendRow[], range: HistoryRange
 
 /** Merchants of `rows` by spend, with their share of `total`. */
 function merchantsOf(rows: readonly SpendRow[], total: number, limit: number) {
-  const byKey = new Map<string, { name: string; page: string | null; date: string; amount: number; categories: Map<string, number> }>();
+  const byKey = new Map<string, { name: string; page: string | null; date: string; amount: number; categories: Map<string, CategoryAmount> }>();
   for (const r of rows) {
     const key = r.merchantKey ?? (r.merchant ? r.merchant.trim().toLowerCase() : null);
     if (!key || !r.merchant) continue;
@@ -264,7 +268,10 @@ function merchantsOf(rows: readonly SpendRow[], total: number, limit: number) {
       m.date = r.date;
     }
     m.amount += r.amount;
-    m.categories.set(r.category, (m.categories.get(r.category) ?? 0) + r.amount);
+    // By key: a renamed "luxus" / "Luxus" is one category here too.
+    const category = m.categories.get(categoryKey(r.category)) ?? { name: r.category, amount: 0 };
+    category.amount += r.amount;
+    m.categories.set(categoryKey(r.category), category);
     byKey.set(key, m);
   }
   return [...byKey.values()]
@@ -276,8 +283,22 @@ function merchantsOf(rows: readonly SpendRow[], total: number, limit: number) {
       page: m.page,
       amount: round2(m.amount),
       share: total > 0 ? Math.round((m.amount / total) * 100) : 0,
-      category: [...m.categories.entries()].sort((a, b) => b[1] - a[1])[0][0],
+      categories: [...m.categories.values()]
+        .map((c) => ({ name: c.name, amount: round2(c.amount) }))
+        .sort((a, b) => b.amount - a.amount),
     }));
+}
+
+/**
+ * "80 € für Weihnachten • 45 € für Luxus" (Edu, 2026-12-23). A merchant with
+ * one category shows just its name, the amount already stands beside it.
+ * Categories that round to 0 € say nothing; a refund stays visible as minus.
+ */
+export function categoryBreakdown(categories: readonly CategoryAmount[]): string | null {
+  const parts = categories.filter((c) => Math.round(c.amount) !== 0);
+  if (parts.length <= 1) return (parts[0] ?? categories[0])?.name ?? null;
+  // No-break space before the dot, so a wrapped line never starts with it.
+  return parts.map((c) => `${formatEuroWhole(c.amount)} für ${c.name}`).join("\u00a0• ");
 }
 
 /**
