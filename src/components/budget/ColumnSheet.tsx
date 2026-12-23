@@ -12,6 +12,7 @@ import {
   setColumnEmoji,
   setColumnLimit,
 } from "@/lib/actions";
+import { installmentSum } from "@/lib/installments";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
@@ -108,6 +109,7 @@ export function ColumnSheet({
     ? MONTH_NAME.format(new Date(Date.UTC(tracking.month.year, tracking.month.month - 1, 1)))
     : null;
 
+  const rates = installmentSum(column.entries);
   const bookingsShown = actual !== undefined && !!tracking?.active;
   const showSuggestions = mode === "sum" && suggestions.length > 0;
   // The entries only under "Feste Beträge": with a Richtwert they don't set
@@ -179,6 +181,9 @@ export function ColumnSheet({
             <p className="mx-1 mt-3 text-headline font-extrabold tabular-nums">
               {formatEuro(plan)} {monthName ? `im ${monthName}` : "pro Monat"}
             </p>
+            {rates > 0 && (
+              <p className="mx-1 text-callout text-muted tabular-nums">davon {formatEuro(rates)} Raten</p>
+            )}
             {column.notDue.length > 0 && (
               <p className="mx-1 text-callout text-muted">
                 {monthName

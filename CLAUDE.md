@@ -175,6 +175,9 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   für Nutzer unbegrenzt; **`MAX_EXPENSE_COLUMNS = 100`** (in `month.ts`)
   ist nur ein Missbrauchs-Deckel (wie bei Sparkonten, Edu 2026-12-19). Neue Vorlage startet mit
   EINER Spalte „Fixkosten".
+- **`InstallmentPlan`** = one Rate of the household (label, amount, count, first
+  month, due day, category by name or `fixed`); its entries point to it
+  (`Entry.installmentId`). See "Raten" below.
 - **`SavingsAccount`** `{ name, type, targetAmount?, position, userId }` — für Nutzer unbegrenzt;
   **`MAX_SAVINGS_ACCOUNTS = 100`** (in `tagesgeld.ts`) ist nur ein
   Missbrauchs-Deckel und wird nicht angezeigt. Das **letzte Konto lässt
@@ -358,11 +361,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   are ignored. Never build a second booking sheet.
 - **„Wiederholt sich"** (T2, Edu's pick A, 2026-12-22, UI
   `transactions/BookingRepeat`, a step of that sheet; money out only): makes
-  the entry the booking pays monthly / every 3, 6, 12 months / an installment
+  the entry the booking pays monthly / every 3, 6, 12 months
   via `createPlanFromBooking` (`plan-from-booking.ts`: creates or reuses the
   entry, links the booking, carries it into later months + Monatsgrundlage).
-  „Als Rate" asks for the count and which one this is; `guessRate` prefills
-  both from the bank text or the merchant's gapless earlier months. „Nein"
+  A Rate has its own row there; `guessRate` prefills count and number from
+  the bank text or the merchant's gapless earlier months. „Nein"
   (`stopRepeating`) deletes that entry here, in later months and in the
   Monatsgrundlage; bookings stay. Richtwert categories are not offered.
 - **Bookings in every sheet + one „Neu" button** (Granola 2026-12-20 + T3,
@@ -569,19 +572,36 @@ pick A + C)**
   `installmentFromYear/-Month`. „Wie oft?“ → „Als Rate“ (count 2..120,
   first month) on any entry of a category with fixed amounts (no longer
   Fixkosten only; spreads to the same label in a column of the same name,
-  later months and the Monatsgrundlage). `countsIn(r, {year, month} | null)`
-  counts an installment only from its first to its last month (the
-  Monatsgrundlage never), `buildCopy` drops paid-off ones. „Rate k von n“
+  later months and the Monatsgrundlage). `countsIn(r, {year, month})`
+  counts an installment only from its first to its last month, `buildCopy` drops paid-off ones. „Rate k von n“
   counts by month, not by bank payment. UI: the rhythm is a pill button on
   every fixed-amount entry („jeden Monat", „Rate 5 von 10", opens „Wie oft?";
   T2), one segment per installment (`InstallmentSegments`). `InstallmentsRow`
-  under the Einnahmen/Rücklagen tiles is always there in real months; its
-  sheet lists running installments, suggestions (`loadPlanSuggestionList`:
+  under the Einnahmen/Rücklagen tiles is always there and links to
+  `/dashboard/raten`, which also lists suggestions (`loadPlanSuggestionList`:
   „Sieht nach einer Rate aus", then up to 5 steady charges under „Kommt jeden
-  Monat"), „Umsatz aus der Liste wählen" and „Selbst eintragen"
-  (`createInstallment`).
-- **From a booking to a plan entry (T2, 2026-12-21, logic only, UI
-  pending):** `suggestPlanEntries` (`plan-suggestions.ts` pure) finds steady
+  Monat") and „Rate aus einem Umsatz anlegen".
+- **Raten in one place (Edu, 2026-12-23, `InstallmentPlan`,
+  `installment-plans.ts` DB, `installments.ts` pure, UI
+  `components/installments/`, replaces the Raten sheet and "counts never in
+  the Monatsgrundlage" of P7):** the Rate is the source, its entries follow.
+  `syncPlan` writes it into the running month, every later month up to the
+  last installment and the Monatsgrundlage; past months keep their amounts and
+  only learn the new count/first month. Invariant: `installmentCount` set ⇔
+  `installmentId` set (`adoptInstallments` after any write that makes an
+  entry an installment, then `followEntry`). New months get every running
+  Rate even if the source lacks it (`loadPlanContent`).
+  **The Monatsgrundlage counts a Rate** while it runs and already in the month
+  before it starts (`countsInBasis`), and drops it after the last month
+  (`tidyBasis`, when that page opens). Page `/dashboard/raten`: load per
+  month, running/coming/paid-off Raten, "+ Neue Rate". `InstallmentSheet`
+  (also behind every entry of a Rate, which is not editable inline:
+  `EntryView.followsInstallment`) changes amount, count, first month, due day
+  and category everywhere, "Schon abbezahlt" (count := this month's number, ticked),
+  "Rate löschen" (bookings and past months stay). Booking sheet: row "Rate" →
+  "Zu welcher Rate?" (`assignToInstallment`) or a new one prefilled
+  (`createPlanFromBooking`); "Wiederholt sich" only asks for the rhythm.
+- **From a booking to a plan entry (T2):** `suggestPlanEntries` (`plan-suggestions.ts` pure) finds steady
   charges (rhythm of `subscriptions.ts`, per merchant, else per merchant +
   exact amount) and installments ("Rate 3 von 12" in the bank text, one
   booking is enough) that no entry covers by key, name or linked booking.
@@ -1193,6 +1213,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/verlauf` | Verlauf: Ausgaben je Kategorie über Monate/Wochen, Highlight, Top-Händler ohne Fixkosten (`?zeit=4w\|8w\|3m\|6m\|12m`, `?y=&m=`) |
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
+| `/dashboard/raten` | Raten: load per month, running, coming and paid-off ones, new Rate (`?rate=<id>` opens one, `?aus=grundlage`) |
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Zahnrad oben (Name/Art/Löschen) |

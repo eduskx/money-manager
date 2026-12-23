@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { guessRate, monthChoices, repeatOf, type BookingDetail } from "@/lib/booking-detail";
 import { keepLinkedBookings } from "@/lib/entry-delete";
 import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
+import { monthsBetween } from "@/lib/installments";
 import { loadMerchantNames, loadMerchants } from "@/lib/merchant-names";
 import { bookingMonth } from "@/lib/salary-month";
 import { merchantKey, merchantNameKey, transactionTitle } from "@/lib/transaction-rules";
@@ -65,6 +66,8 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
       month: { select: { year: true, month: true } },
       entry: {
         select: {
+          id: true,
+          installmentId: true,
           label: true,
           section: true,
           dueDay: true,
@@ -88,7 +91,7 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
 
   const canRepeat = Number(t.amount) < 0 && t.currency === "EUR" && !t.ignored && (!t.section || t.section === "EXPENSE");
 
-  const [names, merchants, rule, months, charges] = await Promise.all([
+  const [names, merchants, rule, months, charges, plans] = await Promise.all([
     loadMerchantNames(householdId),
     nameKey ? loadMerchants(householdId) : [],
     key ? prisma.categoryRule.findUnique({ where: { householdId_key: { householdId, key } } }) : null,
@@ -105,9 +108,17 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
       orderBy: [{ year: "asc" }, { month: "asc" }],
     }),
     canRepeat && nameKey ? loadEarlierCharges(householdId, nameKey, t.bookingDate) : [],
+    canRepeat ? prisma.installmentPlan.findMany({ where: { householdId }, orderBy: { label: "asc" } }) : [],
   ]);
 
   const place = placeOf(t);
+  const rates = plans.flatMap((p) => {
+    const number = monthsBetween({ year: p.fromYear, month: p.fromMonth }, counts) + 1;
+    return number < 1 || number > p.count
+      ? []
+      : { id: p.id, label: p.label, amount: Number(p.amount), number, count: p.count };
+  });
+  const paidRate = rates.find((r) => r.id === t.entry?.installmentId);
   const page = merchants.find((m) => m.key === nameKey);
   return {
     id,
@@ -140,6 +151,8 @@ export async function loadBookingDetail(householdId: string, id: string): Promis
     entryLabel: t.entry?.label.trim() || null,
     repeat: t.entry?.section === "EXPENSE" ? repeatOf(t.entry) : null,
     canRepeat,
+    rate: paidRate && t.entry ? { ...paidRate, entryId: t.entry.id } : null,
+    rates,
     rateHint: guessRate(
       {
         month: counts,
@@ -187,6 +200,7 @@ export async function stopRepeating(householdId: string, id: string): Promise<bo
           select: {
             id: true,
             label: true,
+            installmentId: true,
             column: { select: { name: true, fixed: true } },
             month: { select: { year: true, month: true } },
           },
@@ -194,6 +208,8 @@ export async function stopRepeating(householdId: string, id: string): Promise<bo
       },
     });
     const entry = t?.entry;
+    // A Rate is deleted in its own sheet.
+    if (entry?.installmentId) return false;
     if (!entry?.column || entry.month.year === null || entry.month.month === null) return false;
     const { year, month } = entry.month;
     const entries = await db.entry.findMany({

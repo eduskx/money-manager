@@ -161,6 +161,7 @@ model Household {
   merchantNames       MerchantName[]
   hiddenSubscriptions HiddenSubscription[]
   ownSubscriptions    OwnSubscription[]
+  installmentPlans    InstallmentPlan[]
   bankConnections     BankConnection[]
 }
 
@@ -300,14 +301,17 @@ model Entry {
   // Installments (Raten, P7): paid installmentCount times, monthly, from
   // installmentFromYear/-Month on. Counts only inside that range; a month
   // after the last installment no longer copies the entry. Null = no
-  // installment (all three are set together).
+  // installment (all three are set together, with installmentId).
   installmentCount     Int?
   installmentFromYear  Int?
   installmentFromMonth Int?
+  // The Rate this entry belongs to: months and the Vorlage follow it.
+  installmentId        String?
+  installment          InstallmentPlan? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
   // Ticked as paid by hand (tap on the status icon) for this month only,
   // when the booking arrived but was not linked. Shown as paid; never copied
   // to other months, never changes a total.
-  markedPaid           Boolean       @default(false)
+  markedPaid           Boolean          @default(false)
   // Merchant key (merchantKey()) of the booking that pays this item,
   // learned from the first linked transaction and copied from the Vorlage.
   matchKey             String?
@@ -324,6 +328,34 @@ model Entry {
   @@index([columnId])
   @@index([monthId])
   @@index([savingsAccountId])
+  @@index([installmentId])
+}
+
+// A Rate (installment plan) of the household, the one place it is edited.
+// Its entries in the running and later months and in the Vorlage are kept in
+// step (installment-plans.ts); past months keep what they were.
+model InstallmentPlan {
+  id         String   @id @default(cuid())
+  label      String
+  amount     Decimal  @db.Decimal(12, 2)
+  // Paid `count` times, once a month, from fromYear/fromMonth on.
+  count      Int
+  fromYear   Int
+  fromMonth  Int
+  dueDay     Int?
+  // The category by name: columns belong to one month. fixed = the locked
+  // Fixkosten category, whatever it is called.
+  columnName String
+  fixed      Boolean  @default(false)
+  // Learned merchant key, handed to entries created later.
+  matchKey   String?
+  createdAt  DateTime @default(now())
+
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  entries     Entry[]
+
+  @@index([householdId])
 }
 
 // Eine frei benennbare Ausgaben-Spalte eines Monats (oder der Vorlage), z. B.

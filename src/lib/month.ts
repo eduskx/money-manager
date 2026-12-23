@@ -12,8 +12,9 @@ import { prisma } from "@/lib/prisma";
 import { budgetStartOf, isBeforeStart, type BudgetStart } from "@/lib/budget-start";
 import { monthlyFromWeekly, weeksInMonth } from "@/lib/estimate";
 import { effectivePaid } from "@/lib/entry-match";
-import { countsIn } from "@/lib/recurrence";
-import { isPaidOff, type YearMonth } from "@/lib/installments";
+import { planColumn, planEntryData } from "@/lib/installment-entry";
+import { countsIn, countsInBasis } from "@/lib/recurrence";
+import { isPaidOff, monthsBetween, type YearMonth } from "@/lib/installments";
 
 // ---------------------------------------------------------------------------
 // Beträge parsen
@@ -105,6 +106,13 @@ export type EntryView = {
   installmentCount: number | null;
   installmentFromYear: number | null;
   installmentFromMonth: number | null;
+  /** The Rate it belongs to. */
+  installmentId: string | null;
+  /**
+   * This entry follows its Rate (running or later month, Monatsgrundlage):
+   * it is edited there, not in the row. Past months keep their own row.
+   */
+  followsInstallment: boolean;
   /** Learned merchant key of the booking that pays it. */
   matchKey: string | null;
   /** The household's own name for that merchant, if it has one. */
@@ -136,7 +144,7 @@ export type ColumnView = {
   entries: EntryView[];
   /**
    * Entries not due this month (quarterly, yearly …): they count 0 here and
-   * stay out of every total. In the Standardplan: every non-monthly entry.
+   * stay out of every total. In the Monatsgrundlage: see countsInBasis.
    */
   notDue: EntryView[];
 };
@@ -159,7 +167,7 @@ export const MAX_EXPENSE_COLUMNS = 100;
  * Lädt Einträge und Ausgaben-Spalten eines Monats und baut daraus die
  * Ansicht. Beträge werden dabei von Prisma-Decimal in `number` gewandelt.
  */
-export async function loadMonthView(monthId: string): Promise<MonthView> {
+export async function loadMonthView(monthId: string, now: Date = new Date()): Promise<MonthView> {
   const [month, rows, columns, linked, ownNames] = await Promise.all([
     prisma.month.findUnique({ where: { id: monthId }, select: { year: true, month: true } }),
     prisma.entry.findMany({
@@ -187,6 +195,7 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
   const merchantNames = new Map(ownNames.map((n) => [n.key, n.name]));
   // null = the Monatsgrundlage (no calendar month).
   const at = month?.year != null && month.month != null ? { year: month.year, month: month.month } : null;
+  const running = berlinYearMonth(now);
   const paid = new Map<string, number>();
   for (const l of linked) {
     if (!l.entryId || !l.section) continue;
@@ -232,6 +241,8 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
       installmentCount: r.installmentCount,
       installmentFromYear: r.installmentFromYear,
       installmentFromMonth: r.installmentFromMonth,
+      installmentId: r.installmentId,
+      followsInstallment: r.installmentId !== null && (at === null || monthsBetween(running, at) >= 0),
       matchKey: r.matchKey,
       matchName: r.matchKey ? (merchantNames.get(r.matchKey) ?? null) : null,
       savingsAccountId: r.savingsAccountId,
@@ -245,7 +256,8 @@ export async function loadMonthView(monthId: string): Promise<MonthView> {
     else if (r.columnId) {
       const column = byColumn.get(r.columnId);
       if (!column) continue;
-      if (countsIn(r, at)) column.entries.push(entry);
+      if (at === null && isPaidOff(r, running)) continue; // about to be removed
+      if (at === null ? countsInBasis(r, running) : countsIn(r, at)) column.entries.push(entry);
       else column.notDue.push(entry);
     }
   }
@@ -333,8 +345,13 @@ export function isMonthAfter(
 }
 
 // Plan content of a month or the standard plan: columns + entries, in display order.
-async function loadPlanContent(templateId: string, db: Prisma.TransactionClient = prisma) {
-  return Promise.all([
+// A Rate the source lacks (e.g. the Monatsgrundlage was emptied) is added: new
+// months take every running Rate over, whatever the source says.
+async function loadPlanContent(
+  templateId: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<[TemplateColumn[], TemplateEntry[]]> {
+  const [columns, entries, plans] = await Promise.all([
     db.expenseColumn.findMany({
       where: { monthId: templateId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -343,7 +360,18 @@ async function loadPlanContent(templateId: string, db: Prisma.TransactionClient 
       where: { monthId: templateId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     }),
+    db.installmentPlan.findMany({
+      where: { household: { months: { some: { id: templateId } } } },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
+  const known = new Set(entries.map((e) => e.installmentId));
+  const missing = plans.flatMap((plan, i): TemplateEntry[] => {
+    const column = known.has(plan.id) ? null : planColumn(columns, plan);
+    if (!column) return [];
+    return [{ ...planEntryData(plan), section: Section.EXPENSE, columnId: column.id, position: entries.length + i, savingsAccountId: null }];
+  });
+  return [columns, [...entries, ...missing]];
 }
 
 type TemplateColumn = {
@@ -372,6 +400,7 @@ type TemplateEntry = {
   installmentCount: number | null;
   installmentFromYear: number | null;
   installmentFromMonth: number | null;
+  installmentId: string | null;
   matchKey: string | null;
   savingsAccountId: string | null;
 };
@@ -433,6 +462,7 @@ function buildCopy(
       installmentCount: e.installmentCount,
       installmentFromYear: e.installmentFromYear,
       installmentFromMonth: e.installmentFromMonth,
+      installmentId: e.installmentId,
       matchKey: e.matchKey,
       savingsAccountId: e.savingsAccountId,
       columnId: pos != null ? (newIdByPosition.get(pos) ?? null) : null,
@@ -713,7 +743,7 @@ export async function loadMonthChain(
 }
 
 /** Year and month of a date in Berlin. */
-function berlinYearMonth(date: Date): { year: number; month: number } {
+export function berlinYearMonth(date: Date): { year: number; month: number } {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "numeric" })
     .formatToParts(date);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { countsIn, dueMonths, isDueIn, isMonthly, nextDue, nextDueText, normalizeRecurrence, repeatBadge } from "./recurrence";
+import {
+  countsIn,
+  countsInBasis,
+  dueMonths,
+  isDueIn,
+  isMonthly,
+  nextDue,
+  nextDueText,
+  normalizeRecurrence,
+  repeatBadge,
+} from "./recurrence";
 
 describe("recurrence", () => {
   it("treats a missing interval or month as monthly", () => {
@@ -38,8 +48,8 @@ describe("countsIn and texts", () => {
   it("counts a yearly item only in its month, the Standardplan only monthly items", () => {
     expect(countsIn(yearly, { year: 2027, month: 3 })).toBe(true);
     expect(countsIn(yearly, { year: 2027, month: 4 })).toBe(false);
-    expect(countsIn(yearly, null)).toBe(false);
-    expect(countsIn({ repeatMonths: null, dueMonth: null }, null)).toBe(true);
+    expect(countsInBasis(yearly, { year: 2026, month: 12 })).toBe(false);
+    expect(countsInBasis({ repeatMonths: null, dueMonth: null }, { year: 2026, month: 12 })).toBe(true);
   });
   it("words the badge and the next due month", () => {
     expect(repeatBadge(yearly)).toBe("jährlich");

@@ -10,12 +10,14 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { normalizeRecurrence } from "@/lib/recurrence";
 import { isInstallment, normalizeInstallment } from "@/lib/installments";
+import { adoptInstallments, followEntry } from "@/lib/installment-plans";
 
 import { prisma } from "@/lib/prisma";
 import { auth, signIn, signOut } from "@/auth";
 import { parseAmount, parseMoney, readAmountInput } from "@/lib/calc";
 import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
+  berlinYearMonth,
   createFirstPlan,
   createMonth,
   isMonthAfter,
@@ -642,11 +644,13 @@ export async function setEntryRecurrence(formData: FormData) {
     select: {
       id: true,
       label: true,
+      installmentId: true,
       column: { select: { name: true, fixed: true } },
       month: { select: { householdId: true, year: true, month: true } },
     },
   });
-  if (!entry?.column) return;
+  // A Rate is changed in its own sheet (installment-plans.ts).
+  if (!entry?.column || entry.installmentId) return;
   const { householdId, year, month } = entry.month;
   const later =
     year !== null && month !== null
@@ -669,6 +673,9 @@ export async function setEntryRecurrence(formData: FormData) {
       },
       data,
     });
+    await adoptInstallments(db, householdId);
+    // The Rate also reaches months that never had the entry.
+    await followEntry(db, householdId, entry.id, year !== null && month !== null ? { year, month } : berlinYearMonth(new Date()));
     // Links and plan guesses depend on what is due this month.
     await categorizeInbox(db, householdId);
   });

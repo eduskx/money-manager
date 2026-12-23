@@ -6,7 +6,15 @@
  * `dueMonth`. Example: repeatMonths 3, dueMonth 2 = Feb, May, Aug, Nov.
  */
 
-import { installmentCountsIn, isInstallment, type Installment, type YearMonth } from "@/lib/installments";
+import {
+  firstInstallment,
+  installmentCountsIn,
+  isInstallment,
+  isPaidOff,
+  monthsBetween,
+  type Installment,
+  type YearMonth,
+} from "@/lib/installments";
 
 export const REPEAT_OPTIONS = [1, 3, 6, 12] as const;
 export type RepeatMonths = (typeof REPEAT_OPTIONS)[number];
@@ -60,14 +68,22 @@ export function normalizeRecurrence(repeatMonths: unknown, dueMonth: unknown): R
 }
 
 /**
- * Whether an entry counts in (year, month) (null = the Monatsgrundlage,
- * which counts only plain monthly entries). Fixed costs due every 3, 6 or
+ * Whether an entry counts in (year, month). Fixed costs due every 3, 6 or
  * 12 months count only in their due months, 0 otherwise (Edu's pick A,
  * 2026-12-19); installments only from their first to their last month (P7).
  */
-export function countsIn(r: Recurrence & Partial<Installment>, at: YearMonth | null): boolean {
-  if (at === null) return isMonthly(r) && !isInstallment(r);
+export function countsIn(r: Recurrence & Partial<Installment>, at: YearMonth): boolean {
   return isDueIn(r, at.month) && installmentCountsIn(r, at);
+}
+
+/**
+ * Whether an entry counts in the Monatsgrundlage: monthly ones, and
+ * installments that run now or start next month, until the last one (Edu,
+ * 2026-12-23). `running` = the current month.
+ */
+export function countsInBasis(r: Recurrence & Partial<Installment>, running: YearMonth): boolean {
+  if (!isInstallment(r)) return isMonthly(r);
+  return !isPaidOff(r, running) && monthsBetween(running, firstInstallment(r)) <= 1;
 }
 
 /** UI words for the interval (Wie oft?). */

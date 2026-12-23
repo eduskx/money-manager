@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
-  installmentOverview,
+  installmentBasisLabel,
   installmentCountsIn,
+  installmentItem,
   installmentLabel,
+  installmentLoad,
   installmentNumber,
   installmentOffText,
+  installmentOverview,
   installmentSpan,
   isPaidOff,
   lastInstallment,
   normalizeInstallment,
   NO_INSTALLMENT,
+  overviewOfEntries,
+  payOffCount,
   remainingAmount,
+  sortInstallments,
 } from "./installments";
-import { countsIn } from "./recurrence";
+import { countsIn, countsInBasis } from "./recurrence";
 
 // Six installments from December 2026: Dec 2026 … May 2027.
 const jobcenter = { installmentCount: 6, installmentFromYear: 2026, installmentFromMonth: 12 };
@@ -65,33 +71,89 @@ describe("installments", () => {
     expect(normalizeInstallment("", "", "")).toEqual(NO_INSTALLMENT);
   });
 
-  it("plugs into countsIn: inside the range only, never in the Monatsgrundlage", () => {
+  it("plugs into countsIn: inside the range only", () => {
     const entry = { repeatMonths: null, dueMonth: null, ...jobcenter };
     expect(countsIn(entry, { year: 2027, month: 3 })).toBe(true);
     expect(countsIn(entry, { year: 2027, month: 8 })).toBe(false);
-    expect(countsIn(entry, null)).toBe(false);
   });
 });
 
-describe("installmentOverview", () => {
-  it("lists the installments running this month, longest to go first", () => {
+describe("in the Monatsgrundlage", () => {
+  const entry = { repeatMonths: null, dueMonth: null, ...jobcenter };
+
+  it("counts from the month before the first installment to the last one", () => {
+    expect(countsInBasis(entry, { year: 2026, month: 10 })).toBe(false);
+    expect(countsInBasis(entry, { year: 2026, month: 11 })).toBe(true);
+    expect(countsInBasis(entry, { year: 2027, month: 5 })).toBe(true);
+    expect(countsInBasis(entry, { year: 2027, month: 6 })).toBe(false);
+  });
+
+  it("says until when it is there", () => {
+    expect(installmentBasisLabel(entry, { year: 2026, month: 12 })).toBe("Rate · noch bis Mai 2027");
+    expect(installmentBasisLabel(entry, { year: 2026, month: 11 })).toBe("Rate · ab Dez 2026");
+    expect(installmentBasisLabel({}, { year: 2026, month: 11 })).toBeNull();
+  });
+});
+
+describe("the household's Raten", () => {
+  const dec = { year: 2026, month: 12 };
+  const plan = (id: string, amount: number, count: number, year: number, month: number) => ({
+    id,
+    label: id,
+    amount,
+    count,
+    first: { year, month },
+  });
+  const phone = plan("Handy", 20, 12, 2026, 3);
+  const sofa = plan("Sofa", 50, 6, 2026, 12);
+  const bike = plan("Fahrrad", 45, 10, 2027, 1);
+  const washer = plan("Waschmaschine", 30, 10, 2026, 1);
+
+  it("know what is behind and what is left", () => {
+    expect(installmentItem(phone, dec, false)).toMatchObject({
+      state: "running",
+      number: 10,
+      done: 9,
+      remaining: 60,
+      last: { year: 2027, month: 2 },
+    });
+    expect(installmentItem(phone, dec, true)).toMatchObject({ done: 10, remaining: 40, paid: true });
+    expect(installmentItem(bike, dec, false)).toMatchObject({ state: "upcoming", number: null, done: 0, remaining: 450 });
+    expect(installmentItem(washer, dec, false)).toMatchObject({ state: "done", number: null, done: 10, remaining: 0 });
+  });
+
+  it("add up, coming ones only in what is left", () => {
+    const items = [phone, sofa, bike, washer].map((p) => installmentItem(p, dec, false));
+    expect(installmentOverview(items)).toEqual({ running: 2, upcoming: 1, monthTotal: 70, remainingTotal: 810 });
+    expect(sortInstallments(items).map((i) => i.id)).toEqual(["Fahrrad", "Sofa", "Handy", "Waschmaschine"]);
+  });
+
+  it("show the load per month until nothing is left", () => {
+    expect(installmentLoad([phone, sofa], dec).map((m) => [m.month, m.total])).toEqual([
+      [12, 70], [1, 70], [2, 70], [3, 50], [4, 50], [5, 50], [6, 0],
+    ]);
+    expect(installmentLoad([phone, sofa, bike], dec).at(-1)).toEqual({ year: 2027, month: 6, total: 45 });
+    expect(installmentLoad([washer], dec)).toEqual([{ ...dec, total: 0 }]);
+  });
+
+  it("can end this month", () => {
+    expect(payOffCount(phone, dec)).toBe(10);
+    expect(payOffCount(bike, dec)).toBeNull();
+    expect(payOffCount(phone, { year: 2027, month: 2 })).toBeNull();
+  });
+
+  it("count from the entries of a month as well", () => {
     const columns = [
       {
-        name: "Fixkosten",
         entries: [
-          { id: "a", label: "Miete", amount: 800 },
-          { id: "b", label: "Handy", amount: 20, installmentCount: 12, installmentFromYear: 2026, installmentFromMonth: 3 },
+          { id: "a", label: "Miete", amount: 800, paid: 0 },
+          { id: "b", label: "Jobcenter", amount: 50, paid: 50, ...jobcenter },
+        ],
+        notDue: [
+          { id: "c", label: "Rad", amount: 10, paid: 0, installmentCount: 2, installmentFromYear: 2027, installmentFromMonth: 1 },
         ],
       },
-      { name: "Raten", entries: [{ id: "c", label: "Jobcenter", amount: 50, ...jobcenter }] },
     ];
-    const o = installmentOverview(columns, { year: 2026, month: 12 });
-    expect(o.items.map((i) => [i.label, i.number, i.count, i.remaining, i.columnName, i.lastLabel])).toEqual([
-      ["Jobcenter", 1, 6, 300, "Raten", "Mai 2027"],
-      ["Handy", 10, 12, 60, "Fixkosten", "Februar 2027"],
-    ]);
-    expect(o.monthTotal).toBe(70);
-    expect(o.remainingTotal).toBe(360);
-    expect(installmentOverview(columns, { year: 2027, month: 6 }).items).toEqual([]);
+    expect(overviewOfEntries(columns, dec)).toEqual({ running: 1, upcoming: 1, monthTotal: 50, remainingTotal: 270 });
   });
 });
