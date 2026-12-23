@@ -140,6 +140,12 @@ model Household {
   // Latest month the app filled by itself (or that was deleted by hand), as
   // yyyymm (202701). Months up to it are never created automatically again.
   autoMonthUntil Int?
+  // Own name and emoji of Einnahmen and Rücklagen, in every month and the
+  // template. Null = the standard one (see section-labels.ts).
+  incomeName     String?
+  incomeEmoji    String?
+  reserveName    String?
+  reserveEmoji   String?
   createdAt      DateTime @default(now())
 
   memberships         Membership[]
