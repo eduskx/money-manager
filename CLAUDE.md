@@ -142,7 +142,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   Rollen, entfernt, benennt um, löscht. Gäste können weder einladen noch
   annehmen. Wer schon Mitglied ist, verbraucht den Link nicht. Link:
   `/einladung/<token>`; Login/Register leiten über `next` zurück
-  (`safeNextPath`, nur eigene Pfade, kein Open Redirect). Actions in
+  (`safeNextPath` in `invite-path.ts`, nur eigene Pfade, kein Open Redirect). Actions in
   `src/lib/household-actions.ts`, Regeln in `src/lib/invites.ts`.
 - **UI dazu** (`src/components/household/`): `HouseholdTitle` +
   `HouseholdSwitcher` (Titel mit Avataren, Sheet „Haushalt wählen" wie
@@ -870,6 +870,11 @@ so CSV import and bank sync both get it.
   password prompts in the settings; sign-ups and guest accounts per visitor
   and overall. Count BEFORE the work (`takeAttempt`, one atomic upsert). A new
   action that anonymous visitors can repeat needs a limit there.
+- **Accounts by invitation only** (Edu's pick, 2026-12-23): `register` needs
+  an open household invite (`next=/einladung/<token>`) and checks it BEFORE it
+  looks up the address, so strangers can't learn who has an account. Guests
+  stay open to everyone. Never add an anonymous answer that depends on whether
+  an address exists.
 - **Passwords are checked only in `credentials.ts`** (`checkSignIn`,
   `confirmPassword`), so no check bypasses the limits. Unknown addresses cost
   the same bcrypt time as known ones.

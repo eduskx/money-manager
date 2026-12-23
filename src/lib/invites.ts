@@ -44,15 +44,3 @@ export function inviteState(
   if (invite.expiresAt.getTime() <= now.getTime()) return "expired";
   return "open";
 }
-
-/**
- * Where login and register may send the user afterwards. Only our own invite
- * and dashboard paths: anything else ("//evil.example", "https://…") would
- * turn the login form into an open redirect.
- */
-export function safeNextPath(value: unknown): string {
-  if (typeof value !== "string") return "/dashboard";
-  if (/^\/einladung\/[A-Za-z0-9_-]{43}$/.test(value)) return value;
-  if (/^\/dashboard(\/[A-Za-z0-9_/-]*)?$/.test(value)) return value;
-  return "/dashboard";
-}

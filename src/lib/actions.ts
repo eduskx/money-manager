@@ -43,6 +43,7 @@ import {
   deleteSoleHouseholds,
   getActiveHousehold,
   handOverOwnership,
+  loadInvitePreview,
   lockHousehold,
   memberOf,
   type HouseholdAccess,
@@ -51,14 +52,14 @@ import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
 import { keepLinkedBookings } from "@/lib/entry-delete";
 import { isFreeAmountPeriod } from "@/lib/free-amount";
-import { safeNextPath } from "@/lib/invites";
+import { inviteTokenFromPath, safeNextPath } from "@/lib/invite-path";
 import {
   createGuestUser,
   deleteExpiredGuests,
   reuseGuest,
   type GuestCredentials,
 } from "@/lib/guest";
-import { CHECK_INPUT, PASSKEY_FAILED, TOO_MANY_ATTEMPTS, WRONG_PASSWORD } from "@/lib/messages";
+import { CHECK_INPUT, INVITE_NEEDED, PASSKEY_FAILED, TOO_MANY_ATTEMPTS, WRONG_PASSWORD } from "@/lib/messages";
 import { prepareSessionEnd } from "@/lib/bank/sync";
 import { confirmPassword, passwordChange, PASSWORD_ROUNDS } from "@/lib/credentials";
 import { openSession } from "@/lib/open-session";
@@ -94,10 +95,16 @@ export async function register(
 
   const { name, email, password } = parsed.data;
 
-  // Counted before the lookup below, which tells whether an address is taken.
+  // Counted before both lookups below.
   const allowed =
     (await takeAttempt("registerIp", await currentVisitor())) && (await takeAttempt("registerAll"));
   if (!allowed) return TOO_MANY_ATTEMPTS;
+
+  // Accounts exist by invitation only, and this check comes before the address
+  // lookup: a stranger must not learn whether an address has an account.
+  const token = inviteTokenFromPath(formData.get("next"));
+  const invite = token ? await loadInvitePreview(token) : null;
+  if (invite?.state !== "open") return INVITE_NEEDED;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -107,8 +114,7 @@ export async function register(
   const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
   await prisma.user.create({ data: { name, email, passwordHash } });
 
-  // Direkt einloggen und weiterleiten: aufs Dashboard oder zurück zur
-  // Einladung, über die jemand gekommen ist (nur geprüfte eigene Pfade).
+  // Direkt einloggen und zurück zur Einladung, um sie anzunehmen.
   await signIn("credentials", {
     email,
     password,
@@ -1175,7 +1181,7 @@ async function rejectGuest(userId: string): Promise<ProfileFormState | null> {
   if (!user?.isGuest) return null;
   return {
     error:
-      "Das geht im Gast-Modus nicht. Registriere dich, um deine Daten dauerhaft zu behalten.",
+      "Das geht im Gast-Modus nicht. Dafür brauchst du ein eigenes Konto.",
   };
 }
 

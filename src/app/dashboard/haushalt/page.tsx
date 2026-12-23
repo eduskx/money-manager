@@ -159,7 +159,7 @@ export default async function HouseholdPage({
 
         {isOwner && user.isGuest && (
           <p className="mx-1 mt-6 text-callout text-muted">
-            Im Gast-Modus kannst du niemanden einladen. Registriere dich, um Haushalte zu teilen.
+            Im Gast-Modus kannst du niemanden einladen. Dafür brauchst du ein eigenes Konto.
           </p>
         )}
 

@@ -6,7 +6,6 @@ import {
   inviteExpiry,
   inviteState,
   isPlausibleToken,
-  safeNextPath,
 } from "@/lib/invites";
 
 describe("invite tokens", () => {
@@ -47,30 +46,5 @@ describe("inviteState", () => {
   it("accepted wins over revoked and expired", () => {
     expect(inviteState({ ...base, acceptedAt: now, revokedAt: now }, now)).toBe("accepted");
     expect(inviteState({ ...base, revokedAt: now }, now)).toBe("revoked");
-  });
-});
-
-describe("safeNextPath", () => {
-  const token = "A".repeat(43);
-
-  it("allows invite and dashboard paths", () => {
-    expect(safeNextPath(`/einladung/${token}`)).toBe(`/einladung/${token}`);
-    expect(safeNextPath("/dashboard")).toBe("/dashboard");
-    expect(safeNextPath("/dashboard/haushalt")).toBe("/dashboard/haushalt");
-  });
-
-  it("falls back for anything else", () => {
-    for (const bad of [
-      undefined,
-      "",
-      "//evil.example",
-      "https://evil.example",
-      "/dashboard?x=1",
-      "/einladung/short",
-      "/dashboardx",
-      "/\\evil.example",
-    ]) {
-      expect(safeNextPath(bad)).toBe("/dashboard");
-    }
   });
 });

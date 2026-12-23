@@ -187,10 +187,7 @@ export default function LoginPage() {
         {guestError && <p className={`mt-2 text-center ${errorText}`}>{guestError}</p>}
 
         <p className="mt-6 text-center text-sm text-muted">
-          Noch kein Konto?{" "}
-          <Link href="/register" className="font-medium text-accent hover:underline">
-            Registrieren
-          </Link>
+          Ein eigenes Konto bekommst du über einen Einladungslink.
         </p>
       </div>
 

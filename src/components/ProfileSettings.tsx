@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
-import Link from "next/link";
 
 import { PasskeysSheet } from "@/components/account/PasskeysSheet";
 import { PasswordSheet } from "@/components/account/PasswordSheet";
@@ -68,14 +67,8 @@ export function ProfileSettings({
             {guestExpiresAt
               ? ` Dieses Gast-Konto wird am ${guestExpiresAt} automatisch gelöscht.`
               : ""}{" "}
-            Wenn du deine Zahlen behalten möchtest, brauchst du ein eigenes
-            Konto.
+            Ein eigenes Konto bekommst du über einen Einladungslink.
           </p>
-          <div className="mt-4">
-            <Link href="/register" className={buttonClasses()}>
-              Eigenes Konto erstellen
-            </Link>
-          </div>
         </section>
       )}
 

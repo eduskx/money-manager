@@ -29,7 +29,8 @@ vi.mock("next/headers", () => ({
 
 import { deleteAccount, loginAsGuest, register, updateEmail, updatePassword } from "@/lib/actions";
 import { checkSignIn, checkTicket } from "@/lib/credentials";
-import { TOO_MANY_ATTEMPTS } from "@/lib/messages";
+import { createInviteToken, hashInviteToken, inviteExpiry } from "@/lib/invites";
+import { INVITE_NEEDED, TOO_MANY_ATTEMPTS } from "@/lib/messages";
 import { prisma } from "@/lib/prisma";
 import { LIMITS, takeAttempt } from "@/lib/rate-limit";
 import { checkToken } from "@/lib/session-token";
@@ -118,7 +119,40 @@ describe("sign-in limits", () => {
 });
 
 describe("new accounts", () => {
-  const signUp = (email: string) => register(undefined, form({ name: "Neu", email, password: PASSWORD }));
+  let next: string;
+  const signUp = (email: string, path = next) =>
+    register(undefined, form({ name: "Neu", email, password: PASSWORD, next: path }));
+
+  beforeEach(async () => {
+    const token = createInviteToken();
+    next = `/einladung/${token}`;
+    await prisma.household.create({
+      data: {
+        name: "Zuhause",
+        invites: { create: { tokenHash: hashInviteToken(token), role: "EDITOR", expiresAt: inviteExpiry(), createdById: userId } },
+      },
+    });
+  });
+
+  it("needs an open invite, and answers the same for a known and a new address", async () => {
+    const answers = async (path: string) => {
+      await prisma.rateLimit.deleteMany();
+      expect([await signUp(EMAIL, path), await signUp("neu@example.invalid", path)]).toEqual([INVITE_NEEDED, INVITE_NEEDED]);
+    };
+    await answers("");
+    await answers("/dashboard");
+    await answers(`/einladung/${createInviteToken()}`);
+    for (const closed of [{ expiresAt: new Date(0) }, { expiresAt: inviteExpiry(), revokedAt: new Date() }, { revokedAt: null, acceptedAt: new Date() }]) {
+      await prisma.householdInvite.updateMany({ data: closed });
+      await answers(next);
+    }
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("leads a new account back to its invite", async () => {
+    await signUp("neu@example.invalid");
+    expect(request.signIn).toHaveBeenCalledWith("credentials", expect.objectContaining({ redirectTo: next }));
+  });
 
   it("limits sign-ups per visitor and creates nothing beyond", async () => {
     await exhaust("registerIp", request.ip);

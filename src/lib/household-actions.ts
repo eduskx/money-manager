@@ -37,7 +37,7 @@ export type HouseholdActionState = { error?: string; ok?: string };
 export type CreateInviteState = { error?: string; token?: string };
 
 const GUEST_ERROR =
-  "Das geht im Gast-Modus nicht. Registriere dich, um Haushalte zu teilen.";
+  "Das geht im Gast-Modus nicht. Dafür brauchst du ein eigenes Konto.";
 
 async function requireUser(): Promise<{ id: string; isGuest: boolean }> {
   const session = await auth();
