@@ -5,9 +5,9 @@
 
 import { AutoReason, Prisma, Section } from "@prisma/client";
 
-import { shiftMonth } from "@/lib/booking-detail";
 import { berlinToday } from "@/lib/entry-pill";
 import { lockHousehold } from "@/lib/household";
+import { adoptInstallments, dissolvePlan, followEntry } from "@/lib/installment-plans";
 import { isPaidOff, NO_INSTALLMENT, normalizeInstallment, type YearMonth } from "@/lib/installments";
 import { loadMerchantNames } from "@/lib/merchant-names";
 import { entryNameFor, isSteadyMerchant, suggestPlanEntries, type PlanSuggestion } from "@/lib/plan-suggestions";
@@ -274,6 +274,13 @@ export async function planBooking(
     oldAmount: existing?.amount ?? null,
     data: { ...rhythm, label, matchKey, amount },
   });
+  // The Rate behind it: created, brought in step, or dissolved.
+  const planId = existing?.installmentId ?? null;
+  if (planId && input.schedule.kind === "repeat") await dissolvePlan(db, householdId, planId);
+  else {
+    if (!planId) await adoptInstallments(db, householdId);
+    await followEntry(db, householdId, entryId, at);
+  }
   return { ok: true, entryId, created: !existing, laterMonths, recognises: matchKey !== null && matchKey === key } as const;
 }
 
@@ -290,6 +297,7 @@ const columnSelect = {
       amount: true,
       matchKey: true,
       position: true,
+      installmentId: true,
       _count: { select: { transactions: true } },
     },
     orderBy: { position: "asc" },
@@ -330,44 +338,6 @@ async function createEntry(db: Tx, column: Pick<Column, "id" | "monthId" | "entr
     select: { id: true },
   });
   return entry.id;
-}
-
-export type NewInstallmentInput = {
-  /** Category with fixed amounts, in a real month. */
-  columnId: string;
-  label: string;
-  cents: number;
-  count: number;
-  /** Which installment falls into the category's month (1 = it starts there). */
-  number: number;
-};
-
-export type NewInstallmentResult = { ok: true } | { ok: false; reason: "no-category" | "estimate-category" | "name-taken" };
-
-/** "Neue Rate" typed by hand: the entry in this month, later months and the Monatsgrundlage. */
-export async function createInstallment(householdId: string, input: NewInstallmentInput): Promise<NewInstallmentResult> {
-  return prisma.$transaction(async (db) => {
-    await lockHousehold(db, householdId);
-    const column = await findColumn(db, householdId, input.columnId);
-    if (!column) return { ok: false, reason: "no-category" } as const;
-    if (column.budgetLimit !== null) return { ok: false, reason: "estimate-category" } as const;
-    if (column.entries.some((e) => sameLabel(e.label, input.label))) return { ok: false, reason: "name-taken" } as const;
-    const at: YearMonth = { year: column.month.year!, month: column.month.month! };
-    const first = shiftMonth(at, 1 - input.number);
-    const data: EntryData = {
-      dueDay: null,
-      repeatMonths: null,
-      dueMonth: null,
-      ...normalizeInstallment(input.count, first.year, first.month),
-      label: input.label,
-      matchKey: null,
-      amount: new Prisma.Decimal(input.cents).div(100),
-    };
-    await createEntry(db, column, data);
-    await carryIntoPlan(db, householdId, column, at, { oldLabel: input.label, oldAmount: null, data });
-    await categorizeInbox(db, householdId);
-    return { ok: true } as const;
-  });
 }
 
 /** Whether most of the merchant's other payments of the last year cost about the same. */

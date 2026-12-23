@@ -7,6 +7,9 @@ import { EmojiGrid } from "@/components/budget/EmojiGrid";
 import { LockMark } from "@/components/icons";
 import { Button, cx, Sheet, TextField } from "@/components/ui";
 
+/** Thrown by an action for a reason the person can fix; its message is shown. */
+export class EditRefused extends Error {}
+
 type FormAction = (formData: FormData) => Promise<void>;
 
 type Rename = {
@@ -22,7 +25,8 @@ type Icon = {
   /** Own emoji, null = the standard one. */
   value: string | null;
   fallback: string;
-  action: FormAction;
+  /** Left out when the emoji is only shown (a Rate has the one of all Raten). */
+  action?: FormAction;
 };
 
 /**
@@ -68,7 +72,7 @@ export function EditableHead({
         variant="outline"
         size="sm"
         aria-haspopup="dialog"
-        aria-label={rename ? `${name} bearbeiten` : `Symbol von ${name} bearbeiten`}
+        aria-label={`${name} bearbeiten`}
         onClick={() => setOpen(true)}
         className="shrink-0 disabled:hidden"
       >
@@ -96,14 +100,14 @@ function EditForm({
 }) {
   const [text, setText] = useState(name);
   const [emoji, setEmoji] = useState(icon?.value ?? null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const typed = text.trim();
   const missing = !!rename && !typed && rename.standard === undefined;
 
   function save() {
     if (missing) return;
-    setFailed(false);
+    setFailed(null);
     const send = (action: FormAction, field: "name" | "emoji", value: string) => {
       const fd = new FormData();
       fd.set("id", id);
@@ -113,10 +117,10 @@ function EditForm({
     startSaving(async () => {
       try {
         if (rename && typed !== name) await send(rename.action, "name", typed);
-        if (icon && emoji !== icon.value) await send(icon.action, "emoji", emoji ?? "");
+        if (icon?.action && emoji !== icon.value) await send(icon.action, "emoji", emoji ?? "");
         onDone();
-      } catch {
-        setFailed(true);
+      } catch (error) {
+        setFailed(error instanceof EditRefused ? error.message : FAILED);
       }
     });
   }
@@ -140,7 +144,7 @@ function EditForm({
           enterKeyHint="done"
         />
       )}
-      {icon && (
+      {icon?.action && (
         <div>
           <p className="mx-1 mb-1.5 text-callout font-semibold text-muted">Symbol</p>
           <EmojiGrid value={emoji} onChoose={setEmoji} />
@@ -148,7 +152,7 @@ function EditForm({
       )}
       {failed && (
         <p role="alert" className="mx-1 text-callout font-semibold text-red-700 dark:text-red-400">
-          {FAILED}
+          {failed}
         </p>
       )}
       <Button type="submit" block disabled={saving || missing}>

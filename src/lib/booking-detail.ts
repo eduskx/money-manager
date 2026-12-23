@@ -3,7 +3,7 @@
 
 import type { TransactionSource } from "@prisma/client";
 
-import { firstInstallment, isInstallment, type Installment } from "@/lib/installments";
+import { addMonths, firstInstallment, isInstallment, type Installment } from "@/lib/installments";
 import { isMonthly, isRepeatMonths, REPEAT_LABEL, type Recurrence, type RepeatMonths } from "@/lib/recurrence";
 import type { SectionLabels } from "@/lib/section-labels";
 import { similarAmount } from "@/lib/subscriptions";
@@ -53,12 +53,25 @@ export type BookingDetail = {
   repeat: BookingRepeat | null;
   /** Money out of a category (or still open): can become a repeating entry. */
   canRepeat: boolean;
+  /** The Rate it pays ("Rate 3 von 12"), and the entry that links them. */
+  rate: (BookingRate & { entryId: string }) | null;
+  /** Raten that run in its month: it can pay one of them. */
+  rates: BookingRate[];
   /** What the app knows about a possible installment. */
   rateHint: RateHint;
   /** The merchant's page and how many bookings it lists; null without a name. */
   merchantPage: { key: string; count: number } | null;
   /** One share of a split booking: can't be split again. */
   part: boolean;
+};
+
+export type BookingRate = {
+  id: string;
+  label: string;
+  amount: number;
+  /** Which installment falls into the booking's month. */
+  number: number;
+  count: number;
 };
 
 export type BookingRepeat = {
@@ -94,10 +107,7 @@ export function sameMonth(a: YearMonth, b: YearMonth): boolean {
 }
 
 /** The month `by` months later (or earlier). */
-export function shiftMonth({ year, month }: YearMonth, by: number): YearMonth {
-  const index = year * 12 + (month - 1) + by;
-  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
-}
+export const shiftMonth = addMonths;
 
 /**
  * Months offered under "Zählt für": the booking's own month, the one before

@@ -175,14 +175,14 @@ describe("installments", () => {
     session.userId = anna.id;
     await setEntryRecurrence(rate(dec.rate.id, "6"));
 
-    const later = await prisma.entry.findUniqueOrThrow({ where: { id: jun.rate.id } });
+    const later = await prisma.entry.findUniqueOrThrow({ where: { id: may.rate.id } });
     expect(later).toMatchObject({ installmentCount: 6, installmentFromYear: 2026, installmentFromMonth: 12, dueDay: 15 });
 
     const mayView = await loadMonthView(may.month.id);
     expect(mayView.columns[0].entries.map((e) => e.label)).toEqual(["Jobcenter"]);
     const junView = await loadMonthView(jun.month.id);
     expect(junView.columns[0].entries).toEqual([]);
-    expect(junView.columns[0].notDue.map((e) => e.label)).toEqual(["Jobcenter"]);
+    expect(junView.columns[0].notDue).toEqual([]); // gone after the last one
     expect(totalsOfView(junView).ausgaben).toBe(0);
 
     const chain = await loadMonthChain(home.id, true);
@@ -201,15 +201,24 @@ describe("installments", () => {
     expect(await prisma.entry.count({ where: { monthId: feb.id, label: "Jobcenter" } })).toBe(0);
   });
 
-  it("go back to a plain monthly entry", async () => {
+  it("become one Rate that also reaches months and the Monatsgrundlage without the entry", async () => {
+    const dec = await rateMonth(2026, 12);
+    const template = await prisma.month.create({ data: { householdId: home.id, isTemplate: true } });
+    await prisma.expenseColumn.create({ data: { monthId: template.id, name: "Raten", position: 0 } });
+    session.userId = anna.id;
+    await setEntryRecurrence(rate(dec.rate.id, "6"));
+    const plan = await prisma.installmentPlan.findFirstOrThrow();
+    expect(plan).toMatchObject({ label: "Jobcenter", count: 6, fromYear: 2026, fromMonth: 12, columnName: "Raten" });
+    const copies = await prisma.entry.findMany({ where: { label: "Jobcenter" }, select: { monthId: true, installmentId: true } });
+    expect(copies.map((c) => c.monthId).sort()).toEqual([dec.month.id, template.id].sort());
+    expect(copies.every((c) => c.installmentId === plan.id)).toBe(true);
+  });
+
+  it("are only changed in their own sheet from then on", async () => {
     const dec = await rateMonth(2026, 12);
     session.userId = anna.id;
     await setEntryRecurrence(rate(dec.rate.id, "6"));
     await setEntryRecurrence(form({ id: dec.rate.id, repeat: "1", month: "", day: "" }));
-    expect(await prisma.entry.findUniqueOrThrow({ where: { id: dec.rate.id } })).toMatchObject({
-      installmentCount: null,
-      installmentFromYear: null,
-      installmentFromMonth: null,
-    });
+    expect(await prisma.entry.findUniqueOrThrow({ where: { id: dec.rate.id } })).toMatchObject({ installmentCount: 6 });
   });
 });

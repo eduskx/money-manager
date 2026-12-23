@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { openTotal, splitPaid, type EntryTracking } from "@/lib/entry-pill";
-import { formatEuro } from "@/lib/format";
+import { formatAmountInput, formatEuro } from "@/lib/format";
 import type { EntryView } from "@/lib/month";
 import {
   installmentNumber,
@@ -11,10 +11,13 @@ import {
 } from "@/lib/installments";
 import { nextDueText, repeatBadge } from "@/lib/recurrence";
 import { EntryRow } from "@/components/EntryRow";
+import { IconChevronRight } from "@/components/icons";
+import { InstallmentSheet } from "@/components/installments/InstallmentSheet";
 import { cx, focusRing } from "@/components/ui";
 
 import { GroupHeading } from "./GroupHeading";
 import { InstallmentSegments } from "./InstallmentSegments";
+import { TileTrigger } from "./TileTrigger";
 
 import { EntryStatusIcon, EntryStatusText, OpenTotalLine, useMarkedPaid } from "./EntryStatus";
 
@@ -128,6 +131,17 @@ function StatusEntryRow({
   recurring: boolean;
 }) {
   const tick = useMarkedPaid(e);
+  if (e.followsInstallment) {
+    return (
+      <InstallmentEntryRow entry={e} tracking={tracking}>
+        <EntryStatusIcon entry={e} tracking={tracking} recurring tick={tick} />
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <InstallmentBar entry={e} tracking={tracking} />
+          <EntryStatusText entry={tick.shown} tracking={tracking} recurring />
+        </span>
+      </InstallmentEntryRow>
+    );
+  }
   return (
     <EntryRow
       id={e.id}
@@ -143,6 +157,49 @@ function StatusEntryRow({
         </span>
       }
     />
+  );
+}
+
+/**
+ * An entry that follows its Rate: not editable here, a tap opens the Rate,
+ * where a change applies everywhere. Children: the status icon and line.
+ */
+function InstallmentEntryRow({
+  entry: e,
+  tracking,
+  children: [icon, status],
+}: {
+  entry: EntryView;
+  tracking: EntryTracking;
+  children: [ReactNode, ReactNode];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex min-w-0 items-start">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <TileTrigger
+          bare
+          anchor={`rate-${e.id}`}
+          label={`${e.label}, ${formatEuro(e.amount)}. Rate anzeigen`}
+          onOpen={() => setOpen(true)}
+          className={cx("flex min-h-11 min-w-0 items-center gap-2 rounded-field px-2 text-sm hover:bg-ink/5", focusRing)}
+        >
+          <span className="min-w-0 flex-1 truncate">{e.label}</span>
+          <span className="shrink-0 tabular-nums">{formatAmountInput(e.amount)}</span>
+          <IconChevronRight className="mx-2.5 h-4 w-4 shrink-0 text-muted" />
+        </TileTrigger>
+        <div className="-mt-1.5 min-w-0 px-2 pb-1">{status}</div>
+      </div>
+      {open && e.installmentId && (
+        <InstallmentSheet
+          id={e.installmentId}
+          name={e.label}
+          entry={tracking?.active ? e : null}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -169,25 +226,34 @@ export function NotDueList({
   const month = tracking?.month.month ?? null;
   return (
     <div className="mt-1 space-y-0.5 opacity-70">
-      {entries.map((e) => (
-        <EntryRow
-          key={e.id}
-          id={e.id}
-          label={e.label}
-          amount={e.amount}
-          formula={e.formula}
-          leading={<EntryStatusIcon entry={e} tracking={tracking} recurring notDue />}
-          status={
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <RepeatBadge entry={e} />
-              <span className="text-caption text-muted">
-                {notDueText(e, year, month)}
-                {month !== null && " · zählt jetzt 0 €"}
-              </span>
+      {entries.map((e) => {
+        const icon = <EntryStatusIcon entry={e} tracking={tracking} recurring notDue />;
+        const status = (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <RepeatBadge entry={e} />
+            <span className="text-caption text-muted">
+              {notDueText(e, year, month)}
+              {month !== null && " · zählt jetzt 0 €"}
             </span>
-          }
-        />
-      ))}
+          </span>
+        );
+        return e.followsInstallment ? (
+          <InstallmentEntryRow key={e.id} entry={e} tracking={tracking}>
+            {icon}
+            {status}
+          </InstallmentEntryRow>
+        ) : (
+          <EntryRow
+            key={e.id}
+            id={e.id}
+            label={e.label}
+            amount={e.amount}
+            formula={e.formula}
+            leading={icon}
+            status={status}
+          />
+        );
+      })}
     </div>
   );
 }

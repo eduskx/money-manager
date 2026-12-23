@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
+import { formatEuro } from "@/lib/format";
+import { installmentSum } from "@/lib/installments";
 import type { WeekPlan } from "@/lib/week-plan";
 import { LockMark } from "@/components/icons";
 import { ProgressRing } from "@/components/ui";
@@ -58,6 +60,9 @@ export function ExpenseColumnTile({
   const ringValue = actual ?? plan;
   const ringMax = actual === undefined ? income : weekPlan ? actual + weekPlan.reserved : plan;
   const icon = categoryIcon(column);
+  // The Monatsgrundlage says how much of it are Raten: that part ends.
+  const rates = actual === undefined && column.budgetLimit === null ? installmentSum(column.entries) : 0;
+  const detail = rates > 0 ? `davon ${formatEuro(rates)} Raten` : status.detail;
   // Once looked at, the hint has done its job: the list stays in the sheet.
   const { unseen, markSeen } = useUnseenSuggestions(suggestions);
 
@@ -129,7 +134,7 @@ export function ExpenseColumnTile({
           {status.headline}
         </span>
         <span className={`text-[13px] tabular-nums ${status.detailTone}`}>
-          {status.detail}
+          {detail}
         </span>
         {status.over && (
           <span className="mt-1.5 self-start rounded-full bg-warning/15 px-2 py-0.5 text-[12px] font-bold text-warning tabular-nums">

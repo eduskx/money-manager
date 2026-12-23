@@ -8,6 +8,7 @@ import { monthlyFromWeekly, weeksOf } from "@/lib/estimate";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
 import { personalHouseholdId } from "@/lib/household";
 import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
+import { adoptInstallments } from "@/lib/installment-plans";
 import { merchantKey } from "@/lib/transaction-rules";
 import { storeStatement } from "@/lib/transactions";
 import { dayToDate } from "@/lib/savings-deposits";
@@ -595,6 +596,7 @@ export async function createGuestUser(): Promise<GuestCredentials> {
       for (const seed of demoMonths()) {
         await createMonth(tx, scope, seed);
       }
+      await adoptInstallments(tx, householdId);
       await createSavingsAccounts(tx, scope);
       await seedTransactions(tx, scope);
     },

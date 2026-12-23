@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 
 import { deleteManualBooking, forgetBookingRule, loadBookingDetail, stopRepeating } from "@/lib/booking-detail-actions";
 import { renameTransaction, takeOutTransaction } from "@/lib/category-transaction-actions";
-import { createInstallment, createPlanFromBooking } from "@/lib/plan-from-booking-actions";
+import { createPlanFromBooking } from "@/lib/plan-from-booking-actions";
 import { prisma } from "@/lib/prisma";
 import { assignTransaction } from "@/lib/transaction-actions";
 import { resetDatabase } from "@/test/db";
@@ -181,7 +181,7 @@ describe("moving and removing", () => {
 describe("Wiederholt sich", () => {
   const rent = { counterparty: "Muster Amt", purpose: "Aktenzeichen 0000", amount: -50 };
 
-  it("finds the earlier payments, turns the booking into an installment and stops it again", async () => {
+  it("finds the earlier payments, turns the booking into a Rate", async () => {
     await booking({ ...rent, bookingDate: new Date(Date.UTC(2026, 9, 15)) });
     await booking({ ...rent, bookingDate: new Date(Date.UTC(2026, 10, 15)) });
     const t = await booking({ ...rent, ...placed(), bookingDate: new Date(Date.UTC(2026, 11, 15)) });
@@ -203,13 +203,14 @@ describe("Wiederholt sich", () => {
       dueDay: 15,
     });
 
-    session.userId = vera.id;
+    const entry = await prisma.entry.findFirstOrThrow();
+    const rate = { label: "Muster Amt", amount: 50, number: 3, count: 10, entryId: entry.id };
+    expect(await loadBookingDetail(t.id)).toMatchObject({ rate, rates: [{ id: entry.installmentId, label: "Muster Amt" }] });
+    // It ends or goes in its own sheet, not by "Wiederholt sich: Nein".
     expect(await stopRepeating(t.id)).toBe(false);
-    session.userId = anna.id;
-    expect(await stopRepeating(t.id)).toBe(true);
-    expect(await prisma.entry.count()).toBe(0);
-    const after = await prisma.transaction.findUniqueOrThrow({ where: { id: t.id } });
-    expect([after.columnId, after.entryId]).toEqual([decFood, null]);
+    // Another booking of the month can pay it, one from before it began can't.
+    const early = await booking({ ...rent, bookingDate: new Date(Date.UTC(2026, 8, 15)) });
+    expect(await loadBookingDetail(early.id)).toMatchObject({ rate: null, rates: [] });
   });
 
   it("stops it in later months and the Monatsgrundlage, not in earlier months", async () => {
@@ -230,6 +231,10 @@ describe("Wiederholt sich", () => {
     const entry = await add(dec, decFood);
     const t = await booking({ ...rent, ...placed(), entryId: entry.id });
 
+    session.userId = vera.id;
+    expect(await stopRepeating(t.id)).toBe(false);
+    session.userId = anna.id;
+
     expect(await stopRepeating(t.id)).toBe(true);
     expect((await prisma.entry.findMany()).map((e) => e.id)).toEqual([earlier.id]);
   });
@@ -237,32 +242,5 @@ describe("Wiederholt sich", () => {
   it("does not offer it for income", async () => {
     const t = await booking({ amount: 50 });
     expect((await loadBookingDetail(t.id))?.canRepeat).toBe(false);
-  });
-});
-
-describe("createInstallment", () => {
-  const phone = () => ({ columnId: decFood, label: "Handy", cents: 2000, count: 12, number: 10 });
-
-  it("adds an installment that began earlier", async () => {
-    expect(await createInstallment(phone())).toEqual({ ok: true });
-    const entries = await prisma.entry.findMany();
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
-      label: "Handy",
-      installmentCount: 12,
-      installmentFromYear: 2026,
-      installmentFromMonth: 3,
-    });
-    expect(await createInstallment(phone())).toEqual({ ok: false, reason: "name-taken" });
-  });
-
-  it("refuses a Richtwert category, viewers and strangers", async () => {
-    session.userId = vera.id;
-    expect(await createInstallment(phone())).toEqual({ ok: false, reason: "forbidden" });
-    session.userId = (await user("mallory")).id;
-    expect(await createInstallment(phone())).toEqual({ ok: false, reason: "no-category" });
-    session.userId = anna.id;
-    await prisma.expenseColumn.update({ where: { id: decFood }, data: { budgetLimit: 300 } });
-    expect(await createInstallment(phone())).toEqual({ ok: false, reason: "estimate-category" });
   });
 });

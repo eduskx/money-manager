@@ -3,12 +3,14 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { clearTemplate } from "@/lib/actions";
 import {
+  berlinYearMonth,
   totalsOfView,
   getOrCreateTemplate,
   loadMonthView,
 } from "@/lib/month";
 import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
+import { tidyBasis } from "@/lib/installment-plans";
 import { loadAccountOptions } from "@/lib/tagesgeld";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
 import { BudgetBoard } from "@/components/BudgetBoard";
@@ -33,6 +35,8 @@ export default async function VorlagePage() {
   ]);
   if (!user) redirect("/login");
 
+  // Raten that ended or are missing here (time passes without a write).
+  if (household.role !== "VIEWER") await tidyBasis(household.id);
   const view = await loadMonthView(template.id);
   const totals = totalsOfView(view);
 
@@ -96,6 +100,7 @@ export default async function VorlagePage() {
             installmentEmoji={household.installmentEmoji}
             view={view}
             totals={totals}
+            running={berlinYearMonth(new Date())}
             savingsAccounts={await loadAccountOptions(household.id)}
           />
         </div>

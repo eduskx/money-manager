@@ -14,11 +14,8 @@ import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "@/lib/installments";
 import {
-  createInstallment as create,
   loadPlanSuggestions,
   planFromBooking,
-  type NewInstallmentInput,
-  type NewInstallmentResult,
   type PlanFromBookingInput,
   type PlanFromBookingResult,
 } from "@/lib/plan-from-booking";
@@ -71,29 +68,6 @@ export async function createPlanFromBooking(
   const parsed = Input.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const result = await planFromBooking(householdId, parsed.data);
-  if (result.ok) revalidatePath("/dashboard", "layout");
-  return result;
-}
-
-const NewInstallment = z
-  .object({
-    columnId: Id,
-    label: z.string().trim().min(1).max(80),
-    cents: z.number().int().positive().max(100_000_000),
-    count: z.number().int().min(MIN_INSTALLMENTS).max(MAX_INSTALLMENTS),
-    number: z.number().int().min(1),
-  })
-  .refine((v) => v.number <= v.count);
-
-/** "Neue Rate" typed by hand, without a booking. */
-export async function createInstallment(
-  input: NewInstallmentInput,
-): Promise<NewInstallmentResult | { ok: false; reason: "invalid" | "forbidden" }> {
-  const householdId = await editableHouseholdId();
-  if (!householdId) return { ok: false, reason: "forbidden" };
-  const parsed = NewInstallment.safeParse(input);
-  if (!parsed.success) return { ok: false, reason: "invalid" };
-  const result = await create(householdId, parsed.data);
   if (result.ok) revalidatePath("/dashboard", "layout");
   return result;
 }

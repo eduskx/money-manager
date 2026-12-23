@@ -21,7 +21,7 @@ import { CarryOutRow, type CarryOut } from "@/components/budget/CarryOutRow";
 import { MonthBasisButton } from "@/components/budget/MonthBasisButton";
 import { SectionTile } from "@/components/budget/SectionTile";
 import { InstallmentsRow } from "@/components/budget/InstallmentsRow";
-import { installmentOverview } from "@/lib/installments";
+import { basisOverview, overviewOfEntries, type YearMonth } from "@/lib/installments";
 import { LONG_MONTHS } from "@/lib/recurrence";
 import { budgetSummary } from "@/components/budget/budget-summary";
 import { tileHeading } from "@/components/styles";
@@ -58,6 +58,7 @@ export function BudgetBoard({
   carryLabel = "Rest",
   actuals,
   tracking = null,
+  running = null,
   savingsAccounts = null,
   carryOut = null,
   head = null,
@@ -76,6 +77,8 @@ export function BudgetBoard({
   actuals?: MonthActuals;
   /** Real months: which month and whether paid / open can be judged. */
   tracking?: EntryTracking;
+  /** The Monatsgrundlage: the running month, its Raten are judged by it. */
+  running?: YearMonth | null;
   /** The household's savings accounts: a reserve can point to one (S4). */
   savingsAccounts?: SavingsAccountOption[] | null;
   /** What carries into the next existing month (tap to correct by hand). */
@@ -106,8 +109,6 @@ export function BudgetBoard({
     view.income,
     columns,
   );
-  // Running installments of this month (P7): one row under the two tiles.
-  const installments = tracking ? installmentOverview(view.columns, tracking.month) : null;
   const share =
     totals.income > 0 ? (totals.ruecklagen / totals.income) * 100 : 0;
 
@@ -162,20 +163,12 @@ export function BudgetBoard({
               {income("card")}
               {reserves("card")}
             </div>
-            {installments && tracking && (
+            {tracking && (
               <InstallmentsRow
-                overview={installments}
+                overview={overviewOfEntries(view.columns, tracking.month)}
                 emoji={installmentEmoji}
-                monthId={monthId}
                 monthName={LONG_MONTHS[tracking.month.month - 1]}
-                hasBookings={tracking.active}
-                columns={view.columns.map(({ id, name, emoji, fixed, budgetLimit }) => ({
-                  id,
-                  name,
-                  emoji,
-                  fixed,
-                  budgetLimit,
-                }))}
+                className="mt-3"
               />
             )}
             {carryOut && <CarryOutRow carryOut={carryOut} />}
@@ -187,6 +180,14 @@ export function BudgetBoard({
           <div className="grid grid-cols-2 gap-3">
             {income("tile")}
             {reserves("tile")}
+            {running && (
+              <InstallmentsRow
+                overview={basisOverview(view.columns, running)}
+                emoji={installmentEmoji}
+                monthName={null}
+                className="col-span-2"
+              />
+            )}
           </div>
         </>
       )}

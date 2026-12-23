@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { setEntryDueDay, setEntryMarkedPaid, setEntryRecurrence } from "@/lib/actions";
 import {
@@ -23,6 +23,7 @@ import {
   type RepeatMonths,
 } from "@/lib/recurrence";
 import {
+  installmentBasisLabel,
   installmentLabel,
   installmentSpan,
   isInstallment,
@@ -31,11 +32,12 @@ import {
   normalizeInstallment,
 } from "@/lib/installments";
 import { IconCalendar, IconCheck, IconRefresh } from "@/components/icons";
-import { Button, cx, focusRing, Sheet, Stepper } from "@/components/ui";
+import { InstallmentSheet } from "@/components/installments/InstallmentSheet";
+import { Button, Chip, cx, focusRing, Sheet, Stepper } from "@/components/ui";
 
+import { DayGrid, DayPicker } from "./DayPicker";
 import { EntryLinkSection } from "./EntryLink";
-
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+import { MonthPicker } from "./MonthPicker";
 
 const TEXT_TONE: Record<StatusTone, string> = {
   positive: "text-muted",
@@ -51,6 +53,8 @@ export type StatusEntry = {
   dueDay: number | null;
   repeatMonths: number | null;
   dueMonth: number | null;
+  /** Its Rate: "Wie oft?" is then the sheet of that Rate. */
+  installmentId?: string | null;
   installmentCount?: number | null;
   installmentFromYear?: number | null;
   installmentFromMonth?: number | null;
@@ -93,6 +97,11 @@ function StatusMark({ kind }: { kind: StatusKind }) {
       return <IconCalendar className="h-5 w-5 text-faint" />;
   }
 }
+
+const thisMonth = () => {
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+};
 
 type MarkedPaid = { shown: StatusEntry; toggle: () => void };
 
@@ -216,6 +225,9 @@ function DueSheet({
     });
   }
 
+  if (entry.installmentId) {
+    return open ? <InstallmentSheet id={entry.installmentId} name={entry.label} entry={tracking?.active ? entry : null} onClose={onClose} /> : null;
+  }
   if (recurring) {
     return <RecurrenceSheet open={open} onClose={onClose} entry={entry} tracking={tracking} />;
   }
@@ -225,33 +237,7 @@ function DueSheet({
       <p className={cx("mx-1 text-callout text-muted", tracking?.active && "mt-5")}>
         Wann ist das jeden Monat fällig?
       </p>
-      <div
-        role="group"
-        aria-label="Tag im Monat"
-        className="mt-3 grid grid-cols-7 gap-1.5"
-      >
-        {DAYS.map((day) => {
-          const on = entry.dueDay === day;
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={on}
-              disabled={pending}
-              onClick={() => choose(day)}
-              className={cx(
-                "h-11 rounded-field text-callout font-semibold tabular-nums transition-colors duration-(--motion-fast)",
-                on
-                  ? "bg-accent text-on-accent"
-                  : "bg-sunken text-ink hover:bg-line",
-                focusRing,
-              )}
-            >
-              {day}
-            </button>
-          );
-        })}
-      </div>
+      <DayGrid value={entry.dueDay} disabled={pending} onChange={choose} />
       <p className="mx-1 mt-3 text-caption text-muted">
         Gilt auch für die Monatsgrundlage und spätere Monate.
       </p>
@@ -273,37 +259,6 @@ function DueSheet({
         </Button>
       )}
     </Sheet>
-  );
-}
-
-const QUICK_DAYS = [1, 15] as const;
-
-/** A round choice chip of the "Wie oft?" sheet. */
-function Choice({
-  on,
-  onClick,
-  children,
-  className,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cx(
-        "min-h-11 rounded-full px-4 text-callout font-semibold transition-colors duration-(--motion-fast)",
-        on ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
-        focusRing,
-        className,
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -334,16 +289,12 @@ function RecurrenceSheet({
   );
   const [dueMonth, setDueMonth] = useState<number>(entry.dueMonth ?? month ?? 1);
   const [day, setDay] = useState<number | null>(entry.dueDay);
-  const [otherDay, setOtherDay] = useState(
-    entry.dueDay !== null && !QUICK_DAYS.includes(entry.dueDay as 1 | 15),
-  );
   // The first installment: the entry's own, else the month shown (else today).
   const [count, setCount] = useState(entry.installmentCount ?? 6);
   const [from, setFrom] = useState(() => {
     if (current) return { year: entry.installmentFromYear as number, month: entry.installmentFromMonth as number };
     if (tracking) return tracking.month;
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+    return thisMonth();
   });
 
   const rate = repeat === "rate";
@@ -384,13 +335,13 @@ function RecurrenceSheet({
       <p className="mx-1 mt-4 text-callout font-semibold text-muted">Wie oft?</p>
       <div role="group" aria-label="Wie oft" className="mt-2 flex flex-wrap gap-2">
         {REPEAT_OPTIONS.map((r) => (
-          <Choice key={r} on={repeat === r} onClick={() => setRepeat(r)}>
+          <Chip key={r} selected={repeat === r} onClick={() => setRepeat(r)}>
             {REPEAT_LABEL[r]}
-          </Choice>
+          </Chip>
         ))}
-        <Choice on={rate} onClick={() => setRepeat("rate")}>
+        <Chip selected={rate} onClick={() => setRepeat("rate")}>
           Als Rate
-        </Choice>
+        </Chip>
       </div>
 
       {rate && (
@@ -406,42 +357,7 @@ function RecurrenceSheet({
           </div>
 
           <p className="mx-1 mt-4 text-callout font-semibold text-muted">Erste Rate</p>
-          <div className="mt-1 flex items-center justify-center gap-2">
-            <StepButton
-              label="Jahr zurück"
-              onClick={() => setFrom((f) => ({ ...f, year: f.year - 1 }))}
-            >
-              ‹
-            </StepButton>
-            <span className="min-w-14 text-center text-callout font-semibold tabular-nums">{from.year}</span>
-            <StepButton
-              label="Jahr vor"
-              onClick={() => setFrom((f) => ({ ...f, year: f.year + 1 }))}
-            >
-              ›
-            </StepButton>
-          </div>
-          <div role="group" aria-label="Monat der ersten Rate" className="mt-2 grid grid-cols-6 gap-1.5">
-            {SHORT_MONTHS.map((name, i) => {
-              const on = from.month === i + 1;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`${LONG_MONTHS[i]} ${from.year}`}
-                  onClick={() => setFrom((f) => ({ ...f, month: i + 1 }))}
-                  className={cx(
-                    "h-11 rounded-field text-callout font-semibold transition-colors duration-(--motion-fast)",
-                    on ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
-                    focusRing,
-                  )}
-                >
-                  {name}
-                </button>
-              );
-            })}
-          </div>
+          <MonthPicker label="Monat der ersten Rate" value={from} onChange={setFrom} />
         </>
       )}
 
@@ -481,52 +397,7 @@ function RecurrenceSheet({
       )}
 
       <p className="mx-1 mt-4 text-callout font-semibold text-muted">Am</p>
-      <div role="group" aria-label="Tag" className="mt-2 flex flex-wrap gap-2">
-        {QUICK_DAYS.map((d) => (
-          <Choice
-            key={d}
-            on={!otherDay && day === d}
-            onClick={() => {
-              setOtherDay(false);
-              setDay(d);
-            }}
-            className="tabular-nums"
-          >
-            {d}.
-          </Choice>
-        ))}
-        <Choice on={otherDay} onClick={() => setOtherDay(true)}>
-          {otherDay && day !== null ? `Am ${day}.` : "Anderer Tag"}
-        </Choice>
-        <Choice
-          on={!otherDay && day === null}
-          onClick={() => {
-            setOtherDay(false);
-            setDay(null);
-          }}
-        >
-          Kein Termin
-        </Choice>
-      </div>
-      {otherDay && (
-        <div role="group" aria-label="Tag im Monat" className="mt-3 grid grid-cols-7 gap-1.5">
-          {DAYS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={day === d}
-              onClick={() => setDay(d)}
-              className={cx(
-                "h-11 rounded-field text-callout font-semibold tabular-nums transition-colors duration-(--motion-fast)",
-                day === d ? "bg-accent text-on-accent" : "bg-sunken text-ink hover:bg-line",
-                focusRing,
-              )}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-      )}
+      <DayPicker value={day} onChange={setDay} />
 
       {rate && (
         <p className="mt-4 rounded-tile bg-accent/10 px-4 py-3 text-callout text-ink">
@@ -553,31 +424,6 @@ function RecurrenceSheet({
   );
 }
 
-/** A square − / + or ‹ / › button of the installment steppers. */
-function StepButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className={cx(
-        "grid h-11 w-11 place-items-center rounded-field text-section font-bold text-muted hover:bg-sunken",
-        focusRing,
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 /**
  * The line under the name: "bezahlt", "fällig am 20. · überfällig" …, and for
  * fixed amounts the rhythm as a button ("jeden Monat", "Rate 5 von 10"; T2).
@@ -593,7 +439,10 @@ export function EntryStatusText({
 }) {
   const [open, setOpen] = useState(false);
   const view = entryStatusView(entry, tracking);
-  const rhythm = (tracking && installmentLabel(entry, tracking.month)) ?? repeatBadge(entry) ?? "jeden Monat";
+  const rhythm =
+    (tracking ? installmentLabel(entry, tracking.month) : installmentBasisLabel(entry, thisMonth())) ??
+    repeatBadge(entry) ??
+    "jeden Monat";
   return (
     <>
       {recurring && (
@@ -608,7 +457,7 @@ export function EntryStatusText({
             focusRing,
           )}
         >
-          <IconRefresh className="h-3.5 w-3.5" />
+          {!entry.installmentId && <IconRefresh className="h-3.5 w-3.5" />}
           {rhythm}
         </button>
       )}

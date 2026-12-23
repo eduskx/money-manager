@@ -23,6 +23,7 @@ import { categoryIcon } from "@/components/budget/column-status";
 import { IconChevronLeft } from "@/components/icons";
 import { Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
 
+import { BookingInstallment, NewBookingInstallment } from "./BookingInstallment";
 import { BookingRepeat } from "./BookingRepeat";
 import { Group, GroupLink, OptionRow, rowClass, SettingRow } from "./BookingRows";
 import { ASSIGN_FAILED, formatDay, formatMonth, formatSigned, SOURCE_LABEL } from "./labels";
@@ -38,7 +39,7 @@ export type BookingHead = {
   date?: string;
 };
 
-type Step = "overview" | "kind" | "column" | "month" | "title" | "repeat";
+type Step = "overview" | "kind" | "column" | "month" | "title" | "repeat" | "rate" | "newRate";
 
 /** What an open booking is assigned with; `columns` names the category in the toast. */
 type PlaceOptions = { month: YearMonth; learn: boolean; columns: DetailColumn[] | null };
@@ -68,7 +69,7 @@ export function BookingSheet({
   head: BookingHead;
   /** Still in "Zu prüfen". */
   open: boolean;
-  /** Opens at "Wiederholt sich" with "Als Rate" chosen. */
+  /** Opens at "Neue Rate", filled from the booking. */
   asRate?: boolean;
   busy: boolean;
   onClose: () => void;
@@ -81,7 +82,7 @@ export function BookingSheet({
 }) {
   const [detail, setDetail] = useState<BookingDetail | null>(null);
   const [step, setStep] = useState<Step>(
-    asRate ? "repeat" : open ? (head.amount > 0 ? "kind" : "column") : "overview",
+    asRate ? "newRate" : open ? (head.amount > 0 ? "kind" : "column") : "overview",
   );
   // Picked under "Zählt für" but not saved yet: the category comes next.
   const [pickedMonth, setPickedMonth] = useState<YearMonth | null>(null);
@@ -193,6 +194,15 @@ export function BookingSheet({
     });
   }
 
+  /** From the inbox or the Raten page the job is done; else back to the details. */
+  function saved(message: string) {
+    if (open || asRate) return onDone(message);
+    save(async () => null);
+  }
+
+  /** Without any Rate to choose from, straight to a new one. */
+  const openRate = () => go(detail?.rates.length ? "rate" : "newRate");
+
   const sections = useSectionLabels();
   const merchant = detail?.merchant ?? head.title;
   const title = detail?.customTitle ?? merchant;
@@ -222,7 +232,7 @@ export function BookingSheet({
           key={step}
           title={STEP_TITLE[step]}
           subtitle={`${title} · ${formatSigned(head.amount, head.currency)}`}
-          onBack={back}
+          onBack={() => (step === "newRate" && detail?.rates.length ? go("rate") : back())}
         />
       )}
 
@@ -254,18 +264,25 @@ export function BookingSheet({
         </Group>
       ) : step === "column" ? (
         columns?.length ? (
-          <Group>
-            {columns.map((c) => (
-              <OptionRow
-                key={c.id}
-                icon={categoryIcon(c)}
-                label={c.name}
-                selected={place?.kind === "column" && place.columnId === c.id}
-                busy={busy}
-                onClick={() => choose({ kind: "column", columnId: c.id })}
-              />
-            ))}
-          </Group>
+          <>
+            <Group>
+              {columns.map((c) => (
+                <OptionRow
+                  key={c.id}
+                  icon={categoryIcon(c)}
+                  label={c.name}
+                  selected={place?.kind === "column" && place.columnId === c.id}
+                  busy={busy}
+                  onClick={() => choose({ kind: "column", columnId: c.id })}
+                />
+              ))}
+            </Group>
+            {open && detail.canRepeat && (
+              <Group accent>
+                <SettingRow label="Rate" value="zuordnen" accent busy={busy} onClick={openRate} />
+              </Group>
+            )}
+          </>
         ) : (
           <p className="mx-1 mt-4 text-callout text-muted">
             {formatMonth(month.year, month.month)} hat noch keine Kategorien. Leg den Monat zuerst unter „Monat“ an
@@ -287,13 +304,12 @@ export function BookingSheet({
       ) : step === "repeat" ? (
         <BookingRepeat
           detail={detail}
-          startWithRate={asRate}
-          onSaved={(message) => {
-            // From the inbox or the Raten sheet the job is done; else back to the details.
-            if (open || asRate) return onDone(message);
-            save(async () => null);
-          }}
+          onSaved={saved}
         />
+      ) : step === "rate" ? (
+        <BookingInstallment detail={detail} onNew={() => go("newRate")} onSaved={saved} />
+      ) : step === "newRate" ? (
+        <NewBookingInstallment detail={detail} month={month} onSaved={saved} />
       ) : step === "title" ? (
         <TitleForm
           detail={detail}
@@ -331,12 +347,22 @@ export function BookingSheet({
           {detail.canRepeat && (
             <Group accent>
               <SettingRow
-                label="Wiederholt sich"
-                value={repeatText(detail.repeat, detail.month)}
+                label="Rate"
+                value={detail.rate ? `${detail.rate.number} von ${detail.rate.count}` : "keine"}
                 accent
                 busy={busy}
-                onClick={() => go("repeat")}
+                onClick={openRate}
               />
+              {/* A Rate repeats until it ends: one row says it all. */}
+              {!detail.rate && (
+                <SettingRow
+                  label="Wiederholt sich"
+                  value={repeatText(detail.repeat, detail.month)}
+                  accent
+                  busy={busy}
+                  onClick={() => go("repeat")}
+                />
+              )}
             </Group>
           )}
 
@@ -438,6 +464,8 @@ const STEP_TITLE: Record<Exclude<Step, "overview">, string> = {
   month: "Zählt für",
   title: "Eigener Titel",
   repeat: "Wiederholt sich",
+  rate: "Zu welcher Rate?",
+  newRate: "Neue Rate",
 };
 
 function StepHead({ title, subtitle, onBack }: { title: string; subtitle: string; onBack: () => void }) {

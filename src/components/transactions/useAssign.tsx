@@ -16,7 +16,7 @@ import { useSectionLabels } from "@/components/SectionLabelsProvider";
 export type AssignTarget = BookingHead & {
   /** Assigned already; false = still in "Zu prüfen". */
   assigned: boolean;
-  /** Opens at "Wiederholt sich" with "Als Rate" chosen (Raten sheet). */
+  /** Opens at "Neue Rate" (Raten page). */
   asRate?: boolean;
   /** Set when it is split: the split sheet opens instead. */
   split?: { year: number; month: number; columns: ColumnOption[] | null; parts: SplitPartView[] } | null;
