@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { loadAccountSecurity } from "@/lib/account-security";
 import { GUEST_TTL_DAYS } from "@/lib/guest";
 import { getSessionUser } from "@/lib/user";
 import { ProfileSettings } from "@/components/ProfileSettings";
@@ -36,6 +37,9 @@ export default async function ProfilPage({
     searchParams,
   ]);
   const tab = parseSettingsTab(params.tab, bank.enabled);
+
+  const security =
+    tab === "konto" && !user.isGuest ? await loadAccountSecurity(user.id) : null;
 
   // Ablaufdatum eines Gast-Kontos. Bewusst hier formatiert und als Text
   // weitergegeben: Der Server kennt die Zeitzone, der Client würde beim
@@ -90,10 +94,12 @@ export default async function ProfilPage({
 
       {tab === "konto" && (
         <div className="mt-4">
+          {/* A new password closes its sheet: the key changes with it. */}
           <ProfileSettings
+            key={user.sessionVersion}
             name={user.name ?? ""}
             email={user.email}
-            isGuest={user.isGuest}
+            security={security}
             guestExpiresAt={guestExpiresAt}
             passwordChanged={params.passwort === "neu"}
           />

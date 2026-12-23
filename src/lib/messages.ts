@@ -6,5 +6,10 @@ export const CHECK_INPUT = "Da stimmt etwas nicht. Prüf bitte deine Eingaben.";
 
 /** The rate limit stopped a password check or a new account. */
 export const TOO_MANY_ATTEMPTS = "Das waren zu viele Versuche. Warte kurz und probier es dann noch einmal.";
-/** How the credentials provider tells the login action about it. */
+/** How the credentials provider tells the login action what is wrong. */
 export const TOO_MANY_ATTEMPTS_CODE = "too_many_attempts";
+export const SECOND_FACTOR_CODE = "second_factor";
+export const WRONG_CODE_CODE = "wrong_code";
+
+export const WRONG_PASSWORD = "Das Passwort ist falsch.";
+export const PASSKEY_FAILED = "Das hat mit dem Passkey nicht geklappt. Versuch es bitte noch einmal.";

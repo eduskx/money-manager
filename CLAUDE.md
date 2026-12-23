@@ -879,6 +879,24 @@ so CSV import and bank sync both get it.
   signed out. The proxy has no DB and can't check it. After such a change the
   action must end in a **redirect**: rendered in the same request, the page
   still sees the old cookie and lands on `/login`.
+- **Passkeys + recovery codes** (Edu's picks A + A, 2026-12-23; `passkeys.ts`,
+  `recovery-codes.ts`, `one-time-token.ts`, actions `sign-in-actions.ts` /
+  `security-actions.ts`, UI `components/account/`): with at least one passkey
+  the password alone never signs in (checked in `checkSignIn`, so Auth.js'
+  own endpoint can't skip it); the passkey alone does. 8 one-time codes stand
+  in for the passkey and set a forgotten password (`/passwort-vergessen`, no
+  mail service). Only scrypt hashes are stored; codes are readable once.
+  Challenges and session tickets are single-use rows in `OneTimeToken`.
+  `openSession(userId)` signs in WITHOUT any further check: call it only after
+  the proof. Adding/deleting a passkey and new codes ask for the password.
+- **Passkeys belong to `monatsblick.vercel.app`** (`PRODUCTION_ORIGIN`). A new
+  domain means every passkey has to be set up again.
+- **Login page**: static with both faces; `data-passkey-device` on `<html>`
+  (inline script, localStorage hint, `passkey-device.ts`) picks the passkey
+  button or the form. New passwords need 15 characters (`password-rules.ts`),
+  older ones keep working.
+- `package.json` `overrides`: next-auth's optional peer wants an old
+  SimpleWebAuthn for its own passkey provider, which we don't use.
 - **E-mail addresses** always go through `normalizeEmail`/`emailSchema`
   (`email.ts`); the column itself is case-sensitive.
 - Deleting an account or household ends its bank consents
@@ -1244,9 +1262,10 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Zahnrad oben (Name/Art/Löschen) |
-| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|bank|konto`, `settings-tabs.ts`): Darstellung, Bankverbindungen + CSV-Import, Konto (Name, E-Mail, Passwort, Abmelden, Löschen) |
+| `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|bank|konto`, `settings-tabs.ts`): Darstellung, Bankverbindungen + CSV-Import, Konto as a list, each row opens a sheet (Name, E-Mail, Passkeys, Codes, Passwort, Abmelden, Löschen) |
 | `/dashboard/haushalt` | Aktiver Haushalt: Name, Mitglieder + Rollen, Einladen (`?einladen=1` öffnet das Sheet), Verlassen/Löschen |
 | `/beispiel-umsaetze.csv` | Öffentlich: synthetischer DKB-Export des Vormonats (Gast-Demo) |
+| `/passwort-vergessen` | Public: new password with a recovery code |
 | `/einladung/[token]` | Öffentlich, `noindex`, `no-referrer`: Einladung ansehen, annehmen oder erst anmelden/registrieren |
 
 ## Stand & offene Punkte
@@ -1284,7 +1303,7 @@ kein `bg-gray-50`, kein `emerald`.
   empfohlen: anonymes Konto in der DB (`isGuest`), **mit Beispieldaten** (ein
   leerer Gast zeigt nichts) und Lazy-Cleanup alter Gäste beim nächsten
   Gast-Login — kein Cron nötig. Speicher ist kein Argument: ~10 KB pro Gast.
-- **`/login`, `/register`, `/design` sind statisch** (CDN, kein Function-Kaltstart).
+- **`/login`, `/register`, `/passwort-vergessen`, `/design` sind statisch** (CDN, kein Function-Kaltstart).
   Deshalb liest das Root-Layout **keine Session**: Es rendert immer
   `DEFAULT_PALETTE`; die Farbwelt des Nutzers setzt erst das Dashboard-Layout
   über `PaletteSync` (Inline-Script beim Hard-Load, `useLayoutEffect` bei

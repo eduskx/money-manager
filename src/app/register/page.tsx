@@ -4,6 +4,7 @@ import { Suspense, useActionState } from "react";
 import Link from "next/link";
 import { NextField } from "@/components/NextField";
 import { register } from "@/lib/actions";
+import { MIN_PASSWORD_LENGTH, PASSWORD_HINT } from "@/lib/password-rules";
 import {
   fieldClass,
   labelClass,
@@ -76,11 +77,11 @@ export default function RegisterPage() {
               name="password"
               type="password"
               required
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               autoComplete="new-password"
               className={fieldClass}
             />
-            <p className="mt-1 text-xs text-faint">Mindestens 8 Zeichen.</p>
+            <p className="mt-1 text-xs text-muted">{PASSWORD_HINT}</p>
           </div>
 
           {errorMessage && (

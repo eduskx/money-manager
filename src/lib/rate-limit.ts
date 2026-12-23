@@ -27,6 +27,8 @@ export const LIMITS = {
   /** Many visitors guessing at one account. High, so that nobody can lock
    *  the owner out from a single connection (loginPair stops them first). */
   loginEmail: { max: 100, seconds: HOUR },
+  /** Asking for a passkey sign-in and answering it. */
+  passkeyIp: { max: 100, seconds: 15 * MINUTE },
   /** Password prompts while signed in (e-mail, password, delete account). */
   confirmPassword: { max: 10, seconds: 15 * MINUTE },
   /** Moving the account to another address (also tells if one is taken). */

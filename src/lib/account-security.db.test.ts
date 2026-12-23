@@ -28,14 +28,14 @@ vi.mock("next/headers", () => ({
 }));
 
 import { deleteAccount, loginAsGuest, register, updateEmail, updatePassword } from "@/lib/actions";
-import { checkSignIn } from "@/lib/credentials";
+import { checkSignIn, checkTicket } from "@/lib/credentials";
 import { TOO_MANY_ATTEMPTS } from "@/lib/messages";
 import { prisma } from "@/lib/prisma";
 import { LIMITS, takeAttempt } from "@/lib/rate-limit";
 import { checkToken } from "@/lib/session-token";
 import { form, resetDatabase } from "@/test/db";
 
-const PASSWORD = "richtig-geheim";
+const PASSWORD = "richtig-geheim-und-lang";
 const EMAIL = "erika@example.invalid";
 let userId: string;
 
@@ -160,12 +160,11 @@ describe("sessions", () => {
 
     expect(await checkToken(old)).toBeNull();
     expect(await checkToken(other!)).toBeNull();
-    // This device signs in again with the new password.
-    expect(request.signIn).toHaveBeenCalledWith("credentials", {
-      email: EMAIL,
-      password: change.next,
-      redirectTo: "/dashboard/profil?tab=konto&passwort=neu",
-    });
+    // This device signs in again right away, with a ticket that works once.
+    const [provider, { ticket, redirectTo }] = request.signIn.mock.calls[0];
+    expect([provider, redirectTo]).toEqual(["ticket", "/dashboard/profil?tab=konto&passwort=neu"]);
+    expect(await checkTicket(ticket)).toMatchObject({ id: userId, sessionVersion: 1 });
+    expect(await checkTicket(ticket)).toBeNull();
     const result = await signIn(change.next);
     expect(result.ok && (await checkToken({}, result.user))).toMatchObject({ id: userId, sessionVersion: 1 });
   });
