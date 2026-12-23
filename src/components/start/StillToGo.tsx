@@ -7,11 +7,11 @@ import type { StillToGo, StillToGoGroupKey } from "@/lib/still-to-go";
 import { TileTrigger } from "@/components/budget/TileTrigger";
 import { IconChevronRight } from "@/components/icons";
 import { cx, Sheet } from "@/components/ui";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
-const GROUP_TITLE: Record<StillToGoGroupKey, string> = {
+const GROUP_TITLE: Record<Exclude<StillToGoGroupKey, "reserves">, string> = {
   dated: "Mit Termin",
   undated: "Ohne festen Termin",
-  reserves: "Rücklagen",
   estimates: "Reserviert",
   spent: "Schon ausgegeben",
 };
@@ -24,6 +24,7 @@ const GROUP_TITLE: Record<StillToGoGroupKey, string> = {
 export function StillToGoButton({ toGo, until }: { toGo: StillToGo; until: string }) {
   const [open, setOpen] = useState(false);
   const total = formatEuro(toGo.total);
+  const sections = useSectionLabels();
 
   return (
     <>
@@ -52,7 +53,7 @@ export function StillToGoButton({ toGo, until }: { toGo: StillToGo; until: strin
           <section key={group.key} className="mt-5">
             <h3 className="mx-1 flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
               <span className="text-micro font-bold tracking-[0.12em] text-muted uppercase">
-                {GROUP_TITLE[group.key]}
+                {group.key === "reserves" ? sections.RUECKLAGE.name : GROUP_TITLE[group.key]}
               </span>
               <span className="text-callout font-bold tabular-nums">{formatEuro(group.total)}</span>
             </h3>

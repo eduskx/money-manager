@@ -10,9 +10,12 @@ import { parseAmount } from "@/lib/calc";
 import { formatEuro } from "@/lib/format";
 import { MAX_INSTALLMENTS, MIN_INSTALLMENTS, type InstallmentOverview } from "@/lib/installments";
 import { createInstallment, loadPlanSuggestionList } from "@/lib/plan-from-booking-actions";
+import { setSectionEmoji } from "@/lib/section-label-actions";
+import { STANDARD_INSTALLMENT_EMOJI } from "@/lib/section-labels";
 import type { PlanSuggestion } from "@/lib/plan-suggestions";
 import { PLAN_FAILED } from "@/components/transactions/BookingRepeat";
 import { useAssign } from "@/components/transactions/useAssign";
+import { EditableHead } from "@/components/EditableHead";
 import { IconSearch } from "@/components/icons";
 import { Button, Chip, cx, focusRing, Sheet, Skeleton, Stepper, TextField } from "@/components/ui";
 
@@ -41,12 +44,15 @@ const MAX_MONTHLY_HINTS = 5;
  */
 export function InstallmentsRow({
   overview,
+  emoji,
   monthId,
   monthName,
   hasBookings,
   columns,
 }: {
   overview: InstallmentOverview;
+  /** The household's own emoji, null = the standard one. */
+  emoji: string | null;
   monthId: string;
   monthName: string;
   /** Bank data: suggestions and picking a booking make sense. */
@@ -70,7 +76,7 @@ export function InstallmentsRow({
         className="mt-3 flex-row items-center gap-3"
       >
         <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-[20px]">
-          🧾
+          {emoji ?? STANDARD_INSTALLMENT_EMOJI}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-bold leading-snug">{title}</span>
@@ -81,7 +87,13 @@ export function InstallmentsRow({
         </span>
       </TileTrigger>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Raten">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Raten" hideTitle>
+        {/* Only the emoji can change (Edu, 2026-12-23), the name stays. */}
+        <EditableHead
+          id="INSTALLMENTS"
+          name="Raten"
+          icon={{ value: emoji, fallback: STANDARD_INSTALLMENT_EMOJI, action: setSectionEmoji }}
+        />
         {open && (
           <InstallmentsSheet
             overview={overview}
@@ -171,7 +183,7 @@ function InstallmentsSheet({
 
   return (
     <>
-      <p className="mx-1 -mt-1 text-callout text-muted tabular-nums">
+      <p className="mx-1 mt-2.5 text-callout text-muted tabular-nums">
         {items.length > 0
           ? `Noch ${formatEuro(remainingTotal)} offen`
           : "Trag ein, was du abzahlst. Die App zählt mit und hört nach der letzten Rate auf."}

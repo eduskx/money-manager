@@ -4,10 +4,12 @@ import { hasLiveBankConnection } from "@/lib/bank/context";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
 import { resolvePalette } from "@/lib/palette";
+import { sectionLabels } from "@/lib/section-labels";
 import { getSessionUser } from "@/lib/user";
 import { BankAutoRefresh } from "@/components/bank/BankAutoRefresh";
 import { PaletteSync } from "@/components/PaletteSync";
 import { MobileNav } from "@/components/shell/MobileNav";
+import { SectionLabelsProvider } from "@/components/SectionLabelsProvider";
 import { Sidebar } from "@/components/shell/Sidebar";
 
 // Fängt einen Fall ab, den es erst seit dem Gast-Modus gibt: eine gültige
@@ -60,7 +62,7 @@ export default async function DashboardLayout({
           id="inhalt"
           className="min-w-0 flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12"
         >
-          {children}
+          <SectionLabelsProvider labels={sectionLabels(household)}>{children}</SectionLabelsProvider>
         </main>
       </div>
       <MobileNav />

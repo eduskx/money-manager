@@ -9,6 +9,7 @@ import { IconChevronDown, IconSearch } from "@/components/icons";
 import { cx, focusRing } from "@/components/ui";
 
 import { MonthRangePicker } from "./MonthRangePicker";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 
 const TYPES: { value: SearchType; label: string }[] = [
   { value: "all", label: "Art" },
@@ -27,11 +28,6 @@ const pill = cx(
 
 const active = "border-accent bg-accent text-on-accent";
 const idle = "border-line bg-surface text-ink hover:bg-sunken";
-
-const FIXED_CATEGORIES = [
-  { value: "einnahme", label: "Einnahme" },
-  { value: "ruecklage", label: "Rücklage" },
-];
 
 /**
  * Search field and filter chips of "Alle Umsätze" (T5, Edu's pick A). They
@@ -57,6 +53,11 @@ export function SearchControls({
   max: MonthRef;
 }) {
   const router = useRouter();
+  const sections = useSectionLabels();
+  const fixedCategories = [
+    { value: "einnahme", label: sections.INCOME.one },
+    { value: "ruecklage", label: sections.RUECKLAGE.one },
+  ];
   const [pending, startTransition] = useTransition();
   const [text, setText] = useState(filters.q);
   const [picking, setPicking] = useState(false);
@@ -71,7 +72,7 @@ export function SearchControls({
   );
   const categoryLabel =
     filters.category &&
-    (FIXED_CATEGORIES.find((c) => c.value === filters.category)?.label ??
+    (fixedCategories.find((c) => c.value === filters.category)?.label ??
       categories.find((c) => c.toLowerCase() === filters.category) ??
       filters.category);
 
@@ -149,7 +150,7 @@ export function SearchControls({
                 {c}
               </option>
             ))}
-            {FIXED_CATEGORIES.map((c) => (
+            {fixedCategories.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>

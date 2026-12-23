@@ -2,6 +2,7 @@
 
 import type { TransactionSource } from "@prisma/client";
 
+import type { SectionLabels } from "@/lib/section-labels";
 import type { ColumnOption, ManualChoice } from "@/lib/transactions";
 
 export const SOURCE_LABEL: Record<TransactionSource, string> = {
@@ -47,9 +48,9 @@ export function formatMonth(year: number, month: number): string {
   return monthFormat.format(new Date(year, month - 1));
 }
 
-export function choiceLabel(choice: ManualChoice, columns: readonly ColumnOption[] | null): string {
+export function choiceLabel(choice: ManualChoice, columns: readonly ColumnOption[] | null, sections: SectionLabels): string {
   if (choice.kind === "ignore") return "Ignorieren";
-  if (choice.kind === "section") return choice.section === "INCOME" ? "Einnahme" : "Rücklage";
+  if (choice.kind === "section") return sections[choice.section].one;
   return columns?.find((c) => c.id === choice.columnId)?.name ?? "Kategorie";
 }
 

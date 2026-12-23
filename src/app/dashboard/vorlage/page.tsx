@@ -16,6 +16,7 @@ import { CarryOverSwitch } from "@/components/CarryOverSwitch";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { SubPageHeader } from "@/components/shell/SubPageHeader";
 import { TemplateInfoButton } from "@/components/budget/TemplateInfoButton";
+import { sectionLabels } from "@/lib/section-labels";
 
 // The standard plan (stored as the household's template month): same layout
 // as a month. Every new month is filled from it (month-autofill.ts).
@@ -91,6 +92,8 @@ export default async function VorlagePage() {
         <div className="mt-6">
           <BudgetBoard
             monthId={template.id}
+            labels={sectionLabels(household)}
+            installmentEmoji={household.installmentEmoji}
             view={view}
             totals={totals}
             savingsAccounts={await loadAccountOptions(household.id)}

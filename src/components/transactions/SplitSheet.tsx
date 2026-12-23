@@ -8,6 +8,8 @@ import type { ColumnOption, SplitPartView } from "@/lib/transactions";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
 import { formatDay, formatSigned } from "./labels";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
+import type { SectionLabels } from "@/lib/section-labels";
 
 export type SplitSheetTarget = {
   id: string;
@@ -25,15 +27,14 @@ export type SplitSheetTarget = {
 
 type Row = { key: string; text: string };
 
-const SECTION_TARGETS: { key: string; label: string; target: SplitTarget }[] = [
-  { key: "s:INCOME", label: "Einnahme", target: { kind: "section", section: "INCOME" } },
-  { key: "s:RUECKLAGE", label: "Rücklage", target: { kind: "section", section: "RUECKLAGE" } },
-];
-
-function options(columns: ColumnOption[] | null) {
+function options(columns: ColumnOption[] | null, sections: SectionLabels) {
   return [
     ...(columns ?? []).map((c) => ({ key: `c:${c.id}`, label: c.name, target: { kind: "column", columnId: c.id } as SplitTarget })),
-    ...SECTION_TARGETS,
+    ...(["INCOME", "RUECKLAGE"] as const).map((section) => ({
+      key: `s:${section}`,
+      label: sections[section].one,
+      target: { kind: "section", section } as SplitTarget,
+    })),
   ];
 }
 
@@ -46,8 +47,8 @@ function formatCents(cents: number, currency: string): string {
   return new Intl.NumberFormat("de-DE", { style: "currency", currency }).format(cents / 100);
 }
 
-function initialRows(t: SplitSheetTarget): Row[] {
-  const known = new Set(options(t.columns).map((o) => o.key));
+function initialRows(t: SplitSheetTarget, sections: SectionLabels): Row[] {
+  const known = new Set(options(t.columns, sections).map((o) => o.key));
   const existing = (t.split ?? []).filter((p) => p.target && known.has(targetKey(p.target)));
   if (existing.length >= 2) {
     return existing.map((p) => ({
@@ -55,7 +56,7 @@ function initialRows(t: SplitSheetTarget): Row[] {
       text: Math.abs(p.amount).toFixed(2).replace(".", ","),
     }));
   }
-  const all = options(t.columns);
+  const all = options(t.columns, sections);
   // Money out goes into categories, money in starts with "Einnahme".
   const first = t.amount > 0 ? "s:INCOME" : (all[0]?.key ?? "s:INCOME");
   const second = all.find((o) => o.key !== first)?.key ?? "s:RUECKLAGE";
@@ -100,8 +101,9 @@ function SplitForm({
   onSave: (parts: { target: SplitTarget; cents: number }[]) => void;
   onUndo: () => void;
 }) {
-  const [rows, setRows] = useState<Row[]>(() => initialRows(t));
-  const all = options(t.columns);
+  const sections = useSectionLabels();
+  const [rows, setRows] = useState<Row[]>(() => initialRows(t, sections));
+  const all = options(t.columns, sections);
   const totalCents = Math.round(t.amount * 100);
   const head = rows.slice(0, -1);
   const headCents = head.map((r) => toCents(r.text));

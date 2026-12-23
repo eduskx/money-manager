@@ -303,7 +303,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   das Jahr; Depot „eingezahlt · +X € in ‹Jahr›"; Sparziel „Ziel 3.000 €".
   „Neues Konto" öffnet ein Sheet mit den drei Typen; Tippen führt zum
   zweiten Schritt (Name, Ziel, Guthaben), der das Konto anlegt und öffnet. Kontoseite: Kontostand (Sparziel mit Balken + Ziel-Feld), seit
-  S4 die Bewegungsliste (siehe oben), Name (antippen), Art und Löschen im
+  S4 die Bewegungsliste (siehe oben), Name („Bearbeiten“), Art und Löschen im
   Sheet hinter dem Zahnrad oben rechts (`AccountSettingsButton`, Edu's pick A,
   2026-12-23; für VIEWER ausgeblendet).
 
@@ -335,7 +335,7 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
 - Sheet (`EstimatePanel`): amount + "pro Woche | pro Monat", auto switch,
   month projection (`loadColumnInsights` only feeds the auto line's
   average). No week bars and no "Erkannt an" pills any more (P4, Edu
-  2026-12-21: Verlauf shows the history). `ExpenseColumn.emoji` (`EmojiPicker`,
+  2026-12-21: Verlauf shows the history). `ExpenseColumn.emoji` (`EmojiGrid`,
   `CATEGORY_EMOJIS`, `isSingleEmoji`), copied with the plan.
 - **Bookings in a Richtwert category** (L3, Edu's pick C, 2026-12-19,
   `category-bookings.ts` pure, `category-transactions.ts` DB, actions
@@ -855,13 +855,23 @@ so CSV import and bank sync both get it.
   nehmen `requireEditableHousehold()` in `actions.ts`. Schreiben braucht
   **EDITOR**, VIEWER liest nur; ein Verstoß bricht still ab. Konto löschen
   entfernt nur Haushalte, in denen der User allein ist (`deleteSoleHouseholds`).
-- **Bearbeiten — eine Regel für die ganze App, Handy wie PC (S6, Edu's pick
-  A, 2026-12-20: no pencil any more):** values (label, amount) AND
-  names/headings (savings account, category, block, household) are edited by
-  tapping them. While editing they are a filled field (`bg-sunken`, accent
-  ring) with a round accent check; Enter/blur saves, Escape discards. Names
-  always go through **`src/components/EditableName.tsx`** (takes the server
-  action as a prop); never build a second one.
+- **Editing, one rule for the whole app, phone and desktop:** values in lists
+  (label, amount) are edited by tapping them: a filled field (`bg-sunken`,
+  accent ring) with a round accent check; Enter/blur saves, Escape discards.
+  **Names and emojis have a visible button „Bearbeiten"** (Edu's pick C,
+  2026-12-23, replaced tap-to-rename: nobody saw it was possible) that opens a
+  sheet with name, emoji and „Speichern". Always use
+  **`src/components/EditableHead.tsx`** (category, Einnahmen, Rücklagen, Raten,
+  household, savings account, own block); never build a second one. Hidden for
+  viewers (disabled fieldset).
+- **Own name + emoji of Einnahmen and Rücklagen, own emoji of the Raten row**
+  (Edu, 2026-12-23, `section-labels.ts` pure, `section-label-actions.ts`):
+  `Household.incomeName/incomeEmoji/reserveName/reserveEmoji/installmentEmoji`,
+  null = standard, same in every month and the Monatsgrundlage. The Raten name
+  stays, its emoji has nothing to do with any category. Never write
+  „Einnahme(n)"/„Rücklage(n)" for the section itself: client `useSectionLabels()`,
+  server `loadSectionLabels(householdId)`; `name` = the section, `one` = one
+  booking in it. The general words („x % der Einnahmen", money-in filter) stay.
 - **Category order (S6):** hold a category tile in Budget, it lifts, drag it,
   let go (`SortableColumnGrid`, pointer events, no library; a non-passive
   `touchmove` listener stops scrolling while lifted). Keyboard: Alt + arrow
@@ -1058,8 +1068,8 @@ kein `bg-gray-50`, kein `emerald`.
   breiter), je Kachel ein kleiner `ProgressRing` (Ist/Plan, überzogen =
   `warning`), Ist, „von Plan", „x € frei/drüber" (`columnStatus`). In der
   Vorlage (kein Ist) zeigt der Ring den Anteil an den Einnahmen. Tippen öffnet
-  ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Umbenennen per
-  Tippen auf den Titel, Gedrückthalten verschiebt die Kachel, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
+  ein `Sheet` mit den Posten (`EntryRow`/`AddEntry` wie gehabt), Name und Emoji über
+  „Bearbeiten“, Gedrückthalten verschiebt die Kachel, „Spalte löschen" unten. Der Auslöser ist `TileTrigger`, bewusst ein
   `<a role=button>`: `ReadOnlyScope` sperrt alle Buttons, ein Link bleibt für
   VIEWER klickbar. „Neue Spalte" ist die getönte Kachel am Ende des Rasters.
 - **Budget-Kopf = Variante B** (Edu, 2026-12-17): `SaldoSummary` (schlanker

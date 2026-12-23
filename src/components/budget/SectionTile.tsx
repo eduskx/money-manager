@@ -6,16 +6,19 @@ import type { EntryTracking } from "@/lib/entry-pill";
 import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
+import { EditableHead } from "@/components/EditableHead";
 import { IconCoin, IconShield } from "@/components/icons";
 import { ProgressRing, Sheet } from "@/components/ui";
+import { renameSection, setSectionEmoji } from "@/lib/section-label-actions";
+import { MAX_SECTION_NAME, STANDARD_SECTIONS, type SectionLabel } from "@/lib/section-labels";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { TileTrigger } from "./TileTrigger";
 
 const SECTIONS = {
-  INCOME: { title: "Einnahmen", Icon: IconCoin, anchor: "einnahmen", emoji: "💶" },
-  RUECKLAGE: { title: "Rücklagen", Icon: IconShield, anchor: "ruecklagen", emoji: "🐷" },
+  INCOME: { Icon: IconCoin, anchor: "einnahmen" },
+  RUECKLAGE: { Icon: IconShield, anchor: "ruecklagen" },
 } as const;
 
 /**
@@ -66,6 +69,7 @@ function postenText(count: number) {
  */
 export function SectionTile({
   section,
+  label: { name: title, emoji, ownEmoji },
   monthId,
   entries,
   plan,
@@ -81,6 +85,8 @@ export function SectionTile({
   variant = "tile",
 }: {
   section: keyof typeof SECTIONS;
+  /** What the household calls it, and its emoji. */
+  label: SectionLabel;
   monthId: string;
   entries: EntryView[];
   plan: number;
@@ -102,7 +108,7 @@ export function SectionTile({
   variant?: "tile" | "card";
 }) {
   const [open, setOpen] = useState(false);
-  const { title, Icon, anchor, emoji } = SECTIONS[section];
+  const { Icon, anchor } = SECTIONS[section];
   const count = entries.length + (carry !== null ? 1 : 0);
   const istText =
     received !== undefined
@@ -137,10 +143,10 @@ export function SectionTile({
     </div>
   );
 
-  const label = `${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`;
+  const spoken = `${title}: Plan ${formatEuro(plan)}${istText ? `, ${istText}` : ""}${missing > 0 ? `, ${sub}` : ""}, ${postenText(count)}. Einträge anzeigen`;
   const trigger =
     variant === "card" ? (
-      <TileTrigger anchor={anchor} label={label} onOpen={() => setOpen(true)} className="min-h-40">
+      <TileTrigger anchor={anchor} label={spoken} onOpen={() => setOpen(true)} className="min-h-40">
         {/* Same build as a category tile (P3, Edu's pick A): Rücklagen fill a
             ring once bank data says how much went out, Einnahmen keep a disc. */}
         {section === "RUECKLAGE" && tracked && plan > 0 ? (
@@ -166,7 +172,7 @@ export function SectionTile({
             {emoji}
           </span>
         )}
-        <span className="mt-3.5 text-[15px] font-bold leading-snug">{title}</span>
+        <span className="mt-3.5 max-w-full text-[15px] font-bold leading-snug wrap-anywhere">{title}</span>
         <span className="mt-0.5 text-[19px] font-extrabold tabular-nums">
           {formatEuro(section === "INCOME" ? (actual ?? plan) : tracked ? (actual ?? 0) : plan)}
         </span>
@@ -175,9 +181,15 @@ export function SectionTile({
         </span>
       </TileTrigger>
     ) : (
-      <TileTrigger anchor={anchor} label={label} onOpen={() => setOpen(true)}>
-        <Icon className="h-6 w-6 text-accent" />
-        <span className="mt-3 text-[13px] text-muted">{title}</span>
+      <TileTrigger anchor={anchor} label={spoken} onOpen={() => setOpen(true)}>
+        {ownEmoji ? (
+          <span aria-hidden className="text-[22px] leading-6">
+            {emoji}
+          </span>
+        ) : (
+          <Icon className="h-6 w-6 text-accent" />
+        )}
+        <span className="mt-3 max-w-full text-[13px] text-muted wrap-anywhere">{title}</span>
         <span className="text-[17px] font-bold tabular-nums">
           {formatEuro(actual ?? plan)}
         </span>
@@ -189,8 +201,23 @@ export function SectionTile({
     <>
       {trigger}
 
-      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-        <p className="mx-1 text-[13px] text-muted tabular-nums">
+      <Sheet open={open} onClose={() => setOpen(false)} title={title} hideTitle>
+        <EditableHead
+          id={section}
+          name={title}
+          rename={{
+            action: renameSection,
+            label: "Name",
+            standard: STANDARD_SECTIONS[section].name,
+            maxLength: MAX_SECTION_NAME,
+          }}
+          icon={{
+            value: ownEmoji ? emoji : null,
+            fallback: STANDARD_SECTIONS[section].emoji,
+            action: setSectionEmoji,
+          }}
+        />
+        <p className="mx-1 mt-2.5 text-[13px] text-muted tabular-nums">
           Plan {formatEuro(plan)}
           {istText && ` · ${istText}`}
         </p>

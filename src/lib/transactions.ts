@@ -48,6 +48,8 @@ import {
   type RuleTarget,
 } from "@/lib/transaction-rules";
 import { loadMerchantNames } from "@/lib/merchant-names";
+import { loadSectionLabels } from "@/lib/section-labels-db";
+import { STANDARD_SECTION_LABELS, type SectionLabels } from "@/lib/section-labels";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -506,8 +508,6 @@ export type InboxItem = TransactionView & {
   alternative: ManualChoice | null;
 };
 
-const SECTION_LABEL = { INCOME: "Einnahme", RUECKLAGE: "Rücklage" } as const;
-
 function dateToIso(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -537,20 +537,24 @@ export const VIEW_SELECT = {
 
 type ViewRow = Prisma.TransactionGetPayload<{ select: typeof VIEW_SELECT }>;
 
-function partView(p: ViewRow["splitParts"][number]): SplitPartView | null {
+function partView(p: ViewRow["splitParts"][number], sections: SectionLabels): SplitPartView | null {
   if (p.section === "EXPENSE") {
     return p.columnId && p.column
       ? { amount: Number(p.amount), target: { kind: "column", columnId: p.columnId }, label: p.column.name }
       : null;
   }
   if (!p.section) return null;
-  return { amount: Number(p.amount), target: { kind: "section", section: p.section }, label: SECTION_LABEL[p.section] };
+  return { amount: Number(p.amount), target: { kind: "section", section: p.section }, label: sections[p.section].one };
 }
 
-export function toView(t: ViewRow, names: MerchantNames = NO_NAMES): TransactionView {
+export function toView(
+  t: ViewRow,
+  names: MerchantNames = NO_NAMES,
+  sections: SectionLabels = STANDARD_SECTION_LABELS,
+): TransactionView {
   if (t.splitParts.length > 0) {
     const split = t.splitParts.map(
-      (p) => partView(p) ?? { amount: Number(p.amount), target: null, label: "zu prüfen" },
+      (p) => partView(p, sections) ?? { amount: Number(p.amount), target: null, label: "zu prüfen" },
     );
     return {
       id: t.id,
@@ -571,7 +575,7 @@ export function toView(t: ViewRow, names: MerchantNames = NO_NAMES): Transaction
     : t.section === "EXPENSE"
       ? (t.column?.name ?? null)
       : t.section
-        ? SECTION_LABEL[t.section]
+        ? sections[t.section].one
         : null;
   return {
     id: t.id,
@@ -590,7 +594,7 @@ export function toView(t: ViewRow, names: MerchantNames = NO_NAMES): Transaction
 
 /** Inbox items, newest first, at most `limit`. */
 export async function loadInbox(householdId: string, limit = 50): Promise<{ items: InboxItem[]; total: number }> {
-  const [rows, total, history, names] = await Promise.all([
+  const [rows, total, history, names, sections] = await Promise.all([
     prisma.transaction.findMany({
       where: { householdId, ...INBOX_WHERE },
       orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
@@ -606,6 +610,7 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
       select: { counterparty: true, purpose: true, amount: true, column: { select: { name: true } } },
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
 
   const lastColumnByKey = new Map<string, string>();
@@ -638,7 +643,7 @@ export async function loadInbox(householdId: string, limit = 50): Promise<{ item
   const items = rows.map((r): InboxItem => {
     const { year, month } = countsFor.get(r.id)!;
     const columns = columnsByMonth.get(`${year}-${month}`) ?? null;
-    const view = toView(r, names);
+    const view = toView(r, names, sections);
     const known = lastColumnByKey.get(merchantKey(r.counterparty, r.purpose) ?? "");
     const [suggestion, alternative] = suggest(
       view.amount,
@@ -685,7 +690,7 @@ export async function loadMonthTransactions(
 ): Promise<TransactionView[]> {
   const start = new Date(Date.UTC(year, month - 1, 1));
   const end = new Date(Date.UTC(year, month, 1));
-  const [rows, names] = await Promise.all([
+  const [rows, names, sections] = await Promise.all([
     prisma.transaction.findMany({
     where: {
       householdId,
@@ -706,8 +711,9 @@ export async function loadMonthTransactions(
     select: VIEW_SELECT,
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
-  return rows.map((r) => toView(r, names));
+  return rows.map((r) => toView(r, names, sections));
 }
 
 /** The transactions of one month on a rule's detail page. */
@@ -724,7 +730,7 @@ export type RuleTransactionGroup = {
  * the month they count for (booking month when ignored), newest first.
  */
 export async function loadRuleTransactions(householdId: string, ruleId: string): Promise<RuleTransactionGroup[]> {
-  const [rows, names] = await Promise.all([
+  const [rows, names, sections] = await Promise.all([
     prisma.transaction.findMany({
       where: { householdId, ruleId, matchedToId: null },
       orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
@@ -732,6 +738,7 @@ export async function loadRuleTransactions(householdId: string, ruleId: string):
       select: { ...VIEW_SELECT, month: { select: { year: true, month: true } } },
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
   const groups = new Map<string, RuleTransactionGroup>();
   for (const r of rows) {
@@ -742,7 +749,7 @@ export async function loadRuleTransactions(householdId: string, ruleId: string):
         : monthOfDate(r.bookingDate);
     const key = `${year}-${month}`;
     const group: RuleTransactionGroup = groups.get(key) ?? { year, month, columns: null, items: [] };
-    group.items.push(toView(r, names));
+    group.items.push(toView(r, names, sections));
     groups.set(key, group);
   }
   const list = Array.from(groups.values()).sort((a, b) => b.year - a.year || b.month - a.month);

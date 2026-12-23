@@ -9,6 +9,7 @@ import {
 import type { MonthActuals } from "@/lib/transactions";
 import type { ColumnSuggestion } from "@/lib/column-suggestions";
 import type { EntryTracking } from "@/lib/entry-pill";
+import type { SectionLabels } from "@/lib/section-labels";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
 import type { WeekPlan } from "@/lib/week-plan";
 import { formatEuro } from "@/lib/format";
@@ -49,6 +50,8 @@ import { tileHeading } from "@/components/styles";
  */
 export function BudgetBoard({
   monthId,
+  labels,
+  installmentEmoji,
   view,
   totals,
   carry = null,
@@ -62,6 +65,10 @@ export function BudgetBoard({
   weekPlans = {},
 }: {
   monthId: string;
+  /** The household's names and emojis of Einnahmen and Rücklagen. */
+  labels: SectionLabels;
+  /** Own emoji of the Raten row, null = the standard one. */
+  installmentEmoji: string | null;
   view: MonthView;
   totals: Totals;
   carry?: number | null;
@@ -108,6 +115,7 @@ export function BudgetBoard({
     <SectionTile
       variant={variant}
       section="INCOME"
+      label={labels.INCOME}
       monthId={monthId}
       entries={view.income}
       plan={totals.income}
@@ -124,6 +132,7 @@ export function BudgetBoard({
     <SectionTile
       variant={variant}
       section="RUECKLAGE"
+      label={labels.RUECKLAGE}
       monthId={monthId}
       entries={view.ruecklagen}
       plan={totals.ruecklagen}
@@ -156,6 +165,7 @@ export function BudgetBoard({
             {installments && tracking && (
               <InstallmentsRow
                 overview={installments}
+                emoji={installmentEmoji}
                 monthId={monthId}
                 monthName={LONG_MONTHS[tracking.month.month - 1]}
                 hasBookings={tracking.active}
@@ -173,7 +183,7 @@ export function BudgetBoard({
         </>
       ) : (
         <>
-          <SaldoSummary summary={summary} />
+          <SaldoSummary summary={summary} reserveName={labels.RUECKLAGE.name} />
           <div className="grid grid-cols-2 gap-3">
             {income("tile")}
             {reserves("tile")}

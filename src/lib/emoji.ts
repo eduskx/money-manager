@@ -5,6 +5,7 @@ export const CATEGORY_EMOJIS = [
   "🔒", "🏠", "🛒", "🍕", "☕", "🚗", "⛽", "🚆", "📱", "💡",
   "🛍️", "👕", "💊", "🏋️", "🎮", "🎬", "🎵", "📚", "✈️", "🏖️",
   "🎁", "🐶", "👶", "💄", "🍷", "🍔", "🧾", "💳", "🐷", "✨",
+  "💶", "💼", "💰", "🏦", "📈", "🪙",
 ] as const;
 
 const segmenter = new Intl.Segmenter("de", { granularity: "grapheme" });

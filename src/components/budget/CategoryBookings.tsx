@@ -12,6 +12,7 @@ import { clearColumnEntries, loadTargetTransactions } from "@/lib/category-trans
 import { formatEuro } from "@/lib/format";
 import { IconPlus } from "@/components/icons";
 import { useAssign } from "@/components/transactions/useAssign";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
 import { Button, Skeleton } from "@/components/ui";
 import { cx, focusRing } from "@/components/ui";
 import type { YearMonth } from "@/lib/entry-match";
@@ -19,8 +20,6 @@ import type { YearMonth } from "@/lib/entry-match";
 import { AddSheet } from "./AddSheet";
 
 export type ColumnOption = { id: string; name: string; emoji: string | null };
-
-const SECTION_NAME = { INCOME: "Einnahmen", RUECKLAGE: "Rücklagen" } as const;
 
 /**
  * The bookings of a budget sheet in a real month: a category (L3, since
@@ -63,9 +62,10 @@ export function CategoryBookings({
   const [adding, setAdding] = useState(false);
   const monthName = neighbourName(month.year, month.month, 0);
   const [clearing, startClearing] = useTransition();
+  const sections = useSectionLabels();
   const targetKey = target.kind === "column" ? target.columnId : target.section;
   const hereName =
-    target.kind === "column" ? (columns.find((c) => c.id === target.columnId)?.name ?? "") : SECTION_NAME[target.section];
+    target.kind === "column" ? (columns.find((c) => c.id === target.columnId)?.name ?? "") : sections[target.section].name;
 
   const reload = useCallback(async () => {
     setItems((await loadTargetTransactions(monthId, target)) ?? []);

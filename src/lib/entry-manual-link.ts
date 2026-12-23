@@ -24,6 +24,8 @@ import type { EntryCandidate } from "@/lib/entry-match";
 import { loadMerchantNames } from "@/lib/merchant-names";
 import { prisma } from "@/lib/prisma";
 import { merchantKey, transactionTitle } from "@/lib/transaction-rules";
+import type { SectionLabels } from "@/lib/section-labels";
+import { loadSectionLabels } from "@/lib/section-labels-db";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -86,14 +88,12 @@ export type PickerBooking = {
   otherMonth: { year: number; month: number } | null;
 };
 
-function placeText(r: {
-  section: Section | null;
-  entry: { label: string } | null;
-  column: { name: string } | null;
-}): string {
+function placeText(
+  r: { section: Section | null; entry: { label: string } | null; column: { name: string } | null },
+  sections: SectionLabels,
+): string {
   if (r.entry) return `bei „${r.entry.label}“`;
-  if (r.section === "INCOME") return "Einnahme";
-  if (r.section === "RUECKLAGE") return "Rücklage";
+  if (r.section === "INCOME" || r.section === "RUECKLAGE") return sections[r.section].one;
   if (r.column) return `in ${r.column.name}`;
   return "zu prüfen";
 }
@@ -108,7 +108,7 @@ export async function loadLinkPicker(householdId: string, entryId: string): Prom
   if (!entry || !entry.month.year || !entry.month.month) return null;
   const ym = { year: entry.month.year, month: entry.month.month };
   const { from, to } = pickerRange(ym);
-  const [rows, names] = await Promise.all([
+  const [rows, names, sections] = await Promise.all([
     prisma.transaction.findMany({
       where: {
         householdId,
@@ -134,6 +134,7 @@ export async function loadLinkPicker(householdId: string, entryId: string): Prom
       take: PICKER_LIMIT,
     }),
     loadMerchantNames(householdId),
+    loadSectionLabels(householdId),
   ]);
   const facts = rows.map((r) => ({
     id: r.id,
@@ -154,7 +155,7 @@ export async function loadLinkPicker(householdId: string, entryId: string): Prom
       title: transactionTitle(r, names),
       date: r.bookingDate.toISOString().slice(0, 10),
       amount: f.amount,
-      place: placeText(r),
+      place: placeText(r, sections),
       otherMonth: other ? { year: other.year!, month: other.month! } : null,
     };
   };

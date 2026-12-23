@@ -98,16 +98,19 @@ export function MoneyLeftHero({
 
 /** Shown under the hero once next month's salary is on the account. */
 export function HeldIncomeNote({
+  emoji,
   amount,
   monthName,
 }: {
+  /** The household's emoji of Einnahmen. */
+  emoji: string;
   amount: number;
   monthName: string;
 }) {
   return (
     <p className="mt-4 flex items-start gap-3 rounded-[22px] bg-accent/12 px-4 py-3.5 text-callout">
       <span aria-hidden className="text-[20px] leading-none">
-        💶
+        {emoji}
       </span>
       <span className="min-w-0">
         <span className="block font-semibold">

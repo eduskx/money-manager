@@ -54,6 +54,7 @@ import { HeldIncomeNote, MoneyLeftHero } from "@/components/start/MoneyLeft";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
 import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
+import { sectionLabels, type SectionLabels } from "@/lib/section-labels";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
 const monthYear = new Intl.DateTimeFormat("de-DE", {
@@ -89,6 +90,7 @@ export default async function MonthPage({
     getActiveHousehold(session.user.id),
     getSessionUser(),
   ]);
+  const labels = sectionLabels(household);
   const readOnly = household.role === "VIEWER";
   // The running month (near its end also the next one) fills itself.
   if (!readOnly) {
@@ -196,6 +198,7 @@ export default async function MonthPage({
           <div className="mt-6">
             <EmptyMonthTile
               householdId={household.id}
+              labels={labels}
               year={year}
               month={month}
               fillsOn={fillsItselfOn(selected, household.autoMonthUntil, berlinToday(now))}
@@ -215,6 +218,8 @@ export default async function MonthPage({
             <div className={cx("mt-7 lg:mt-6", comp.beforeStart && "opacity-75")}>
               <BudgetBoard
                 monthId={budgetMonth.id}
+                labels={labels}
+                installmentEmoji={household.installmentEmoji}
                 view={view}
                 totals={comp}
                 carry={comp.hasPrev ? comp.carry : null}
@@ -227,6 +232,7 @@ export default async function MonthPage({
                 weekPlans={weekPlans}
                 head={
                   <MonthHead
+                    labels={labels}
                     selected={selected}
                     view={view}
                     comp={comp}
@@ -313,6 +319,7 @@ function carryLabel(comp: Comp, year: number, month: number): string {
  * transactions to review.
  */
 function MonthHead({
+  labels,
   selected,
   view,
   comp,
@@ -326,6 +333,7 @@ function MonthHead({
   now,
   note,
 }: {
+  labels: SectionLabels;
   selected: { year: number; month: number };
   view: View;
   comp: Comp;
@@ -379,7 +387,8 @@ function MonthHead({
             weeksLeft: weekPlans[c.id]?.weeks.filter((w) => w.reserved > 0).length,
           })),
           reserves: {
-            icon: "🐷",
+            name: labels.RUECKLAGE.name,
+            icon: labels.RUECKLAGE.emoji,
             plan: comp.ruecklagen,
             actual: actuals?.ruecklagen ?? 0,
             entries: view.ruecklagen,
@@ -428,7 +437,7 @@ function MonthHead({
       </MoneyLeftHero>
       {note}
       {account && account.held > 0 && (
-        <HeldIncomeNote amount={account.held} monthName={nextName} />
+        <HeldIncomeNote emoji={labels.INCOME.emoji} amount={account.held} monthName={nextName} />
       )}
       <InboxTeaser items={inbox.items} total={inbox.total} />
     </>

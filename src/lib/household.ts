@@ -19,6 +19,7 @@ import { cache } from "react";
 import type { HouseholdRole, Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import type { SectionLabelFields } from "@/lib/section-labels";
 import { hasRole, pickSuccessor, rolesAtLeast } from "@/lib/household-roles";
 import {
   hashInviteToken,
@@ -37,7 +38,21 @@ export function memberOf(
   };
 }
 
-export type HouseholdAccess = {
+const HOUSEHOLD_ACCESS_SELECT = {
+  id: true,
+  name: true,
+  carryOver: true,
+  autoMonthUntil: true,
+  incomeName: true,
+  incomeEmoji: true,
+  reserveName: true,
+  reserveEmoji: true,
+  installmentEmoji: true,
+} satisfies Prisma.HouseholdSelect;
+
+export type HouseholdAccess = SectionLabelFields & {
+  /** Own emoji of the Raten row, null = the standard one. */
+  installmentEmoji: string | null;
   id: string;
   name: string;
   carryOver: boolean;
@@ -59,7 +74,7 @@ export async function requireMembership(
     where: { userId_householdId: { userId, householdId } },
     select: {
       role: true,
-      household: { select: { id: true, name: true, carryOver: true, autoMonthUntil: true } },
+      household: { select: HOUSEHOLD_ACCESS_SELECT },
     },
   });
   if (!membership || !hasRole(membership.role, minRole)) return null;
@@ -117,7 +132,7 @@ export const getActiveHousehold = cache(
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: {
             role: true,
-            household: { select: { id: true, name: true, carryOver: true, autoMonthUntil: true } },
+            household: { select: HOUSEHOLD_ACCESS_SELECT },
           },
         },
       },

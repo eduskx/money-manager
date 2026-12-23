@@ -14,14 +14,27 @@ const SEARCH_FROM = 8;
 
 import { countLabel, sameTarget, targetLabel } from "./rule-labels";
 import { takeDeletedRule } from "./rule-undo";
+import { useSectionLabels } from "@/components/SectionLabelsProvider";
+import type { SectionLabels } from "@/lib/section-labels";
 
-function matches(rule: RuleView, query: string): boolean {
+function matches(rule: RuleView, query: string, sections: SectionLabels): boolean {
   const q = query.trim().toLocaleLowerCase("de-DE");
   if (!q) return true;
   return (
     rule.label.toLocaleLowerCase("de-DE").includes(q) ||
-    targetLabel(rule.target).toLocaleLowerCase("de-DE").includes(q)
+    targetLabel(rule.target, sections).toLocaleLowerCase("de-DE").includes(q)
   );
+}
+
+/** Sections follow the plan's columns, then income, reserves, ignored. */
+function groupOf(target: RuleTarget | null, columnNames: string[]): { key: string; order: number } {
+  if (!target) return { key: "none", order: Infinity };
+  if (target.ignore) return { key: "ignore", order: columnNames.length + 3 };
+  if (target.section !== "EXPENSE") {
+    return { key: target.section, order: columnNames.length + (target.section === "INCOME" ? 1 : 2) };
+  }
+  const i = columnNames.indexOf(target.columnName);
+  return { key: `column:${target.columnName}`, order: i >= 0 ? i : columnNames.length };
 }
 
 /**
@@ -31,6 +44,7 @@ function matches(rule: RuleView, query: string): boolean {
  * comes back here with "Rückgängig" in the toast.
  */
 export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnNames: string[] }) {
+  const sections = useSectionLabels();
   const [query, setQuery] = useState("");
   const [, startTransition] = useTransition();
   const toast = useToast();
@@ -45,23 +59,21 @@ export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnName
     });
   }, [show]);
 
-  const visible = useMemo(() => rules.filter((r) => matches(r, query)), [rules, query]);
+  const visible = useMemo(() => rules.filter((r) => matches(r, query, sections)), [rules, query, sections]);
 
   const groups = useMemo(() => {
-    const map = new Map<string, RuleView[]>();
+    // By target, not by its label: a category can carry the same name as a
+    // renamed Einnahmen.
+    const map = new Map<string, { title: string; order: number; items: RuleView[] }>();
     for (const r of visible) {
-      const key = targetLabel(r.target);
-      map.set(key, [...(map.get(key) ?? []), r]);
+      const title = targetLabel(r.target, sections);
+      const { key, order } = groupOf(r.target, columnNames);
+      const group = map.get(key) ?? { title, order, items: [] };
+      group.items.push(r);
+      map.set(key, group);
     }
-    const order = (name: string) => {
-      const i = columnNames.indexOf(name);
-      if (i >= 0) return i;
-      return { Einnahme: 100, Rücklage: 101, Ignorieren: 102 }[name] ?? 99;
-    };
-    return Array.from(map, ([title, items]) => ({ title, items })).sort(
-      (a, b) => order(a.title) - order(b.title),
-    );
-  }, [visible, columnNames]);
+    return Array.from(map, ([key, g]) => ({ key, ...g })).sort((a, b) => a.order - b.order);
+  }, [visible, columnNames, sections]);
 
   return (
     <>
@@ -86,7 +98,7 @@ export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnName
         <Card className="mt-4 text-callout text-muted">Keine Regel passt zu „{query.trim()}“.</Card>
       ) : (
         groups.map((g) => (
-          <section key={g.title} className="mt-4">
+          <section key={g.key} className="mt-4">
             <h2 className="mx-1 mb-2 flex items-baseline justify-between text-callout font-semibold text-muted">
               <span>{g.title}</span>
               <span className="text-caption tabular-nums">{g.items.length}</span>
@@ -110,10 +122,11 @@ export function RuleList({ rules, columnNames }: { rules: RuleView[]; columnName
 }
 
 function RuleRow({ rule }: { rule: RuleView }) {
+  const sections = useSectionLabels();
   return (
     <Link
       href={`/dashboard/umsaetze/regeln/${rule.id}`}
-      aria-label={`${rule.label}: ${targetLabel(rule.target)}${rule.columnMissing ? " (Kategorie fehlt)" : ""}, ${countLabel(rule.count)}`}
+      aria-label={`${rule.label}: ${targetLabel(rule.target, sections)}${rule.columnMissing ? " (Kategorie fehlt)" : ""}, ${countLabel(rule.count)}`}
       className={cx(
         "flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left hover:bg-sunken",
         "transition-colors duration-(--motion-fast) ease-standard",
@@ -151,6 +164,7 @@ export function RuleSheet({
   onChoose: (rule: RuleView, target: RuleTargetInput) => void;
   onDelete: (rule: RuleView) => void;
 }) {
+  const sections = useSectionLabels();
   // A rule may point to a column the current month no longer has: still
   // offer it, so the sheet shows what the rule does today.
   const current = rule?.target && !rule.target.ignore && rule.target.section === "EXPENSE" ? rule.target.columnName : null;
@@ -208,11 +222,11 @@ export function RuleSheet({
                 ] as const
               ).map((target) => (
                 <Chip
-                  key={targetLabel(target)}
+                  key={target.ignore ? "ignore" : target.section}
                   selected={sameTarget(rule.target, target)}
                   onClick={() => onChoose(rule, target)}
                 >
-                  {targetLabel(target)}
+                  {targetLabel(target, sections)}
                 </Chip>
               ))}
             </div>

@@ -9,18 +9,18 @@ import type { WeekPlan } from "@/lib/week-plan";
 import {
   deleteExpenseColumn,
   renameExpenseColumn,
+  setColumnEmoji,
   setColumnLimit,
 } from "@/lib/actions";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { EditableName } from "@/components/EditableName";
+import { EditableHead } from "@/components/EditableHead";
 import { IconTrash } from "@/components/icons";
 import { ProgressBar, SegmentedControl, Sheet } from "@/components/ui";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
 import { CategoryLinks } from "./CategoryLinks";
-import { EmojiPicker } from "./EmojiPicker";
 import { EstimatePanel } from "./EstimatePanel";
 import { EntryList, NotDueList } from "./EntryList";
 import { SuggestionList } from "./SuggestionList";
@@ -157,20 +157,12 @@ export function ColumnSheet({
         title={column.name}
         hideTitle
       >
-        <div className="mx-1 flex min-w-0 flex-wrap items-center gap-2">
-          <EmojiPicker
-            columnId={column.id}
-            emoji={column.emoji}
-            fallback={fallbackIcon}
-          />
-          <EditableName
-            id={column.id}
-            name={column.name}
-            action={renameExpenseColumn}
-            ariaLabel="Name der Kategorie"
-            className="text-xl font-extrabold text-ink"
-          />
-        </div>
+        <EditableHead
+          id={column.id}
+          name={column.name}
+          rename={{ action: renameExpenseColumn, label: "Name der Kategorie" }}
+          icon={{ value: column.emoji, fallback: fallbackIcon, action: setColumnEmoji }}
+        />
 
         {column.fixed ? (
           // Fixkosten are always fixed amounts (R3): no Richtwert switch.
