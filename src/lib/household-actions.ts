@@ -14,6 +14,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { auth } from "@/auth";
+import { prepareSessionEnd } from "@/lib/bank/sync";
 import { prisma } from "@/lib/prisma";
 import {
   handOverOwnership,
@@ -392,7 +393,10 @@ export async function deleteHousehold(
     return { error: "Das ist dein einziger Haushalt. Leg erst einen anderen an." };
   }
 
+  // Bank connections go with the household, so end their consents too.
+  const endBankSessions = await prepareSessionEnd({ householdId });
   await prisma.household.delete({ where: { id: householdId } });
+  await endBankSessions();
   revalidateDashboard();
   redirect("/dashboard");
 }

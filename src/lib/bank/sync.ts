@@ -34,7 +34,7 @@ import {
   type CreatedSession,
   type PsuContext,
 } from "./client";
-import type { BankConfig } from "./config";
+import { bankConfig, type BankConfig } from "./config";
 import { seal, unseal } from "./crypto";
 import { savingsAccountFor } from "./account-roles";
 import { pickBalance, suggestedRole } from "./roles";
@@ -126,6 +126,37 @@ export async function removeCredential(userId: string, deps: Deps): Promise<void
     prisma.bankConnection.deleteMany({ where: { userId } }),
     prisma.bankCredential.deleteMany({ where: { userId } }),
   ]);
+}
+
+/**
+ * For deletions that take bank connections with them (account, household):
+ * reads what is needed to end their sessions, and returns the function that
+ * does it once the deletion went through. Best effort, like removeCredential.
+ */
+export async function prepareSessionEnd(
+  where: { userId: string } | { householdId: string },
+  deps: Deps | null = defaultDeps(),
+): Promise<() => Promise<void>> {
+  if (!deps) return async () => {};
+  const connections = await prisma.bankConnection.findMany({ where });
+  const owners = [...new Set(connections.map((c) => c.userId))];
+  const apis = new Map<string, BankApi | null>();
+  for (const userId of owners) {
+    apis.set(userId, await loadApi(userId, deps).catch(() => null));
+  }
+  return async () => {
+    await Promise.all(
+      connections.map(async (c) => {
+        const api = apis.get(c.userId);
+        if (api) await endSession(api, c, deps);
+      }),
+    );
+  };
+}
+
+function defaultDeps(): Deps | null {
+  const config = bankConfig();
+  return config && { config };
 }
 
 async function endSession(api: BankApi, c: BankConnection, deps: Deps): Promise<void> {

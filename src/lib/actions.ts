@@ -58,7 +58,12 @@ import {
   reuseGuest,
   type GuestCredentials,
 } from "@/lib/guest";
-import { CHECK_INPUT } from "@/lib/messages";
+import { CHECK_INPUT, TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_CODE } from "@/lib/messages";
+import { prepareSessionEnd } from "@/lib/bank/sync";
+import { confirmPassword, PASSWORD_ROUNDS } from "@/lib/credentials";
+import { emailSchema } from "@/lib/email";
+import { PASSWORD_CHANGED_HREF } from "@/lib/settings-tabs";
+import { currentVisitor, takeAttempt } from "@/lib/rate-limit";
 
 // ---------------------------------------------------------------------------
 // Registrierung
@@ -66,7 +71,7 @@ import { CHECK_INPUT } from "@/lib/messages";
 
 const RegisterSchema = z.object({
   name: z.string().trim().min(1, "Bitte gib einen Namen an."),
-  email: z.string().email("Bitte gib eine gültige E-Mail-Adresse an."),
+  email: emailSchema,
   password: z.string().min(8, "Das Passwort muss mindestens 8 Zeichen haben."),
 });
 
@@ -86,12 +91,17 @@ export async function register(
 
   const { name, email, password } = parsed.data;
 
+  // Counted before the lookup below, which tells whether an address is taken.
+  const allowed =
+    (await takeAttempt("registerIp", await currentVisitor())) && (await takeAttempt("registerAll"));
+  if (!allowed) return TOO_MANY_ATTEMPTS;
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return "Diese E-Mail-Adresse ist bereits registriert.";
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
   await prisma.user.create({ data: { name, email, passwordHash } });
 
   // Direkt einloggen und weiterleiten: aufs Dashboard oder zurück zur
@@ -126,6 +136,9 @@ export async function loginAsGuest(): Promise<string | undefined> {
       // braucht es keinen Cron-Job, und aufgeräumt wird nur, wenn jemand
       // kommt. Bewusst nur in diesem Zweig: Wer bloß zu seinem Konto
       // zurückkehrt, soll nicht die Aufräum-Runde bezahlen.
+      const allowed =
+        (await takeAttempt("guestIp", await currentVisitor())) && (await takeAttempt("guestAll"));
+      if (!allowed) return TOO_MANY_ATTEMPTS;
       await deleteExpiredGuests();
       credentials = await createGuestUser();
     }
@@ -160,6 +173,7 @@ export async function authenticate(
     // Auth.js signalisiert einen erfolgreichen Redirect ebenfalls über eine
     // Exception – die müssen wir weiterreichen. Nur echte Auth-Fehler abfangen.
     if (error instanceof AuthError) {
+      if ("code" in error && error.code === TOO_MANY_ATTEMPTS_CODE) return TOO_MANY_ATTEMPTS;
       return "E-Mail oder Passwort ist falsch.";
     }
     throw error;
@@ -1161,7 +1175,7 @@ export async function updateProfileName(
 }
 
 const EmailSchema = z.object({
-  email: z.string().trim().email("Bitte gib eine gültige E-Mail-Adresse an."),
+  email: emailSchema,
   password: z.string().min(1, "Bitte bestätige die Änderung mit deinem Passwort."),
 });
 
@@ -1206,15 +1220,16 @@ export async function updateEmail(
   });
   if (!user) redirect("/login");
 
-  const passwordsMatch = await bcrypt.compare(
-    parsed.data.password,
-    user.passwordHash,
-  );
-  if (!passwordsMatch) return { error: "Das Passwort ist falsch." };
+  const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.password);
+  if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
+  if (confirmed === "wrong") return { error: "Das Passwort ist falsch." };
 
   if (parsed.data.email === user.email) {
     return { error: "Das ist bereits deine E-Mail-Adresse." };
   }
+
+  // Counted, because the answer tells whether an address has an account.
+  if (!(await takeAttempt("changeEmail", userId))) return { error: TOO_MANY_ATTEMPTS };
 
   const taken = await prisma.user.findUnique({
     where: { email: parsed.data.email },
@@ -1262,23 +1277,36 @@ export async function updatePassword(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { passwordHash: true },
+    select: { email: true, passwordHash: true },
   });
   if (!user) redirect("/login");
 
-  const currentMatches = await bcrypt.compare(
-    parsed.data.current,
-    user.passwordHash,
-  );
-  if (!currentMatches) return { error: "Das aktuelle Passwort ist falsch." };
+  const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.current);
+  if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
+  if (confirmed === "wrong") return { error: "Das aktuelle Passwort ist falsch." };
 
-  const passwordHash = await bcrypt.hash(parsed.data.next, 10);
+  // Raising the version ends every session of this account (src/auth.ts),
+  // including this one, so this device signs in again right away. That has to
+  // end in a redirect: rendered in the same request, the page would still see
+  // the old cookie and send the user to the login page.
+  const passwordHash = await bcrypt.hash(parsed.data.next, PASSWORD_ROUNDS);
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash },
+    data: { passwordHash, sessionVersion: { increment: 1 } },
   });
+  try {
+    await signIn("credentials", {
+      email: user.email,
+      password: parsed.data.next,
+      redirectTo: PASSWORD_CHANGED_HREF,
+    });
+  } catch (error) {
+    // The password is changed either way; without a new session, log in.
+    if (error instanceof AuthError) redirect("/login");
+    throw error;
+  }
 
-  return { ok: "Passwort geändert." };
+  return {}; // nicht erreichbar – signIn leitet um
 }
 
 const DeleteAccountSchema = z.object({
@@ -1307,11 +1335,13 @@ export async function deleteAccount(
   });
   if (!user) redirect("/login");
 
-  const passwordsMatch = await bcrypt.compare(
-    parsed.data.password,
-    user.passwordHash,
-  );
-  if (!passwordsMatch) return { error: "Das Passwort ist falsch." };
+  const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.password);
+  if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
+  if (confirmed === "wrong") return { error: "Das Passwort ist falsch." };
+
+  // The consent at the bank would outlive the account otherwise. Read before
+  // the deletion takes the keys away, ended once the deletion went through.
+  const endBankSessions = await prepareSessionEnd({ userId });
 
   // Erst die Haushalte, die nur ihm gehören (samt Monaten, Einträgen und
   // Sparkonten per Cascade), dann den User selbst – seine Mitgliedschaften
@@ -1327,6 +1357,7 @@ export async function deleteAccount(
     await tx.user.delete({ where: { id: userId } });
     for (const { householdId } of shared) await handOverOwnership(tx, householdId);
   });
+  await endBankSessions();
 
   await signOut({ redirectTo: "/login" });
   return {}; // nicht erreichbar – signOut leitet um

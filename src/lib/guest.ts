@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { Prisma, Section, TagesgeldKind, type SavingsAccountType } from "@prisma/client";
 
+import { PASSWORD_ROUNDS } from "@/lib/credentials";
 import { prisma } from "@/lib/prisma";
 import { monthlyFromWeekly, weeksOf } from "@/lib/estimate";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
@@ -573,7 +574,7 @@ export async function createGuestUser(): Promise<GuestCredentials> {
   // die Adresse kann also niemals einem echten Postfach gehören.
   const email = `gast-${randomUUID()}@gast.invalid`;
   const password = randomUUID();
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
 
   await prisma.$transaction(
     async (tx) => {

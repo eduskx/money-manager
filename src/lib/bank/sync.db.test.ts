@@ -20,6 +20,7 @@ import {
   beginConnection,
   completeConnection,
   disconnect,
+  prepareSessionEnd,
   removeCredential,
   saveCredential,
   syncMyConnections,
@@ -346,3 +347,29 @@ describe("csv import after the refactor", () => {
 });
 
 vi.setConfig({ testTimeout: 20_000 });
+
+describe("deleting an account or household", () => {
+  it("ends the sessions once the rows are gone, only those concerned", async () => {
+    const { deps, state } = fakeApi();
+    const [edu, anna] = [await createUser("edu"), await createUser("anna")];
+    const household = await createHousehold([[edu.id, "OWNER"], [anna.id, "EDITOR"]]);
+    await connect(edu.id, household.id, deps);
+    await connect(anna.id, household.id, deps);
+
+    const endEdu = await prepareSessionEnd({ userId: edu.id }, deps);
+    await prisma.user.delete({ where: { id: edu.id } });
+    expect(state.deleted).toEqual([]);
+    await endEdu();
+    expect(state.deleted).toEqual(["session-1"]);
+
+    const endAll = await prepareSessionEnd({ householdId: household.id }, deps);
+    await prisma.household.delete({ where: { id: household.id } });
+    await endAll();
+    expect(state.deleted).toEqual(["session-1", "session-2"]);
+  });
+
+  it("does nothing without bank sync", async () => {
+    const edu = await createUser("edu");
+    await expect((await prepareSessionEnd({ userId: edu.id }, null))()).resolves.toBeUndefined();
+  });
+});

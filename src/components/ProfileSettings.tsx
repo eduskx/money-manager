@@ -60,11 +60,13 @@ export function ProfileSettings({
   email,
   isGuest = false,
   guestExpiresAt = null,
+  passwordChanged = false,
 }: {
   name: string;
   email: string;
   isGuest?: boolean;
   guestExpiresAt?: string | null; // schon formatiert – der Server kennt die Zeitzone
+  passwordChanged?: boolean; // just changed, see PASSWORD_CHANGED_HREF
 }) {
   const [nameState, nameAction, namePending] = useActionState(
     updateProfileName,
@@ -237,7 +239,13 @@ export function ProfileSettings({
             <button type="submit" disabled={pwPending} className={primaryButton}>
               {pwPending ? "Wird geändert …" : "Passwort ändern"}
             </button>
-            <Feedback state={pwState} />
+            <Feedback
+              state={
+                passwordChanged && !pwState.error
+                  ? { ok: "Passwort geändert. Alle anderen Geräte sind jetzt abgemeldet." }
+                  : pwState
+              }
+            />
           </div>
         </form>
       </Card>
