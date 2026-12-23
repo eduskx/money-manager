@@ -1,9 +1,15 @@
 "use client";
 
-import { Suspense, useActionState, useState, useTransition } from "react";
+import { Suspense, useActionState, useLayoutEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { InlineScript } from "@/components/InlineScript";
 import { NextField } from "@/components/NextField";
-import { authenticate, loginAsGuest } from "@/lib/actions";
+import { SecondFactorSheet } from "@/components/account/SecondFactorSheet";
+import { usePasskeySignIn } from "@/components/account/usePasskeySignIn";
+import { IconPasskey } from "@/components/icons";
+import { loginAsGuest } from "@/lib/actions";
+import { PASSKEY_DEVICE_JS, showPasskeyLogin, syncPasskeyLogin } from "@/lib/passkey-device";
+import { authenticate, type SignInState } from "@/lib/sign-in-actions";
 import {
   fieldClass,
   labelClass,
@@ -12,11 +18,23 @@ import {
   tile,
 } from "@/components/styles";
 
+const errorText = "text-sm text-red-700 dark:text-red-400";
+
+/**
+ * Two faces (Edu's pick A, 2026-12-23): a device with a passkey leads with
+ * one big button, every other one shows the form. Both are in the static
+ * page; an attribute on <html>, set before the first paint, picks one.
+ */
 export default function LoginPage() {
-  const [errorMessage, formAction, isPending] = useActionState(
-    authenticate,
-    undefined,
-  );
+  const [state, formAction, isPending] = useActionState(authenticate, {} as SignInState);
+  // Controlled: React empties a form after its action, but the second step
+  // (recovery code) has to send both again.
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  // The answer whose second step was closed; a new answer opens it again.
+  const [dismissed, setDismissed] = useState<SignInState>();
+  const passkey = usePasskeySignIn();
+
   // Eigener Zustand: Ein Fehler beim Gast-Zugang hat nichts mit einem
   // falschen Passwort zu tun und soll die Anmeldung nicht kommentieren.
   //
@@ -24,6 +42,8 @@ export default function LoginPage() {
   // schickt nichts mit. Deshalb Transition + eigener Fehler-State.
   const [guestError, setGuestError] = useState<string>();
   const [guestPending, startGuest] = useTransition();
+
+  useLayoutEffect(syncPasskeyLogin, []);
 
   function startGuestLogin() {
     setGuestError(undefined);
@@ -37,6 +57,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4">
+      <InlineScript html={PASSKEY_DEVICE_JS} />
       <div className={`${tile} w-full max-w-sm sm:p-8`}>
         <div className="flex items-center gap-3">
           <span
@@ -53,7 +74,36 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <form action={formAction} className="mt-6 space-y-4">
+        <div className="mt-6 hidden in-data-passkey-device:block">
+          <button
+            type="button"
+            onClick={passkey.signIn}
+            disabled={passkey.pending}
+            aria-describedby="passkey-hint"
+            className={`${primaryButton} h-14 w-full gap-2.5 text-base`}
+          >
+            <IconPasskey className="h-6 w-6" />
+            {passkey.pending ? "Anmelden …" : "Mit Passkey anmelden"}
+          </button>
+          <p id="passkey-hint" className="mt-2 text-center text-sm text-muted">
+            Fingerabdruck, Gesicht oder Geräte-PIN
+          </p>
+          <button
+            type="button"
+            onClick={() => showPasskeyLogin(false)}
+            className={`${secondaryButton} mt-5 w-full`}
+          >
+            Mit Passwort anmelden
+          </button>
+        </div>
+        {/* Outside both faces: an unknown passkey switches to the form. */}
+        {passkey.error && (
+          <p role="alert" className={`mt-4 text-center ${errorText}`}>
+            {passkey.error}
+          </p>
+        )}
+
+        <form action={formAction} className="mt-6 space-y-4 in-data-passkey-device:hidden">
           <Suspense fallback={null}>
             <NextField />
           </Suspense>
@@ -66,7 +116,9 @@ export default function LoginPage() {
               name="email"
               type="email"
               required
-              autoComplete="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className={fieldClass}
             />
           </div>
@@ -81,13 +133,15 @@ export default function LoginPage() {
               type="password"
               required
               autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className={fieldClass}
             />
           </div>
 
-          {errorMessage && (
-            <p className="text-sm text-red-600 dark:text-red-400">
-              {errorMessage}
+          {state.error && !state.secondFactor && (
+            <p role="alert" className={errorText}>
+              {state.error}
             </p>
           )}
 
@@ -98,11 +152,19 @@ export default function LoginPage() {
           >
             {isPending ? "Anmelden …" : "Anmelden"}
           </button>
+          <p className="text-center text-sm">
+            <Link
+              href="/passwort-vergessen"
+              className="inline-flex min-h-11 items-center px-3 font-medium text-accent hover:underline"
+            >
+              Passwort vergessen?
+            </Link>
+          </p>
         </form>
 
         {/* Gast-Zugang: bewusst als Zweitweg abgesetzt, nicht als
             gleichwertige Alternative zum Anmelden. */}
-        <div className="mt-6 flex items-center gap-3">
+        <div className="mt-4 flex items-center gap-3">
           <span className="h-px flex-1 bg-line" />
           <span className="text-xs font-medium uppercase tracking-wider text-faint">
             oder
@@ -122,11 +184,7 @@ export default function LoginPage() {
           Einfach ausprobieren, ganz ohne E-Mail. Mit den Beispieldaten kannst
             du machen, was du willst.
         </p>
-        {guestError && (
-          <p className="mt-2 text-center text-sm text-red-600 dark:text-red-400">
-            {guestError}
-          </p>
-        )}
+        {guestError && <p className={`mt-2 text-center ${errorText}`}>{guestError}</p>}
 
         <p className="mt-6 text-center text-sm text-muted">
           Noch kein Konto?{" "}
@@ -135,6 +193,17 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
+
+      <SecondFactorSheet
+        open={!!state.secondFactor && state !== dismissed}
+        onClose={() => setDismissed(state)}
+        email={email}
+        password={password}
+        error={state.error}
+        action={formAction}
+        pending={isPending}
+        passkey={passkey}
+      />
     </main>
   );
 }

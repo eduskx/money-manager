@@ -58,9 +58,12 @@ import {
   reuseGuest,
   type GuestCredentials,
 } from "@/lib/guest";
-import { CHECK_INPUT, TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_CODE } from "@/lib/messages";
+import { CHECK_INPUT, PASSKEY_FAILED, TOO_MANY_ATTEMPTS, WRONG_PASSWORD } from "@/lib/messages";
 import { prepareSessionEnd } from "@/lib/bank/sync";
-import { confirmPassword, PASSWORD_ROUNDS } from "@/lib/credentials";
+import { confirmPassword, passwordChange, PASSWORD_ROUNDS } from "@/lib/credentials";
+import { openSession } from "@/lib/open-session";
+import { checkPasskey } from "@/lib/passkeys";
+import { newPasswordSchema } from "@/lib/password-rules";
 import { emailSchema } from "@/lib/email";
 import { PASSWORD_CHANGED_HREF } from "@/lib/settings-tabs";
 import { currentVisitor, takeAttempt } from "@/lib/rate-limit";
@@ -72,7 +75,7 @@ import { currentVisitor, takeAttempt } from "@/lib/rate-limit";
 const RegisterSchema = z.object({
   name: z.string().trim().min(1, "Bitte gib einen Namen an."),
   email: emailSchema,
-  password: z.string().min(8, "Das Passwort muss mindestens 8 Zeichen haben."),
+  password: newPasswordSchema,
 });
 
 export async function register(
@@ -156,29 +159,8 @@ export async function loginAsGuest(): Promise<string | undefined> {
 }
 
 // ---------------------------------------------------------------------------
-// Login
+// Abmelden (signing in: sign-in-actions.ts)
 // ---------------------------------------------------------------------------
-
-export async function authenticate(
-  _prevState: string | undefined,
-  formData: FormData,
-): Promise<string | undefined> {
-  try {
-    await signIn("credentials", {
-      email: formData.get("email"),
-      password: formData.get("password"),
-      redirectTo: safeNextPath(formData.get("next")),
-    });
-  } catch (error) {
-    // Auth.js signalisiert einen erfolgreichen Redirect ebenfalls über eine
-    // Exception – die müssen wir weiterreichen. Nur echte Auth-Fehler abfangen.
-    if (error instanceof AuthError) {
-      if ("code" in error && error.code === TOO_MANY_ATTEMPTS_CODE) return TOO_MANY_ATTEMPTS;
-      return "E-Mail oder Passwort ist falsch.";
-    }
-    throw error;
-  }
-}
 
 export async function logout() {
   await signOut({ redirectTo: "/login" });
@@ -1222,7 +1204,7 @@ export async function updateEmail(
 
   const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.password);
   if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
-  if (confirmed === "wrong") return { error: "Das Passwort ist falsch." };
+  if (confirmed === "wrong") return { error: WRONG_PASSWORD };
 
   if (parsed.data.email === user.email) {
     return { error: "Das ist bereits deine E-Mail-Adresse." };
@@ -1248,8 +1230,7 @@ export async function updateEmail(
 
 const PasswordSchema = z
   .object({
-    current: z.string().min(1, "Bitte gib dein aktuelles Passwort ein."),
-    next: z.string().min(8, "Das neue Passwort muss mindestens 8 Zeichen haben."),
+    next: newPasswordSchema,
     confirm: z.string(),
   })
   .refine((d) => d.next === d.confirm, {
@@ -1267,7 +1248,6 @@ export async function updatePassword(
   if (guest) return guest;
 
   const parsed = PasswordSchema.safeParse({
-    current: formData.get("current"),
     next: formData.get("next"),
     confirm: formData.get("confirm"),
   });
@@ -1277,36 +1257,46 @@ export async function updatePassword(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, passwordHash: true },
+    select: { passwordHash: true },
   });
   if (!user) redirect("/login");
 
-  const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.current);
-  if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
-  if (confirmed === "wrong") return { error: "Das aktuelle Passwort ist falsch." };
+  // Either the current password or, if it is forgotten, a passkey.
+  const passkey = formData.get("passkey");
+  if (typeof passkey === "string" && passkey) {
+    const result = await checkPasskey(parseJson(passkey), userId);
+    if (!result.ok) return { error: PASSKEY_FAILED };
+  } else {
+    const current = String(formData.get("current") ?? "");
+    if (!current) return { error: "Bitte gib dein aktuelles Passwort ein." };
+    const confirmed = await confirmPassword({ id: userId, ...user }, current);
+    if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
+    if (confirmed === "wrong") return { error: "Das aktuelle Passwort ist falsch." };
+  }
 
-  // Raising the version ends every session of this account (src/auth.ts),
-  // including this one, so this device signs in again right away. That has to
-  // end in a redirect: rendered in the same request, the page would still see
-  // the old cookie and send the user to the login page.
+  // This ends every session of the account, including this one, so this
+  // device signs in again right away. That has to end in a redirect: rendered
+  // in the same request, the page would still see the old cookie and send the
+  // user to the login page.
   const passwordHash = await bcrypt.hash(parsed.data.next, PASSWORD_ROUNDS);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash, sessionVersion: { increment: 1 } },
-  });
+  await prisma.user.update({ where: { id: userId }, data: passwordChange(passwordHash) });
   try {
-    await signIn("credentials", {
-      email: user.email,
-      password: parsed.data.next,
-      redirectTo: PASSWORD_CHANGED_HREF,
-    });
+    await openSession(userId, PASSWORD_CHANGED_HREF);
   } catch (error) {
     // The password is changed either way; without a new session, log in.
     if (error instanceof AuthError) redirect("/login");
     throw error;
   }
 
-  return {}; // nicht erreichbar – signIn leitet um
+  return {}; // nicht erreichbar – openSession leitet um
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 const DeleteAccountSchema = z.object({
@@ -1337,7 +1327,7 @@ export async function deleteAccount(
 
   const confirmed = await confirmPassword({ id: userId, ...user }, parsed.data.password);
   if (confirmed === "limited") return { error: TOO_MANY_ATTEMPTS };
-  if (confirmed === "wrong") return { error: "Das Passwort ist falsch." };
+  if (confirmed === "wrong") return { error: WRONG_PASSWORD };
 
   // The consent at the bank would outlive the account otherwise. Read before
   // the deletion takes the keys away, ended once the deletion went through.

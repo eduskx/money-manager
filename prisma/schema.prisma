@@ -54,36 +54,38 @@ enum FreeAmountPeriod {
 }
 
 model User {
-  id               String           @id @default(cuid())
-  name             String?
-  email            String           @unique
-  passwordHash     String
+  id                String           @id @default(cuid())
+  name              String?
+  email             String           @unique
+  passwordHash      String
   // Part of every session token. A password change raises it, which signs
   // out every other device at once (see the jwt callback in src/auth.ts).
-  sessionVersion   Int              @default(0)
+  sessionVersion    Int              @default(0)
+  // null = not changed since 2026-12-23 (never recorded before).
+  passwordChangedAt DateTime?
   // Gast-Konto: per Klick angelegt, ohne Registrierung, mit Beispieldaten
   // gefüllt. Wird nach GUEST_TTL_DAYS (src/lib/guest.ts) automatisch gelöscht.
   // E-Mail und Passwort sind Zufallswerte und für den Gast nicht nutzbar –
   // deshalb sperren die Profil-Actions diese Felder für ihn.
-  isGuest          Boolean          @default(false)
+  isGuest           Boolean          @default(false)
   // LEGACY (expand/contract): Der Übertrags-Schalter liegt jetzt an
   // Household.carryOver. Die Spalte bleibt nur, damit ein Rollback auf den
   // alten Build funktioniert; ein späterer PR entfernt sie.
-  carryOver        Boolean          @default(true)
+  carryOver         Boolean          @default(true)
   // Farbwelt der Oberfläche. null = der Nutzer hat noch nie eine gewählt –
   // dann gilt DEFAULT_PALETTE aus src/lib/palette.ts. Bewusst nullbar statt
   // mit DB-Default: Nur so bleibt „nie gewählt" von „genau diese Farbe
   // gewählt" unterscheidbar, und der Standard lässt sich später an genau
   // einer Stelle im Code ändern.
-  palette          Palette?
+  palette           Palette?
   // Start page: show the free amount per day or per week (Profil >
   // Darstellung). A taste preference like the color world, so it lives on the
   // account, not on the device.
-  freeAmountPeriod FreeAmountPeriod @default(DAY)
+  freeAmountPeriod  FreeAmountPeriod @default(DAY)
   // Der Klappzustand der Blöcke liegt bewusst NICHT hier, sondern auf dem Gerät
   // (localStorage, Prefix "collapse:"): Ob ein Block eingeklappt ist, hängt am
   // Gerät und am Moment, nicht am Konto – gleiche Überlegung wie bei Hell/Dunkel.
-  createdAt        DateTime         @default(now())
+  createdAt         DateTime         @default(now())
 
   // In welchen Haushalten der Nutzer Mitglied ist. Monate, Vorlage und
   // Sparkonten hängen am Haushalt, nicht mehr am Nutzer.
@@ -106,6 +108,11 @@ model User {
   pushSubscriptions PushSubscription[]
   bankConnections   BankConnection[]
   bankCredential    BankCredential?
+
+  // With at least one passkey the password alone no longer signs in.
+  passkeys      Passkey[]
+  recoveryCodes RecoveryCode[]
+  oneTimeTokens OneTimeToken[]
 
   // Für das Aufräumen abgelaufener Gäste (siehe deleteExpiredGuests).
   @@index([isGuest, createdAt])
@@ -813,6 +820,51 @@ model OwnSubscription {
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId])
+}
+
+// A passkey (WebAuthn credential): the public half, useless to a thief.
+model Passkey {
+  id           String    @id @default(cuid())
+  credentialId String    @unique // base64url, as the browser sends it
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  name         String // "iPhone", "Windows-PC" ... (src/lib/passkeys.ts)
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// A one-time code for when the password or the device with the passkey is
+// gone. Only a slow hash is stored (src/lib/recovery-codes.ts).
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  hash      String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hash])
+}
+
+// Something that works once, within minutes: a passkey challenge or the
+// ticket that opens a session (src/lib/one-time-token.ts).
+model OneTimeToken {
+  hash      String   @id
+  purpose   String
+  expiresAt DateTime
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
 }
 
 // Counters behind the limits for sign-in, sign-up and guest accounts
