@@ -18,10 +18,13 @@ const ROLE_OPTIONS = INVITABLE_ROLES.map((value) => ({ value, label: ROLE_LABEL[
 export function InviteSheet({
   householdId,
   householdName,
+  shareName,
   initiallyOpen,
 }: {
   householdId: string;
   householdName: string;
+  /** The name the invited person will see. */
+  shareName: string;
   initiallyOpen: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -39,6 +42,7 @@ export function InviteSheet({
           key={round}
           householdId={householdId}
           householdName={householdName}
+          shareName={shareName}
           role={role}
           onRole={setRole}
           onAgain={() => setRound((r) => r + 1)}
@@ -51,12 +55,15 @@ export function InviteSheet({
 function InviteForm({
   householdId,
   householdName,
+  shareName,
   role,
   onRole,
   onAgain,
 }: {
   householdId: string;
   householdName: string;
+  /** The name the invited person will see. */
+  shareName: string;
   role: InvitableRole;
   onRole: (role: InvitableRole) => void;
   onAgain: () => void;
@@ -69,7 +76,7 @@ function InviteForm({
       <InviteLink
         link={link}
         label={`Einladungs-Link · ${ROLE_LABEL[role]}`}
-        shareTitle={`Einladung: ${householdName}`}
+        shareTitle={`Einladung: ${shareName}`}
         onAgain={onAgain}
       >
         Schick den Link an die Person, die du einlädst. Er gilt {INVITE_TTL_DAYS} Tage und

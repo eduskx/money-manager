@@ -144,6 +144,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `/einladung/<token>`; Login/Register leiten über `next` zurück
   (`safeNextPath` in `invite-path.ts`, nur eigene Pfade, kein Open Redirect). Actions in
   `src/lib/household-actions.ts`, Regeln in `src/lib/invites.ts`.
+- **Name on screen** (Edu's pick A, 2026-12-23, `household-names.ts` pure): a
+  personal household is stored as „Persönlich" and only its own person sees
+  that; everybody else, also on the invite page, sees „Haushalt von ‹Name›".
+  A chosen name is the same for all. Never render `household.name` directly,
+  use `householdDisplayName`.
 - **UI dazu** (`src/components/household/`): `HouseholdTitle` +
   `HouseholdSwitcher` (Titel mit Avataren, Sheet „Haushalt wählen" wie
   Prototyp C), `InviteSheet` (Rolle wählen, Link teilen/kopieren),

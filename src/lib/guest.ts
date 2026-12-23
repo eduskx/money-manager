@@ -7,7 +7,7 @@ import { PASSWORD_ROUNDS } from "@/lib/credentials";
 import { prisma } from "@/lib/prisma";
 import { monthlyFromWeekly, weeksOf } from "@/lib/estimate";
 import { previousMonth, type HouseholdScope } from "@/lib/month";
-import { personalHouseholdId } from "@/lib/household";
+import { PERSONAL_NAME, personalHouseholdId } from "@/lib/household-names";
 import { buildDemoStatement, DEMO_RULES } from "@/lib/demo-statement";
 import { adoptInstallments } from "@/lib/installment-plans";
 import { merchantKey } from "@/lib/transaction-rules";
@@ -588,7 +588,7 @@ export async function createGuestUser(): Promise<GuestCredentials> {
       await tx.household.create({
         data: {
           id: householdId,
-          name: "Persönlich",
+          name: PERSONAL_NAME,
           memberships: { create: { userId: user.id, role: "OWNER" } },
         },
       });
