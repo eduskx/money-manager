@@ -1,0 +1,178 @@
+// Sign-in limits, session revocation and address handling, tested against a
+// real database. Only Auth.js and Next's request helpers are replaced.
+
+import bcrypt from "bcryptjs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const request = vi.hoisted(() => ({
+  userId: null as string | null,
+  ip: "203.0.113.1",
+  signIn: vi.fn(),
+}));
+
+vi.mock("@/auth", () => ({
+  auth: async () => (request.userId ? { user: { id: request.userId } } : null),
+  signIn: request.signIn,
+  signOut: vi.fn(),
+}));
+vi.mock("next-auth", () => ({ AuthError: class AuthError extends Error {} }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`redirect:${url}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": request.ip }),
+  cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }),
+}));
+
+import { deleteAccount, loginAsGuest, register, updateEmail, updatePassword } from "@/lib/actions";
+import { checkSignIn } from "@/lib/credentials";
+import { TOO_MANY_ATTEMPTS } from "@/lib/messages";
+import { prisma } from "@/lib/prisma";
+import { LIMITS, takeAttempt } from "@/lib/rate-limit";
+import { checkToken } from "@/lib/session-token";
+import { form, resetDatabase } from "@/test/db";
+
+const PASSWORD = "richtig-geheim";
+const EMAIL = "erika@example.invalid";
+let userId: string;
+
+const signIn = (password: string, email = EMAIL) => checkSignIn(email, password);
+const wrong = { ok: false, reason: "wrong" };
+const limited = { ok: false, reason: "limited" };
+
+/** Uses up a counter without the bcrypt work of real attempts. */
+async function exhaust(name: keyof typeof LIMITS, subject = "") {
+  await takeAttempt(name, subject);
+  await prisma.rateLimit.updateMany({
+    where: { key: { startsWith: `${name}:` } },
+    data: { count: LIMITS[name].max },
+  });
+}
+
+beforeEach(async () => {
+  await resetDatabase();
+  request.ip = "203.0.113.1";
+  request.signIn.mockReset();
+  const user = await prisma.user.create({
+    data: { name: "Erika", email: EMAIL, passwordHash: await bcrypt.hash(PASSWORD, 4) },
+  });
+  userId = user.id;
+  request.userId = userId;
+});
+
+describe("sign-in limits", () => {
+  it("refuses the right password too after ten wrong ones", async () => {
+    for (let i = 0; i < 10; i++) expect(await signIn(`falsch-${i}`)).toEqual(wrong);
+    expect(await signIn(PASSWORD)).toEqual(limited);
+  });
+
+  it("counts parallel attempts one by one", async () => {
+    const results = await Promise.all(Array.from({ length: 25 }, (_, i) => signIn(`falsch-${i}`)));
+    expect(results.filter((r) => !r.ok && r.reason === "wrong")).toHaveLength(10);
+  });
+
+  it("does not lock the owner out on another connection", async () => {
+    for (let i = 0; i < 30; i++) await signIn(`falsch-${i}`);
+    request.ip = "198.51.100.9";
+    expect(await signIn(PASSWORD)).toMatchObject({ ok: true, user: { id: userId } });
+  });
+
+  it("stops guessing that is spread over many connections", async () => {
+    await exhaust("loginEmail", EMAIL);
+    request.ip = "198.51.100.9";
+    expect(await signIn("falsch")).toEqual(limited);
+  });
+
+  it("stops one visitor who tries many accounts", async () => {
+    await exhaust("loginIp", request.ip);
+    expect(await signIn("falsch", "jemand@example.invalid")).toEqual(limited);
+  });
+
+  it("starts over after a successful sign-in and after the window", async () => {
+    for (let i = 0; i < 9; i++) await signIn(`falsch-${i}`);
+    expect(await signIn(PASSWORD)).toMatchObject({ ok: true });
+    for (let i = 0; i < 10; i++) expect(await signIn(`falsch-${i}`)).toEqual(wrong);
+    expect(await signIn(PASSWORD)).toEqual(limited);
+
+    await prisma.rateLimit.updateMany({ data: { resetAt: new Date(Date.now() - 1000) } });
+    expect(await signIn(PASSWORD)).toMatchObject({ ok: true });
+  });
+
+  it("stores neither the address nor the IP", async () => {
+    await signIn("falsch");
+    const keys = (await prisma.rateLimit.findMany()).map((r) => r.key).join(" ");
+    expect(keys).not.toContain("erika");
+    expect(keys).not.toContain("203.0.113.1");
+  });
+
+  it("limits the password prompts in the settings", async () => {
+    for (let i = 0; i < 10; i++) {
+      expect(await deleteAccount({}, form({ password: `falsch-${i}` }))).toEqual({ error: "Das Passwort ist falsch." });
+    }
+    expect(await deleteAccount({}, form({ password: PASSWORD }))).toEqual({ error: TOO_MANY_ATTEMPTS });
+    expect(await prisma.user.count({ where: { id: userId } })).toBe(1);
+  });
+});
+
+describe("new accounts", () => {
+  const signUp = (email: string) => register(undefined, form({ name: "Neu", email, password: PASSWORD }));
+
+  it("limits sign-ups per visitor and creates nothing beyond", async () => {
+    await exhaust("registerIp", request.ip);
+    expect(await signUp("neu@example.invalid")).toBe(TOO_MANY_ATTEMPTS);
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("limits guest accounts", async () => {
+    await exhaust("guestIp", request.ip);
+    expect(await loginAsGuest()).toBe(TOO_MANY_ATTEMPTS);
+    expect(await prisma.user.count({ where: { isGuest: true } })).toBe(0);
+  });
+
+  it("treats every spelling of an address as the same account", async () => {
+    expect(await signUp(" Erika@Example.invalid ")).toBe("Diese E-Mail-Adresse ist bereits registriert.");
+    expect(await signIn(PASSWORD, "ERIKA@example.invalid")).toMatchObject({ ok: true });
+
+    await signUp("Neu@Example.invalid");
+    expect(await prisma.user.count({ where: { email: "neu@example.invalid" } })).toBe(1);
+
+    expect(await updateEmail({}, form({ email: "NEU@example.invalid", password: PASSWORD }))).toEqual({
+      error: "Diese E-Mail-Adresse ist bereits vergeben.",
+    });
+    await updateEmail({}, form({ email: "Mustermann@Example.invalid", password: PASSWORD }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).email).toBe("mustermann@example.invalid");
+  });
+});
+
+describe("sessions", () => {
+  it("ends every session on a password change, not before", async () => {
+    // One token from before the version existed, one from today.
+    const old = { id: userId };
+    const other = await checkToken({}, { id: userId, sessionVersion: 0 });
+    expect(await checkToken(old)).toEqual(old);
+    expect(await checkToken(other!)).toEqual(other);
+
+    const change = { current: PASSWORD, next: "ganz-neues-geheimnis", confirm: "ganz-neues-geheimnis" };
+    await updatePassword({}, form(change));
+
+    expect(await checkToken(old)).toBeNull();
+    expect(await checkToken(other!)).toBeNull();
+    // This device signs in again with the new password.
+    expect(request.signIn).toHaveBeenCalledWith("credentials", {
+      email: EMAIL,
+      password: change.next,
+      redirectTo: "/dashboard/profil?tab=konto&passwort=neu",
+    });
+    const result = await signIn(change.next);
+    expect(result.ok && (await checkToken({}, result.user))).toMatchObject({ id: userId, sessionVersion: 1 });
+  });
+
+  it("ends the session of a deleted account", async () => {
+    await prisma.user.delete({ where: { id: userId } });
+    expect(await checkToken({ id: userId, sessionVersion: 0 })).toBeNull();
+    expect(await checkToken({})).toBeNull();
+  });
+});

@@ -12,6 +12,8 @@
 //   BANK_SYNC_EMAILS            Comma-separated e-mails allowed to use bank sync
 //   ENABLE_BANKING_REDIRECT_URL Optional, defaults to the production callback
 
+import { normalizeEmail } from "@/lib/email";
+
 export const DEFAULT_REDIRECT_URL = "https://monatsblick.vercel.app/api/bank/callback";
 
 export type BankConfig = {
@@ -24,7 +26,7 @@ export function parseEmailList(value: string | undefined): Set<string> {
   return new Set(
     (value ?? "")
       .split(",")
-      .map((e) => e.trim().toLowerCase())
+      .map(normalizeEmail)
       .filter(Boolean),
   );
 }
@@ -53,5 +55,5 @@ export function bankSyncAllowed(
   config: BankConfig | null,
 ): boolean {
   if (!config || user.isGuest) return false;
-  return config.allowedEmails.has(user.email.trim().toLowerCase());
+  return config.allowedEmails.has(normalizeEmail(user.email));
 }

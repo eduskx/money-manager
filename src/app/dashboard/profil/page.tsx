@@ -22,7 +22,7 @@ import { pushConfig } from "@/lib/push/config";
 export default async function ProfilPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; passwort?: string | string[] }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -95,6 +95,7 @@ export default async function ProfilPage({
             email={user.email}
             isGuest={user.isGuest}
             guestExpiresAt={guestExpiresAt}
+            passwordChanged={params.passwort === "neu"}
           />
         </div>
       )}

@@ -863,6 +863,31 @@ so CSV import and bank sync both get it.
 - Local end-to-end test: `ENABLE_BANKING_API_URL` points the client at a mock
   (never set in Vercel); `ENABLE_BANKING_REDIRECT_URL` at localhost.
 
+## Account security (2026-12-23)
+
+- **Limits** (`rate-limit.ts`, table `RateLimit`, keys are HMACs, no IP or
+  e-mail stored): sign-in per visitor + address, per visitor, per address;
+  password prompts in the settings; sign-ups and guest accounts per visitor
+  and overall. Count BEFORE the work (`takeAttempt`, one atomic upsert). A new
+  action that anonymous visitors can repeat needs a limit there.
+- **Passwords are checked only in `credentials.ts`** (`checkSignIn`,
+  `confirmPassword`), so no check bypasses the limits. Unknown addresses cost
+  the same bcrypt time as known ones.
+- **`User.sessionVersion`** is part of every JWT and compared on every
+  `auth()` (`session-token.ts`, via the per-request cached `loadUser`, so pages
+  pay no extra query). A password change raises it: all other devices are
+  signed out. The proxy has no DB and can't check it. After such a change the
+  action must end in a **redirect**: rendered in the same request, the page
+  still sees the old cookie and lands on `/login`.
+- **E-mail addresses** always go through `normalizeEmail`/`emailSchema`
+  (`email.ts`); the column itself is case-sensitive.
+- Deleting an account or household ends its bank consents
+  (`prepareSessionEnd`). Security headers incl. CSP live in `next.config.ts`;
+  a new external script, image or API host must be added there.
+- **Vercel Deployment Protection is on** (Standard): previews and old
+  deployment URLs need Edu's Vercel login, only the production domain is
+  public. Don't turn it off: old deployments run old code on the prod DB.
+
 ## Konventionen
 
 - **Secrets nur in `.env`** (gitignored). Schema-Änderungen **immer als

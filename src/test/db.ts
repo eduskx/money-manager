@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 /** Empties every table. Users cascade to memberships, households to data. */
 export async function resetDatabase(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Household", "User" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Household", "User", "RateLimit" RESTART IDENTITY CASCADE',
   );
 }
 

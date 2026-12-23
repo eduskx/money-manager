@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { loadUser } from "@/lib/load-user";
 
 // Der angemeldete Nutzer – EINMAL pro Anfrage aus der DB geholt.
 //
@@ -18,23 +18,11 @@ import { prisma } from "@/lib/prisma";
 // sich also niemals gegenseitig, und eine Änderung ist beim nächsten Aufruf
 // sofort sichtbar.
 //
-// Deshalb holt die Abfrage bewusst alle Felder auf einmal, die irgendwo
-// gebraucht werden: Eine Abfrage mit fünf Spalten kostet genauso viel wie eine
-// mit einer – die Zeit steckt im Weg, nicht in der Datenmenge.
+// Deshalb holt die Abfrage (loadUser) bewusst alle Felder auf einmal, die
+// irgendwo gebraucht werden: Eine Abfrage mit fünf Spalten kostet genauso viel
+// wie eine mit einer – die Zeit steckt im Weg, nicht in der Datenmenge.
 export const getSessionUser = cache(async () => {
   const session = await auth();
   if (!session?.user?.id) return null;
-
-  return prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      palette: true,
-      freeAmountPeriod: true,
-      isGuest: true,
-      createdAt: true,
-    },
-  });
+  return loadUser(session.user.id);
 });

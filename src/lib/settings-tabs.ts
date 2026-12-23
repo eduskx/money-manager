@@ -32,3 +32,6 @@ export function parseSettingsTab(raw: string | string[] | undefined, bankEnabled
 export function settingsHref(tab: SettingsTab): string {
   return tab === "darstellung" ? "/dashboard/profil" : `/dashboard/profil?tab=${tab}`;
 }
+
+/** Where a password change ends: the same tab, with a note that it worked. */
+export const PASSWORD_CHANGED_HREF = `${settingsHref("konto")}&passwort=neu`;
