@@ -7,7 +7,8 @@ import { Prisma, Section } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { linkEntries } from "@/lib/entry-links";
-import { loadMonthChain, monthKey } from "@/lib/month";
+import { monthKey } from "@/lib/month";
+import { loadMonthChain } from "@/lib/month-chain";
 import { prisma } from "@/lib/prisma";
 import { assignTransaction, categorizeInbox, unassignTransaction } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";

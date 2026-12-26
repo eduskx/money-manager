@@ -103,6 +103,7 @@ describe("computeChain", () => {
       hasPrev: false,
       carryFrom: null,
       carryIsActual: false,
+      carryIsToday: false,
       carryIsOpening: false,
       beforeStart: false,
       carryComputed: null,
@@ -171,6 +172,18 @@ describe("computeChain", () => {
     expect(chain.get(monthKey(2026, 2))).toMatchObject({ carry: 250, income: 2250, restbetrag: 450, carryIsActual: true });
     // February has no actuals: March gets its plan rest.
     expect(chain.get(monthKey(2026, 3))).toMatchObject({ carry: 450, carryIsActual: false });
+  });
+
+  it("passes on what is really left of the running month, a carry set by hand still wins", () => {
+    // The plan has no income: its rest would be −1900.
+    const dec = { ...simpleMonth(2026, 12, 0, 2000), left: (carry: number) => carry + 500 };
+    const nov = simpleMonth(2026, 11, 100);
+    const next = simpleMonth(2027, 1, 2000);
+    expect(computeChain([nov, dec, next]).get(monthKey(2027, 1))).toMatchObject({ carry: 600, carryIsToday: true });
+    expect(computeChain([nov, dec, { ...next, carryOverride: 70 }]).get(monthKey(2027, 1))).toMatchObject({
+      carry: 70,
+      carryComputed: 600,
+    });
   });
 
   it("isClosedMonth uses Berlin time", () => {

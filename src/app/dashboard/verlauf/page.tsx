@@ -6,7 +6,8 @@ import { loadPlanCategories, loadSpendRows } from "@/lib/analytics-db";
 import { berlinToday } from "@/lib/entry-pill";
 import { formatEuroWhole } from "@/lib/format";
 import { getActiveHousehold } from "@/lib/household";
-import { isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/lib/month";
+import { isMonthAfter, maxSelectableMonth } from "@/lib/month";
+import { loadMonthKeys } from "@/lib/month-chain";
 import { parseMonthParams } from "@/lib/month-params";
 import { IconChart } from "@/components/icons";
 import {
@@ -46,10 +47,10 @@ export default async function VerlaufPage({
 
   const household = await getActiveHousehold(session.user.id);
   const today = berlinToday(now);
-  const [rows, plan, chain] = await Promise.all([
+  const [rows, plan, monthKeys] = await Promise.all([
     loadSpendRows(household.id, today, selected),
     loadPlanCategories(household.id, selected),
-    loadMonthChain(household.id, household.carryOver),
+    loadMonthKeys(household.id),
   ]);
   const o = buildOverview(rows, plan, today, selected, range);
 
@@ -83,7 +84,7 @@ export default async function VerlaufPage({
               today={{ year: now.getFullYear(), month: now.getMonth() + 1 }}
               maxYear={max.year}
               maxMonth={max.month}
-              generatedKeys={Array.from(chain.keys())}
+              generatedKeys={monthKeys}
               keepQuery={rangeQuery(range)}
             />
           )

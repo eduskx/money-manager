@@ -23,7 +23,8 @@ vi.mock("next/navigation", () => ({
 
 import { deleteExpenseColumn, setColumnLimit, setEntryRecurrence } from "@/lib/actions";
 import { linkEntries } from "@/lib/entry-links";
-import { createMonth, getOrCreateTemplate, loadMonthChain, loadMonthView, monthKey, totalsOfView } from "@/lib/month";
+import { createMonth, getOrCreateTemplate, loadMonthView, monthKey, totalsOfView } from "@/lib/month";
+import { loadMonthChain } from "@/lib/month-chain";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
 
