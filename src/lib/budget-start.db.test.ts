@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox } from "@/lib/transactions";
-import { loadMonthChain, monthKey } from "@/lib/month";
+import { monthKey } from "@/lib/month";
+import { loadMonthChain } from "@/lib/month-chain";
 import { resetDatabase } from "@/test/db";
 
 import { loadStartSettings } from "./budget-start-db";

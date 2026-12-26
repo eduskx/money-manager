@@ -22,7 +22,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { setCarryOverride } from "@/lib/actions";
-import { loadMonthChain, monthKey } from "@/lib/month";
+import { monthKey } from "@/lib/month";
+import { loadMonthChain } from "@/lib/month-chain";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
 

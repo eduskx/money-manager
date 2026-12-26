@@ -213,14 +213,22 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   gelöscht → Januar-Rest fließt in den März). Ändert sich ein früherer Monat,
   ziehen alle folgenden automatisch nach. In der UI eine nicht-editierbare
   Zeile im Einnahmen-Block: „Rest aus ‹Monat›", über eine Lücke mit Jahr
-  (`carryFrom`), dahinter „(laut Plan)" oder „(von dir angepasst)".
+  (`carryFrom`), dahinter „(laut Plan)", „(Stand heute)" oder
+  „(von dir angepasst)".
 - **Closed months carry their actual rest** (Edu, 2026-12-17): a month
   before the current Berlin month WITH bank data (at least one assigned
   CSV/bank-sync booking) passes on carry + actual income − actual expenses
   − actual Rücklagen (`loadClosedActuals`, same rules as
-  `loadMonthActuals`); its own `restbetrag` stays the plan. Running,
-  future and plan-only months pass on their plan rest. `carryIsActual`
-  marks a carry that came from actuals.
+  `loadMonthActuals`); its own `restbetrag` stays the plan. Future and
+  plan-only months pass on their plan rest. `carryIsActual` marks a carry
+  that came from actuals.
+- **The running month carries the hero's number** (Edu's pick, 2026-12-26,
+  replaced its plan rest): with bookings it passes on „Wirklich übrig"
+  (`carryIsToday`). The plan rest ignored bookings without an entry, so a
+  salary that is only a booking made the carry −1.932 € next to 612 € left.
+  `leftOfMonth` (`month-money.ts`) is the ONE calculation for the hero and
+  for `loadMonthChain` (`month-chain.ts`); never compute either elsewhere.
+  Pages that only need the existing months use `loadMonthKeys`.
 - **Carry set by hand** (Edu's pick B, 2026-12-21, quick fix for past
   months whose bookings don't add up): `Month.carryOverride` on the
   RECEIVING month replaces the computed carry in `computeChain` (only where

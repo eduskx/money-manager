@@ -8,11 +8,8 @@ import { freeAmountPer } from "@/lib/free-amount";
 import { getSessionUser } from "@/lib/user";
 import { getActiveHousehold } from "@/lib/household";
 import {
-  columnPlan,
   getMonth,
   isMonthAfter,
-  loadMonthChain,
-  loadMonthView,
   maxSelectableMonth,
   monthKey,
   previousMonth,
@@ -23,20 +20,14 @@ import {
   monthQuery,
   parseMonthParams,
 } from "@/lib/month-params";
-import {
-  hasTransactions,
-  loadInbox,
-  loadMonthActuals,
-} from "@/lib/transactions";
-import { balanceLeft, moneyLeft } from "@/lib/forecast";
-import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
+import { loadInbox } from "@/lib/transactions";
+import { loadMonthChain } from "@/lib/month-chain";
+import { leftOfMonth, loadMonthMoney, type MonthMoney } from "@/lib/month-money";
 import { prisma } from "@/lib/prisma";
 import { loadColumnSuggestions } from "@/lib/column-suggestions";
 import { loadBankStatus } from "@/lib/bank/actions";
 import { fillDueMonths, fillsItselfOn } from "@/lib/month-autofill";
 import { daysInMonth } from "@/lib/estimate";
-import { loadWeekPlans } from "@/lib/week-plan-db";
-import type { WeekPlan } from "@/lib/week-plan";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
 import { stillToGo } from "@/lib/still-to-go";
 import { categoryIcon } from "@/components/budget/column-status";
@@ -105,25 +96,14 @@ export default async function MonthPage({
   const running =
     berlinToday(now).slice(0, 7) ===
     `${year}-${String(month).padStart(2, "0")}`;
-  const [view, actuals, inbox, active, basis, savingsAccounts, suggestions, plannedWeeks] =
-    await Promise.all([
-      budgetMonth ? loadMonthView(budgetMonth.id) : null,
-      budgetMonth ? loadMonthActuals(budgetMonth.id) : null,
-      loadInbox(household.id, 1),
-      hasTransactions(household.id),
-      budgetMonth && running
-        ? loadBalanceBasis(prisma, household.id, budgetMonth.id, selected)
-        : null,
-      loadAccountOptions(household.id),
-      budgetMonth && running && !readOnly
-        ? loadColumnSuggestions(household.id, budgetMonth.id, now)
-        : undefined,
-      budgetMonth && running
-        ? loadWeekPlans(prisma, budgetMonth.id, selected, berlinToday(now))
-        : {},
-    ]);
-  // Without bank data nothing says what a week has already cost.
-  const weekPlans = active ? plannedWeeks : {};
+  const [money, inbox, savingsAccounts, suggestions] = await Promise.all([
+    budgetMonth ? loadMonthMoney(household.id, budgetMonth.id, year, month, berlinToday(now)) : null,
+    loadInbox(household.id, 1),
+    loadAccountOptions(household.id),
+    budgetMonth && running && !readOnly
+      ? loadColumnSuggestions(household.id, budgetMonth.id, now)
+      : undefined,
+  ]);
   const comp = chain.get(monthKey(year, month));
   const generatedKeys = Array.from(chain.keys());
 
@@ -193,7 +173,7 @@ export default async function MonthPage({
         {monthYear.format(new Date(year, month - 1))}
       </h1>
 
-      {!budgetMonth || !view || !comp ? (
+      {!budgetMonth || !money || !comp ? (
         <ReadOnlyScope readOnly={readOnly}>
           <div className="mt-6">
             <EmptyMonthTile
@@ -220,28 +200,24 @@ export default async function MonthPage({
                 monthId={budgetMonth.id}
                 labels={labels}
                 installmentEmoji={household.installmentEmoji}
-                view={view}
+                view={money.view}
                 totals={comp}
                 carry={comp.hasPrev ? comp.carry : null}
                 carryLabel={carryLabel(comp, year, month)}
-                actuals={actuals ?? undefined}
-                tracking={{ month: selected, today: berlinToday(now), active }}
+                actuals={money.actuals}
+                tracking={{ month: selected, today: berlinToday(now), active: money.active }}
                 savingsAccounts={savingsAccounts}
                 carryOut={carryOut}
                 suggestions={suggestions}
-                weekPlans={weekPlans}
+                weekPlans={money.weekPlans}
                 head={
                   <MonthHead
                     labels={labels}
                     selected={selected}
-                    view={view}
+                    money={money}
                     comp={comp}
-                    actuals={actuals}
-                    active={active}
                     running={running}
-                    basis={active ? basis : null}
                     inbox={inbox}
-                    weekPlans={weekPlans}
                     freeAmountPeriod={user?.freeAmountPeriod ?? "DAY"}
                     now={now}
                     note={
@@ -291,15 +267,14 @@ export default async function MonthPage({
   );
 }
 
-type View = NonNullable<Awaited<ReturnType<typeof loadMonthView>>>;
 type Comp = NonNullable<
   ReturnType<Awaited<ReturnType<typeof loadMonthChain>>["get"]>
 >;
 
 /**
  * Names the carry row in the Einnahmen sheet: "Rest aus November", with the
- * year when a gap lies between, marked when it is only planned or was set by
- * hand.
+ * year when a gap lies between, marked when it is only planned, still moving
+ * (the month before is running) or was set by hand.
  */
 function carryLabel(comp: Comp, year: number, month: number): string {
   if (comp.carryIsOpening) return "Startguthaben";
@@ -308,6 +283,7 @@ function carryLabel(comp: Comp, year: number, month: number): string {
   const adjacent = from.year === prev.year && from.month === prev.month;
   const label = `Rest aus ${(adjacent ? monthName : monthYear).format(new Date(from.year, from.month - 1))}`;
   if (comp.carryComputed !== null) return `${label} (von dir angepasst)`;
+  if (comp.carryIsToday) return `${label} (Stand heute)`;
   return comp.carryIsActual ? label : `${label} (laut Plan)`;
 }
 
@@ -321,61 +297,30 @@ function carryLabel(comp: Comp, year: number, month: number): string {
 function MonthHead({
   labels,
   selected,
-  view,
+  money,
   comp,
-  actuals,
-  active,
   running,
-  basis,
   inbox,
-  weekPlans,
   freeAmountPeriod,
   now,
   note,
 }: {
   labels: SectionLabels;
   selected: { year: number; month: number };
-  view: View;
+  money: MonthMoney;
   comp: Comp;
-  actuals: Awaited<ReturnType<typeof loadMonthActuals>> | null;
-  active: boolean;
   /** The month today is in: only there something "still" goes out. */
   running: boolean;
-  /** Running month with a bank balance: the hero counts from the account. */
-  basis: BalanceBasis | null;
   inbox: Awaited<ReturnType<typeof loadInbox>>;
-  /** Weekly Richtwerte of the running month: their coming weeks stay set aside. */
-  weekPlans: Record<string, WeekPlan>;
   freeAmountPeriod: Parameters<typeof freeAmountPer>[2];
   now: Date;
   /** Right under the hero: the app filled this month by itself. */
   note: ReactNode;
 }) {
   const daysLeft = daysLeftInMonth(selected, now);
-  const columns = view.columns.map((c) => ({
-    ...c,
-    plan: columnPlan(c),
-    actual: actuals?.byColumn[c.id] ?? 0,
-    reserved: weekPlans[c.id]?.reserved,
-  }));
-  const left = moneyLeft({
-    carry: comp.carry,
-    incomeEntries: view.income,
-    actualIncome: actuals?.income ?? 0,
-    columns,
-    planRuecklagen: comp.ruecklagen,
-    actualRuecklagen: actuals?.ruecklagen ?? 0,
-  });
-  const account = basis
-    ? balanceLeft({
-        balance: basis.balance,
-        held: basis.held,
-        columns,
-        planRuecklagen: comp.ruecklagen,
-        actualRuecklagen: actuals?.ruecklagen ?? 0,
-      })
-    : null;
-  const free = account ? account.free : active ? left.free : comp.restbetrag;
+  const { view, actuals, active, weekPlans } = money;
+  const { columns, left, account, free: reallyLeft } = leftOfMonth(money, comp.carry);
+  const free = active ? reallyLeft : comp.restbetrag;
   const income = active ? left.income : comp.income;
   const today = new Date(`${berlinToday(now)}T00:00:00Z`);
   const toGo =
@@ -390,7 +335,7 @@ function MonthHead({
             name: labels.RUECKLAGE.name,
             icon: labels.RUECKLAGE.emoji,
             plan: comp.ruecklagen,
-            actual: actuals?.ruecklagen ?? 0,
+            actual: actuals.ruecklagen,
             entries: view.ruecklagen,
           },
           month: selected,
@@ -399,7 +344,7 @@ function MonthHead({
       : null;
   const rows = startRows({
     columns,
-    reserves: { plan: comp.ruecklagen, actual: actuals?.ruecklagen ?? 0 },
+    reserves: { plan: comp.ruecklagen, actual: actuals.ruecklagen },
     active,
     fromBalance: account !== null,
     month: {

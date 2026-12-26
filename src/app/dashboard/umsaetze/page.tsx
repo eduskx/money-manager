@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getActiveHousehold } from "@/lib/household";
 import { hasRole } from "@/lib/household-roles";
-import { getMonth, isMonthAfter, loadMonthChain, maxSelectableMonth } from "@/lib/month";
+import { getMonth, isMonthAfter, maxSelectableMonth } from "@/lib/month";
+import { loadMonthKeys } from "@/lib/month-chain";
 import { monthQuery, parseMonthParams } from "@/lib/month-params";
 import { prisma } from "@/lib/prisma";
 import { countRules } from "@/lib/category-rules";
@@ -46,11 +47,11 @@ export default async function UmsaetzePage({
   const thisMonth = { from: { year, month }, to: { year, month } };
   const household = await getActiveHousehold(session.user.id);
   const canEdit = hasRole(household.role, "EDITOR");
-  const [inbox, list, budgetMonth, chain, any, bank, ruleCount, subs, ownNames, total] = await Promise.all([
+  const [inbox, list, budgetMonth, monthKeys, any, bank, ruleCount, subs, ownNames, total] = await Promise.all([
     loadInbox(household.id),
     loadMonthTransactions(household.id, year, month),
     getMonth(household.id, year, month),
-    loadMonthChain(household.id, household.carryOver),
+    loadMonthKeys(household.id),
     hasTransactions(household.id),
     // Only members allowed to use bank sync get anything back here.
     canEdit ? loadBankStatus() : Promise.resolve({ enabled: false as const }),
@@ -83,7 +84,7 @@ export default async function UmsaetzePage({
             month={month}
             maxYear={max.year}
             maxMonth={max.month}
-            generatedKeys={Array.from(chain.keys())}
+            generatedKeys={monthKeys}
           />
         }
       />

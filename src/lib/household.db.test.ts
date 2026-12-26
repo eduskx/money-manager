@@ -57,7 +57,8 @@ import {
   memberOf,
   requireMembership,
 } from "@/lib/household";
-import { getMonth, loadMonthChain } from "@/lib/month";
+import { getMonth } from "@/lib/month";
+import { loadMonthChain } from "@/lib/month-chain";
 import { getSavingsAccount, loadAccountSummaries } from "@/lib/tagesgeld";
 import { createGuestUser, deleteExpiredGuests } from "@/lib/guest";
 import { form, resetDatabase } from "@/test/db";
