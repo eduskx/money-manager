@@ -7,6 +7,7 @@ import { Prisma, Section, TransactionKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { loadMerchantNames } from "@/lib/merchant-names";
 import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
+import { rememberIncomeMonth } from "@/lib/income-sender";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { merchantKey, transactionTitle } from "@/lib/transaction-rules";
 import {
@@ -142,8 +143,9 @@ function placeData(target: BookingTarget) {
  * Puts bookings into the target of the month, as a decision by hand (no
  * rule, no automatic reason, so nothing moves them back). Learns no rule:
  * catching up on old months should not change where new bookings go; the
- * booking sheet's "immer hierhin" does that on purpose. Returns how many
- * moved.
+ * booking sheet's "immer hierhin" does that on purpose. One exception:
+ * month-end income put in the next month teaches its sender
+ * (income-sender.ts). Returns how many moved.
  */
 export async function assignBookings(
   householdId: string,
@@ -159,7 +161,16 @@ export async function assignBookings(
       where: { id: { in: [...ids] }, householdId, ...MOVABLE, AND: [NOT_OWN_ACCOUNT] },
       data: { ignored: false, monthId, ...placeData(target), ruleId: null, autoReason: null },
     });
-    if (res.count > 0) await linkEntries(db, householdId);
+    if (res.count > 0) {
+      if (target.kind === "section" && target.section === "INCOME") {
+        const income = await db.transaction.findMany({
+          where: { id: { in: [...ids] }, householdId, monthId, section: Section.INCOME, splitFromId: null },
+          select: { bookingDate: true, counterparty: true, counterpartyIban: true, purpose: true, amount: true },
+        });
+        for (const t of income) await rememberIncomeMonth(db, householdId, t, { year: month.year!, month: month.month! }, { onlyLearn: true });
+      }
+      await linkEntries(db, householdId);
+    }
     return res.count;
   });
 }

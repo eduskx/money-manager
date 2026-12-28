@@ -34,7 +34,7 @@ export const loadMonthMoney = cache(
       loadMonthView(monthId),
       loadMonthActuals(monthId),
       hasTransactions(householdId),
-      running ? loadBalanceBasis(prisma, householdId, monthId, { year, month }) : null,
+      running ? loadBalanceBasis(prisma, householdId, { year, month }) : null,
       running ? loadWeekPlans(prisma, monthId, { year, month }, today) : {},
     ]);
     // Without bookings nothing says what a week has already cost.

@@ -209,7 +209,7 @@ export async function updateRule(
 }
 
 /** What undoing a delete needs to bring the rule back. */
-export type DeletedRule = { key: string; label: string; target: RuleTarget };
+export type DeletedRule = { key: string; label: string; target: RuleTarget; monthOffset?: number };
 
 /**
  * Deletes a rule. Transactions it assigned keep their place (they just no
@@ -221,13 +221,13 @@ export async function deleteRule(householdId: string, ruleId: string): Promise<D
   if (!rule) return null;
   const target = ruleTarget(rule);
   await prisma.categoryRule.deleteMany({ where: { id: rule.id, householdId } });
-  return target ? { key: rule.key, label: rule.label, target } : null;
+  return target ? { key: rule.key, label: rule.label, target, monthOffset: rule.monthOffset } : null;
 }
 
 /** Undo for deleteRule: recreates the rule unless one was learned meanwhile. */
 export async function restoreRule(householdId: string, deleted: DeletedRule): Promise<boolean> {
   const res = await prisma.categoryRule.createMany({
-    data: [{ householdId, key: deleted.key, label: deleted.label, ...targetData(deleted.target) }],
+    data: [{ householdId, key: deleted.key, label: deleted.label, monthOffset: deleted.monthOffset, ...targetData(deleted.target) }],
     skipDuplicates: true,
   });
   if (res.count > 0) await applyRules(prisma, householdId);

@@ -42,6 +42,16 @@ describe("countingMonth", () => {
   });
 });
 
+describe("countingMonth with a remembered sender", () => {
+  const senders = new Set(["factory innovations"]);
+  it("needs no plan, but only at the month end and for money in", () => {
+    expect(countingMonth({ ...salary, bookingDate: d("2026-12-28") }, [], senders)).toEqual({ year: 2027, month: 1 });
+    expect(countingMonth({ ...salary, bookingDate: d("2026-12-15") }, [], senders)).toEqual({ year: 2026, month: 12 });
+    expect(countingMonth({ ...salary, amount: -5, bookingDate: d("2026-12-28") }, [], senders)).toEqual({ year: 2026, month: 12 });
+    expect(countingMonth({ ...salary, key: null, bookingDate: d("2026-12-28") }, [], senders)).toEqual({ year: 2026, month: 12 });
+  });
+});
+
 describe("incomeFits", () => {
   it("matches by learned key, label or amount from 300 €", () => {
     expect(incomeFits(gehalt(2000, "factory innovations"), salary)).toBe(true);

@@ -14,6 +14,7 @@ import {
   type YearMonth,
 } from "@/lib/entry-match";
 import { actualAmount, merchantKey } from "@/lib/transaction-rules";
+import { PAYS_NEXT_MONTH } from "@/lib/income-sender";
 import { bookLinkedDeposits } from "@/lib/savings-deposits";
 import { countsIn } from "@/lib/recurrence";
 import { bookingMonth, countingMonth } from "@/lib/salary-month";
@@ -56,20 +57,23 @@ export type CountingTx = {
  * is judged by the Standardplan, so the salary of 30.12. waits for January
  * instead of landing in December. Own transfers (from an own bank account)
  * keep their calendar month: bank/account-roles.ts places them.
+ * Money from a sender known to pay the next month counts there without any
+ * plan; `planOnly` leaves those senders out.
  */
 export async function loadCountingMonth(
   db: Db,
   householdId: string,
   bookingDates: readonly Date[],
+  { planOnly = false } = {},
 ): Promise<(tx: CountingTx) => YearMonth> {
   const wanted = new Map<string, YearMonth>();
   for (const d of bookingDates) {
     const next = bookingMonth(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)));
     wanted.set(`${next.year}-${next.month}`, next);
   }
-  const [months, ownAccounts] =
+  const [months, ownAccounts, senders] =
     wanted.size === 0
-      ? [[], []]
+      ? [[], [], []]
       : await Promise.all([
           db.month.findMany({
             where: { householdId, OR: [{ isTemplate: true }, ...wanted.values()] },
@@ -79,7 +83,14 @@ export async function loadCountingMonth(
             where: { connection: { householdId }, iban: { not: null } },
             select: { iban: true },
           }),
+          planOnly
+            ? []
+            : db.categoryRule.findMany({
+                where: { householdId, ignore: false, section: "INCOME", monthOffset: PAYS_NEXT_MONTH },
+                select: { key: true },
+              }),
         ]);
+  const nextMonthSenders = new Set(senders.map((s) => s.key));
   const ownIbans = new Set(ownAccounts.map((a) => a.iban));
   const template = months.find((m) => m.isTemplate)?.entries.map(candidate) ?? [];
   const byKey = new Map(
@@ -94,6 +105,7 @@ export async function loadCountingMonth(
     return countingMonth(
       { key: merchantKey(tx.counterparty, tx.purpose), counterparty: tx.counterparty, purpose: tx.purpose, amount, bookingDate: tx.bookingDate },
       nextIncome,
+      nextMonthSenders,
     );
   };
 }
