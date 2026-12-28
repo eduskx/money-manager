@@ -147,6 +147,7 @@ describe("rules page", () => {
     expect(deleted).toEqual({
       key: "rewe",
       label: "REWE",
+      monthOffset: 0,
       target: { ignore: false, section: "EXPENSE", columnName: "Fixkosten" },
     });
     expect(await prisma.categoryRule.count()).toBe(0);

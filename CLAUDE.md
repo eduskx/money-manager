@@ -638,9 +638,14 @@ pick A + C)**
   that does not exist yet is judged by the Standardplan, the booking then
   waits in the inbox. Expenses, own transfers (counterparty IBAN = own bank
   account) and anything without a fitting entry keep their calendar month.
-  No early-rent window, no "Puffer 2 Oktober" naming, no
-  `CategoryRule.monthOffset` (column kept, always 0, legacy). A manual
-  assignment may pick another month. `moveStrayBookings` (`income-month.ts`,
+  No early-rent window, no "Puffer 2 Oktober" naming. A manual
+  assignment may pick another month. **Remembered senders** (Edu's pick,
+  2026-12-28, `income-sender.ts`): month-end income put in the next month by
+  hand (booking sheet or „Neu" picker) sets `CategoryRule.monthOffset = 1` on
+  the sender's income rule; from then on its month-end money counts for the
+  next month without any plan entry, whatever the amount. It only decides
+  where NEW bookings go, earlier ones never move. Putting one back in its own
+  month (booking sheet) or „Immer so zuordnen: Nein" forgets it. `moveStrayBookings` (`income-month.ts`,
   step 2 of `categorizeInbox`) sends rule/automatic rows that sit in another
   month than the one they count for back to the inbox (refunds, split parts
   and TRANSFER rows keep their own logic, manual decisions never move) and
@@ -676,8 +681,8 @@ pick A + C)**
   **Running month with a bank balance = from the account** (Edu's pick A,
   2026-12-19, `balanceLeft` in `forecast.ts`, `loadBalanceBasis` in
   `balance-left-db.ts`): Σ balance of BUDGET bank accounts − next month's
-  income (money in during the month's last 7 days that counts for the next
-  month, placed there or still in the inbox, not MANUAL) − what is still open (per category
+  income (money in placed in a later month, also by hand, or still in the inbox
+  and counting for the next month, not MANUAL) − what is still open (per category
   max(0, plan − actual), then the Rücklagen). The hero line reads „x auf dem
   Konto", the button below it „y gehen noch raus", rows show „x € offen" under „Geht noch raus",
   `HeldIncomeNote` says when next month's money is there; the Budget head

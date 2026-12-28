@@ -3,7 +3,8 @@
 // Every booking counts for the calendar month it is dated in, with ONE
 // exception (Edu, 2026-12-19, replaces the strict rule of 2026-12-18 for
 // income): money in during the last days of a month that the NEXT month
-// plans as income counts for the next month. The salary of 30.11. pays
+// plans as income, or whose sender is known to pay the next month
+// (income-sender.ts, 2026-12-28), counts for the next month. The salary of 30.11. pays
 // December's life, so it is December's income, everywhere (Budget, carry,
 // Start). The database side is loadCountingMonth in entry-links.ts.
 
@@ -43,13 +44,16 @@ export function isMonthEndBooking(bookingDate: Date): boolean {
  * The month a booking counts for: the next month when it is money in at the
  * end of its month and an income entry of the next month fits it
  * (`nextIncome` = that month's income entries, or the Standardplan's when the
- * month does not exist yet), else its calendar month.
+ * month does not exist yet) or its sender is one of `nextMonthSenders` (rule
+ * keys), else its calendar month.
  */
 export function countingMonth(
   tx: TxFacts & { bookingDate: Date },
   nextIncome: readonly EntryCandidate[],
+  nextMonthSenders: ReadonlySet<string> = new Set(),
 ): YearMonth {
   const booked = bookingMonth(tx.bookingDate);
   if (tx.amount <= 0 || !isMonthEndBooking(tx.bookingDate)) return booked;
-  return nextIncome.some((e) => incomeFits(e, tx)) ? nextMonth(booked) : booked;
+  const known = tx.key !== null && nextMonthSenders.has(tx.key);
+  return known || nextIncome.some((e) => incomeFits(e, tx)) ? nextMonth(booked) : booked;
 }

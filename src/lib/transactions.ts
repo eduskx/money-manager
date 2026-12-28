@@ -33,6 +33,7 @@ import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
 import { dropCrossSourceDuplicates, reconcilePaypal } from "@/lib/transaction-reconcile";
 import { linkEntries, loadCountingMonth } from "@/lib/entry-links";
+import { rememberIncomeMonth } from "@/lib/income-sender";
 import { moveStrayBookings } from "@/lib/income-month";
 import { applyAccountRoles } from "@/lib/bank/account-roles";
 import type { SplitTarget } from "@/lib/split";
@@ -335,7 +336,9 @@ export type AssignResult =
  * 28th that is meant for the next month).
  *
  * With `learn`, the choice becomes the rule for the merchant (replacing an
- * older rule) and is applied to the rest of the inbox right away.
+ * older rule) and is applied to the rest of the inbox right away. Month-end
+ * income put in another `month` teaches the sender's month (income-sender.ts),
+ * except for an open booking placed without `learn`.
  */
 export async function assignTransaction(args: {
   householdId: string;
@@ -351,7 +354,7 @@ export async function assignTransaction(args: {
     const t = await db.transaction.findFirst({
       // A split original is edited through its parts (transaction-split.ts).
       where: { id: args.transactionId, householdId, matchedToId: null, splitParts: { none: {} } },
-      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, splitFromId: true, counterpartyIban: true },
+      select: { id: true, counterparty: true, purpose: true, amount: true, bookingDate: true, splitFromId: true, counterpartyIban: true, monthId: true },
     });
     if (!t) return { ok: false, reason: "not-found" } as const;
     const key = merchantKey(t.counterparty, t.purpose);
@@ -391,8 +394,14 @@ export async function assignTransaction(args: {
       });
     }
 
+    const remember = async () => {
+      if (!args.month || target.ignore || target.section !== "INCOME" || t.splitFromId) return;
+      if (args.learn || t.monthId) await rememberIncomeMonth(db, householdId, t, args.month);
+    };
+
     // A part is only a share of the merchant's booking: no rule from it.
     if (!args.learn || !key || t.splitFromId) {
+      await remember();
       await linkEntries(db, householdId);
       return { ok: true, alsoAssigned: 0, learned: false } as const;
     }
@@ -402,13 +411,15 @@ export async function assignTransaction(args: {
       ignore: target.ignore,
       section: target.ignore ? null : target.section,
       columnName: !target.ignore && target.section === "EXPENSE" ? target.columnName : null,
-      monthOffset: 0,
+      // Income keeps what is known about the sender's month.
+      ...(!target.ignore && target.section === "INCOME" ? {} : { monthOffset: 0 }),
     };
     await db.categoryRule.upsert({
       where: { householdId_key: { householdId, key } },
       create: { householdId, key, ...ruleData },
       update: ruleData,
     });
+    await remember();
     const alsoAssigned = await applyRules(db, householdId);
     await linkEntries(db, householdId);
     return { ok: true, alsoAssigned, learned: true } as const;

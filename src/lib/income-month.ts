@@ -65,11 +65,17 @@ export async function moveStrayBookings(db: Db, householdId: string): Promise<nu
         select: { id: true, bookingDate: true, counterparty: true, purpose: true, amount: true, counterpartyIban: true },
       })
     : [];
-  const countsFor = await loadCountingMonth(db, householdId, [...placed, ...beforePlan].map((t) => t.bookingDate));
+  const dates = [...placed, ...beforePlan].map((t) => t.bookingDate);
+  const countsFor = await loadCountingMonth(db, householdId, dates);
+  // A remembered sender (income-sender.ts) only decides where NEW bookings go:
+  // older ones in their calendar month, and the ones before the plan, stay.
+  const plannedFor = await loadCountingMonth(db, householdId, dates, { planOnly: true });
   const stray = placed.filter((t) => {
     const ym = monthOf.get(t.monthId!);
-    const counts = countsFor(t);
-    return ym !== undefined && (ym.year !== counts.year || ym.month !== counts.month);
+    return (
+      ym !== undefined &&
+      [countsFor(t), plannedFor(t)].every((counts) => ym.year !== counts.year || ym.month !== counts.month)
+    );
   });
   let moved = 0;
   if (stray.length > 0) {
@@ -88,7 +94,7 @@ export async function moveStrayBookings(db: Db, householdId: string): Promise<nu
 
   if (start) {
     const free = beforePlan.filter((t) => {
-      const booked = countsFor(t);
+      const booked = plannedFor(t);
       return !isBeforeStart(booked, budgetStart) && Date.UTC(booked.year, booked.month - 1, 1) >= start.getTime();
     });
     if (free.length > 0) {

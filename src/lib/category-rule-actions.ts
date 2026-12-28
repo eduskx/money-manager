@@ -68,6 +68,7 @@ const Deleted = z.object({
   key: z.string().min(1).max(200),
   label: z.string().min(1).max(200),
   target: Target,
+  monthOffset: z.number().int().min(-1).max(1).optional(),
 });
 
 export async function undoRemoveRule(deleted: DeletedRule): Promise<void> {

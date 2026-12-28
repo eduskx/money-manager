@@ -66,7 +66,7 @@ describe("loadBalanceBasis", () => {
   it("is null without a budget account balance", async () => {
     await account("BUDGET", null, "a");
     await account("SAVINGS", 5000, "b");
-    expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toBeNull();
+    expect(await loadBalanceBasis(prisma, householdId, DEC)).toBeNull();
   });
 
   it("sums budget accounts only and holds the month-end salary for January aside", async () => {
@@ -83,7 +83,7 @@ describe("loadBalanceBasis", () => {
     await tx("2026-12-29", 50, { monthId, section: Section.INCOME, counterparty: "Oma", purpose: "Geschenk" });
     await tx("2026-12-28", 80, { monthId: jan.id, section: Section.INCOME, source: "MANUAL" });
 
-    expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toMatchObject({ balance: 614.83, held: 2000 });
+    expect(await loadBalanceBasis(prisma, householdId, DEC)).toMatchObject({ balance: 614.83, held: 2000 });
   });
 
   it("holds month-end salary that waits in the inbox for a January not created yet", async () => {
@@ -94,6 +94,6 @@ describe("loadBalanceBasis", () => {
     // A small refund in the inbox counts for December once sorted.
     await tx("2026-12-30", 12.5, { counterparty: "Shop", purpose: "Erstattung" });
 
-    expect(await loadBalanceBasis(prisma, householdId, monthId, DEC)).toMatchObject({ held: 2000 });
+    expect(await loadBalanceBasis(prisma, householdId, DEC)).toMatchObject({ held: 2000 });
   });
 });
