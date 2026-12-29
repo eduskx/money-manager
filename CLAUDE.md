@@ -283,7 +283,8 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   saved on „Hinzufügen". Nothing is stored before the last tap
   (`createFirstPlan`, refuses once any plan exists), except the bank: its
   callback returns here while the household needs the setup. "2.400" counts as
-  2400 € (`parseMoney`).
+  2400 € (`parseMoney`). A new household opens on `/dashboard/haushalt` first
+  (name, invite); „Fertig" at the bottom right leads here while `needsSetup`.
 - `loadMonthView` (+ `flattenEntries`) liefert die Ansicht;
   `Totals = { income, ausgaben, ruecklagen, restbetrag }`.
 - Monatsgrenze (`maxSelectableMonth`, seit 2026-12-17): **das ganze laufende
