@@ -1,46 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { parseFirstPlan } from "./first-plan";
+import { suggestSalary, type IncomeBooking } from "./first-plan";
 
-const form = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
+const booking = (date: string, amount: number, counterparty: string, purpose = "", bookingText = ""): IncomeBooking => ({
+  date,
+  amount,
+  counterparty,
+  purpose,
+  bookingText,
+});
 
-describe("parseFirstPlan", () => {
-  it("reads income and the chosen categories with their budgets", () => {
+describe("suggestSalary", () => {
+  it("takes the newest booking that is called a salary", () => {
     expect(
-      parseFirstPlan(form({ income: "2.400,50", "cat-0": "on", "cat-1": "on", "limit-1": "=300+50" })),
-    ).toEqual({
-      income: 2400.5,
-      categories: [
-        { name: "Fixkosten", budgetLimit: null },
-        { name: "Lebensmittel", budgetLimit: 350 },
-      ],
-    });
+      suggestSalary([
+        booking("2026-11-28", 2100, "Muster GmbH", "Lohn/Gehalt 11"),
+        booking("2026-12-28", 2150, "Muster GmbH", "", "GEHALTSEINGANG"),
+        booking("2026-12-29", 5000, "Autohaus", "Verkauf"),
+      ]),
+    ).toBe(2150);
   });
 
-  it("ignores a budget for Fixkosten and treats 0 as no budget", () => {
-    expect(parseFirstPlan(form({ income: "100", "cat-0": "on", "limit-0": "500", "cat-2": "on", "limit-2": "0" }))).toEqual({
-      income: 100,
-      categories: [
-        { name: "Fixkosten", budgetLimit: null },
-        { name: "Freizeit", budgetLimit: null },
-      ],
-    });
+  it("falls back to the same sender in two months, the largest one", () => {
+    expect(
+      suggestSalary([
+        booking("2026-11-28", 2000, "Muster GmbH"),
+        booking("2026-12-28", 2050, "MUSTER GMBH "),
+        booking("2026-11-02", 400, "Untermieter"),
+        booking("2026-12-02", 400, "Untermieter"),
+      ]),
+    ).toBe(2050);
   });
 
-  it("reads a dot as thousands separator", () => {
-    expect(parseFirstPlan(form({ income: "2.400", "cat-0": "on" }))).toMatchObject({ income: 2400 });
-    expect(parseFirstPlan(form({ income: "1.250.000", "cat-0": "on" }))).toMatchObject({ field: "income" });
-    expect(parseFirstPlan(form({ income: "12.5", "cat-0": "on" }))).toMatchObject({ income: 12.5 });
-  });
-
-  it("needs an income above zero", () => {
-    expect(parseFirstPlan(form({ "cat-0": "on" }))).toMatchObject({ status: "error", field: "income" });
-    expect(parseFirstPlan(form({ income: "0", "cat-0": "on" }))).toMatchObject({ field: "income" });
-    expect(parseFirstPlan(form({ income: "abc", "cat-0": "on" }))).toMatchObject({ field: "income" });
-  });
-
-  it("needs at least one category and rejects invalid budgets", () => {
-    expect(parseFirstPlan(form({ income: "100" }))).toMatchObject({ field: "categories" });
-    expect(parseFirstPlan(form({ income: "100", "cat-1": "on", "limit-1": "-5" }))).toMatchObject({ field: "limit" });
+  it("stays silent when nothing is clear", () => {
+    expect(
+      suggestSalary([
+        booking("2026-12-01", 900, "Anna"),
+        booking("2026-12-20", 900, "Anna"),
+        booking("2026-12-03", 350, "Casino", "Belohnung"),
+        booking("2026-12-04", 60, "Muster GmbH", "Gehalt Rest"),
+      ]),
+    ).toBeNull();
+    expect(suggestSalary([])).toBeNull();
   });
 });

@@ -271,12 +271,19 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   maps columns by `position` and copies limits, due days and match keys.
   Copies are independent, nothing syncs back. Delete a month = row gone, you
   **stay** on it. "Generated" = the row exists (`generatedKeys`).
-- **Guided first plan** (`/dashboard/einrichten`, onboarding step 1,
-  `first-plan.ts` + `createFirstPlan`): income (entry "Gehalt") and the
-  suggested categories Fixkosten (no amount, entries later), Lebensmittel,
-  Freizeit (optional amount = `budgetLimit`). Writes the Standardplan and
-  creates the current month; refuses once any month or template entry
-  exists. "2.400" counts as 2400 € there (thousands dots).
+- **Guided setup** (`/dashboard/einrichten`, Edu's pick A, 2026-12-29;
+  `first-plan.ts` pure, `first-plan-db.ts`, `first-plan-actions.ts`, UI
+  `components/setup/`): shown instead of the Monat tab while `needsSetup`
+  (no month, empty Monatsgrundlage; also after deleting everything), viewers
+  see a short note. One question per screen, no tab bar: bank (left out
+  without bank sync, skippable), salary (prefilled from the bookings by
+  `suggestSalary`, „Ohne Monatsgrundlage starten" skips it), own categories.
+  Fixkosten is always there, no category is suggested; only the first „Neue
+  Kategorie" sheet is prefilled (`EXAMPLE_CATEGORY`, 🛒 Einkäufe, 200 €) and
+  saved on „Hinzufügen". Nothing is stored before the last tap
+  (`createFirstPlan`, refuses once any plan exists), except the bank: its
+  callback returns here while the household needs the setup. "2.400" counts as
+  2400 € (`parseMoney`).
 - `loadMonthView` (+ `flattenEntries`) liefert die Ansicht;
   `Totals = { income, ausgaben, ruecklagen, restbetrag }`.
 - Monatsgrenze (`maxSelectableMonth`, seit 2026-12-17): **das ganze laufende
@@ -1029,7 +1036,8 @@ talking to „du", in short sentences, and say what happens for the user.
 No „Ist", „unwiderruflich", „wird wirksam", „nicht rückwirkend". Name real
 money „ausgegeben", „eingegangen" or „überwiesen"; an overspent month is
 „Im Minus". A failure without a specific reason is always `FAILED`, refused
-input `CHECK_INPUT` (`src/lib/messages.ts`).
+input `CHECK_INPUT` (`src/lib/messages.ts`). A field that may stay empty
+ends in „(optional)", never „(freiwillig)" (Edu, 2026-12-29).
 
 One name per number, no spreadsheet words in the UI:
 - Start ring = **„noch frei"** (forecast). Budget head = **„Übrig"** in real
@@ -1117,7 +1125,7 @@ kein `bg-gray-50`, kein `emerald`.
   `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
 - **CSV import only in Einstellungen > Bank** (review 2026-12-21): Umsätze,
-  its empty state and onboarding no longer offer it (onboarding step 2 is
+  its empty state and the guided setup do not offer it (the first setup step is
   „Bank verbinden", only for bank-sync members). Kept for PayPal's export,
   which names the shop behind „PayPal Europe".
 - **„+ Umsatz" left the Umsätze tab** (review 2026-12-21; Edu wants manual
@@ -1274,7 +1282,7 @@ kein `bg-gray-50`, kein `emerald`.
 
 | Route | Inhalt |
 |---|---|
-| `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, „Monat" + Monatsgrundlage button, Einnahmen/Rücklagen tiles, „Geht in den ‹Monat›" card, category tiles, delete month; onboarding when empty, `?y=&m=` |
+| `/dashboard` | Monat (Start + Budget merged): hero „Wirklich übrig", Umsätze prüfen, „Monat" + Monatsgrundlage button, Einnahmen/Rücklagen tiles, „Geht in den ‹Monat›" card, category tiles, delete month; redirects to the guided setup when nothing exists, `?y=&m=` |
 | `/dashboard/umsaetze` | Inbox „zu prüfen" (alle Monate) als Stapel, 4 neueste Umsätze des Monats, Bank/Regeln-Zeilen, `?y=&m=` |
 | `/dashboard/umsaetze/pruefen` | Alle zu prüfenden Umsätze als Karten untereinander (Tippen auf den Kopf der Stapel-Karte) |
 | `/dashboard/umsaetze/alle` | Alle Umsätze: Suche, Kategorie, Art, Zeitraum (`?q=&kat=&typ=&von=&bis=`) |
@@ -1289,7 +1297,7 @@ kein `bg-gray-50`, kein `emerald`.
 | `/dashboard/verlauf/kategorie` | Eine Kategorie über die Zeit gegen ihren Richtwert, Händler (`?name=&zeit=`) |
 | `/dashboard/vorlage` | Monatsgrundlage (the template) — same layout, reached from the button beside „Monat“ |
 | `/dashboard/raten` | Raten: load per month, running, coming and paid-off ones, new Rate (`?rate=<id>` opens one, `?aus=grundlage`) |
-| `/dashboard/einrichten` | Guided first plan (onboarding), only while the household has no plan |
+| `/dashboard/einrichten` | Guided setup: bank, salary, categories; only while the household has no plan |
 | `/dashboard/sparkonten` | Übersicht: Kachel je Konto (Typ-Icon, Saldo, Untertitel), „Neues Konto" mit Typwahl |
 | `/dashboard/sparkonten/[accountId]` | Ein Konto: Kontostand + Einzahlen/Abheben, Rücklagen aus dem Budget („Eingezahlt"), Bewegungen nach Monat, Zahnrad oben (Name/Art/Löschen) |
 | `/dashboard/profil` | Einstellungen mit Reitern (`?tab=darstellung|bank|konto`, `settings-tabs.ts`): Darstellung, Bankverbindungen + CSV-Import, Konto as a list, each row opens a sheet (Name, E-Mail, Passkeys, Codes, Passwort, Abmelden, Löschen) |

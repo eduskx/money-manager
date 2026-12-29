@@ -1,70 +1,59 @@
-import { parseMoney } from "@/lib/calc";
+// The guided setup of an empty household (Edu's pick A, 2026-12-29): bank,
+// income, own categories. Client-safe and pure; the DB part is first-plan-db.ts.
 
-/**
- * The guided first plan (onboarding): one income and up to three suggested
- * categories. Client-safe (no Prisma): the setup form renders the list, the
- * server action validates against it.
- */
-export const FIRST_PLAN_CATEGORIES = [
-  // Fixed costs are many small entries (rent, power, insurance): no budget
-  // field here, they are entered one by one in the budget afterwards.
-  { name: "Fixkosten", hint: "Miete, Strom, Versicherungen", budget: false },
-  { name: "Lebensmittel", hint: "Einkauf, Drogerie", budget: true },
-  { name: "Freizeit", hint: "Essen gehen, Hobbys, Ausflüge", budget: true },
-] as const;
+import type { NewCategory } from "@/lib/category-create";
 
 export const FIRST_PLAN_INCOME_LABEL = "Gehalt";
 
-/** Upper bound for any amount typed here, same order as Decimal(12,2) allows. */
-const MAX_AMOUNT = 1_000_000;
-
-export type FirstPlan = {
-  income: number;
-  categories: { name: string; budgetLimit: number | null }[];
+/** A category as the setup collects it. Fixkosten is always there and never part of the list. */
+export type SetupCategory = Pick<NewCategory, "name" | "emoji"> & {
+  /** 0 = no amount yet. */
+  estimate: NonNullable<NewCategory["estimate"]>;
 };
 
-export type FirstPlanState =
-  | { status: "idle" }
-  | { status: "error"; field: "income" | "categories" | "limit" | "form"; message: string };
+/** What "Neue Kategorie" starts with while there is no own category. Saved only on "Hinzufügen". */
+export const EXAMPLE_CATEGORY: SetupCategory = {
+  name: "Einkäufe",
+  emoji: "🛒",
+  estimate: { amount: 200, per: "month" },
+};
 
-type FormLike = { get(name: string): FormDataEntryValue | null };
+/** Money in, as the salary suggestion needs it. */
+export type IncomeBooking = {
+  /** `YYYY-MM-DD`. */
+  date: string;
+  amount: number;
+  counterparty: string | null;
+  purpose: string | null;
+  bookingText: string | null;
+};
 
-function readText(form: FormLike, name: string): string {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-}
-
-function readMoney(raw: string): number | null | "invalid" {
-  const trimmed = raw.replace(/€/g, "").trim();
-  if (!trimmed) return null;
-  const value = parseMoney(trimmed);
-  if (value === null || !Number.isFinite(value) || value < 0 || value > MAX_AMOUNT) return "invalid";
-  return Math.round(value * 100) / 100;
-}
+/** Smaller amounts are refunds or pocket money, not a salary (same limit as the income match). */
+const MIN_SALARY = 300;
+/** A repeated payment may vary this much and still be the same income. */
+const SAME_INCOME = 0.25;
+const SALARY_WORDS = /gehalt|\blohn|besoldung|bezüge|bezuege|arbeitsentgelt|salary/i;
 
 /**
- * Reads the setup form: `income`, `cat-<i>` ("on" when chosen) and
- * `limit-<i>` (optional monthly budget). Category names come from
- * FIRST_PLAN_CATEGORIES by index, never from the request.
+ * The monthly salary the bookings show: the newest one the bank or the
+ * employer calls a salary, else the largest payment that the same sender made
+ * in two different months. null when nothing is clear enough to prefill.
  */
-export function parseFirstPlan(form: FormLike): FirstPlan | Extract<FirstPlanState, { status: "error" }> {
-  const income = readMoney(readText(form, "income"));
-  if (income === null || income === "invalid" || income === 0) {
-    return { status: "error", field: "income", message: "Bitte gib ein, was im Monat reinkommt." };
-  }
+export function suggestSalary(bookings: readonly IncomeBooking[]): number | null {
+  const newestFirst = bookings.filter((b) => b.amount >= MIN_SALARY).sort((a, b) => b.date.localeCompare(a.date));
+  const named = newestFirst.find((b) => SALARY_WORDS.test(`${b.bookingText ?? ""} ${b.purpose ?? ""}`));
+  if (named) return named.amount;
 
-  const categories: FirstPlan["categories"] = [];
-  for (const [i, category] of FIRST_PLAN_CATEGORIES.entries()) {
-    if (readText(form, `cat-${i}`) !== "on") continue;
-    const limit = category.budget ? readMoney(readText(form, `limit-${i}`)) : null;
-    if (limit === "invalid") {
-      return { status: "error", field: "limit", message: `Der Betrag bei ${category.name} ist ungültig.` };
-    }
-    categories.push({ name: category.name, budgetLimit: limit === 0 ? null : limit });
-  }
-  if (categories.length === 0) {
-    return { status: "error", field: "categories", message: "Wähle mindestens eine Kategorie." };
-  }
-
-  return { income, categories };
+  const sender = (b: IncomeBooking) => b.counterparty?.trim().toLowerCase() || null;
+  const repeated = newestFirst.filter((b, i) =>
+    newestFirst.some(
+      (earlier, j) =>
+        j > i &&
+        sender(b) !== null &&
+        sender(earlier) === sender(b) &&
+        earlier.date.slice(0, 7) !== b.date.slice(0, 7) &&
+        Math.abs(earlier.amount - b.amount) <= b.amount * SAME_INCOME,
+    ),
+  );
+  return repeated.length > 0 ? Math.max(...repeated.map((b) => b.amount)) : null;
 }

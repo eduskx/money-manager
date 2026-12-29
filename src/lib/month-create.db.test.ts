@@ -1,11 +1,11 @@
 // New months copy the Monatsgrundlage (template); the month before is the
 // source only while it is empty. The preview shows the same plan without
-// writing it. The guided first plan fills the template once. Synthetic data.
+// writing it. Synthetic data.
 
 import { Section } from "@prisma/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createFirstPlan, createMonth, getOrCreateTemplate, loadMonthPreview, loadMonthView, totalsOfView } from "@/lib/month";
+import { createMonth, getOrCreateTemplate, loadMonthPreview, loadMonthView, totalsOfView } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { resetDatabase } from "@/test/db";
 
@@ -111,36 +111,5 @@ describe("loadMonthPreview", () => {
       copiedFrom: { year: 2026, month: 11 },
       totals: { income: 2500, ausgaben: 400 },
     });
-  });
-});
-
-describe("createFirstPlan", () => {
-  const plan = {
-    income: { label: "Gehalt", amount: 2400 },
-    categories: [
-      { name: "Fixkosten", budgetLimit: null },
-      { name: "Lebensmittel", budgetLimit: 350 },
-    ],
-  };
-
-  it("fills the standard plan and creates the first month from it", async () => {
-    expect(await createFirstPlan(scope(), plan, { year: 2026, month: 12 })).toBe(true);
-    const dec = await prisma.month.findFirstOrThrow({ where: { householdId, year: 2026, month: 12 } });
-    const view = await loadMonthView(dec.id);
-    expect(view.income.map((e) => [e.label, e.amount])).toEqual([["Gehalt", 2400]]);
-    expect(view.columns.map((c) => [c.name, c.budgetLimit])).toEqual([
-      ["Fixkosten", null],
-      ["Lebensmittel", 350],
-    ]);
-  });
-
-  it("never overwrites a household that already has a plan", async () => {
-    await seedMonth(2026, 11, 2500);
-    expect(await createFirstPlan(scope(), plan, { year: 2026, month: 12 })).toBe(false);
-    expect(await prisma.month.count({ where: { householdId, isTemplate: false } })).toBe(1);
-
-    await prisma.month.deleteMany({ where: { householdId, isTemplate: false } });
-    await seedTemplate();
-    expect(await createFirstPlan(scope(), plan, { year: 2026, month: 12 })).toBe(false);
   });
 });
