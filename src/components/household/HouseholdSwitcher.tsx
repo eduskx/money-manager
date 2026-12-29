@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 
 import type { HouseholdSummary } from "@/lib/household";
 import { ROLE_LABEL } from "@/lib/household-roles";
@@ -19,6 +19,9 @@ function memberCount(n: number) {
  * avatars since P3: they took the room the name needs). A tap opens
  * the "Haushalt wählen" sheet from prototype C, with every household, the
  * own role, and the ways to invite or start a new household.
+ *
+ * The sheet belongs to the household it was opened in, so it closes as soon
+ * as another one is active. Until then the tapped row is already highlighted.
  */
 export function HouseholdSwitcher({
   households,
@@ -31,14 +34,16 @@ export function HouseholdSwitcher({
   canInvite: boolean;
   canCreate: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openedIn, setOpenedIn] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useOptimistic(activeId);
+  const close = () => setOpenedIn(null);
   const active = households.find((h) => h.id === activeId) ?? households[0];
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpenedIn(activeId)}
         aria-haspopup="dialog"
         className={cx("-ml-1 flex min-h-12 min-w-0 max-w-full items-center gap-2.5 rounded-field px-1", focusRing)}
       >
@@ -50,13 +55,19 @@ export function HouseholdSwitcher({
         <span className="sr-only">Haushalt wechseln</span>
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title="Haushalt wählen">
+      <Sheet open={openedIn === activeId} onClose={close} title="Haushalt wählen">
         <ul className="flex flex-col gap-1">
           {households.map((h) => {
-            const selected = h.id === activeId;
+            const selected = h.id === highlightedId;
             return (
               <li key={h.id}>
-                <form action={switchHousehold}>
+                <form
+                  action={async (formData) => {
+                    if (h.id === activeId) return close();
+                    setHighlightedId(h.id);
+                    await switchHousehold(formData);
+                  }}
+                >
                   <input type="hidden" name="householdId" value={h.id} />
                   <button
                     type="submit"

@@ -841,7 +841,11 @@ so CSV import and bank sync both get it.
   dashboard layout syncs on every cold start (module flag, reset by reload
   or a killed app) and after the app was hidden ≥ 15 min
   (`auto-refresh.ts`, `visibilitychange`), never while hidden. Server
-  throttle: auto 2 min, button 1 min.
+  throttle: auto 2 min, button 1 min. **Fetching is the route
+  `POST /api/bank/sync` (`requestBankSync`), never a server action:** Next runs
+  a page's server actions one after the other, so everything the person tapped
+  after opening the app (switching the household, saving) waited for the bank.
+  Anything that waits on an outside service at app start belongs in a route.
 - First fetch starts after the last DKB CSV booking of the same IBAN (CSV and
   bank ids differ). The other direction (CSV of an already synced account)
   is caught at insert time, see "Reconciliation".
