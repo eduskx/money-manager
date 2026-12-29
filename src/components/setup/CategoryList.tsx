@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { FIXED_EMOJI } from "@/lib/emoji";
-import { EXAMPLE_CATEGORY, type SetupCategory } from "@/lib/first-plan";
+import { suggestCategory, type SetupCategory } from "@/lib/first-plan";
 import { formatEuroWhole } from "@/lib/format";
 import { categoryIcon } from "@/components/budget/column-status";
 import { IconChevronRight, IconPlus, LockMark } from "@/components/icons";
@@ -11,7 +11,10 @@ import { Button, cx, focusRing } from "@/components/ui";
 
 import { CategorySheet } from "./CategorySheet";
 
-/** Fixkosten (always there) and the own categories; a tap edits one. Nothing is saved here. */
+/**
+ * Fixkosten (always there), the own categories (a tap edits one) and one
+ * suggestion with its own "Hinzufügen". Nothing is saved here.
+ */
 export function CategoryList({
   categories,
   onChange,
@@ -21,6 +24,9 @@ export function CategoryList({
 }) {
   /** Index of the category being edited, "new", or null while the sheet is closed. */
   const [editing, setEditing] = useState<number | "new" | null>(null);
+  /** The suggestion just taken: its button is gone, so the new row takes the focus. */
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const suggestion = suggestCategory(categories);
   const current = typeof editing === "number" ? categories[editing] : undefined;
 
   function apply(next: SetupCategory[]) {
@@ -47,6 +53,7 @@ export function CategoryList({
               type="button"
               onClick={() => setEditing(i)}
               aria-haspopup="dialog"
+              autoFocus={c.name === accepted}
               className={cx("flex w-full items-center gap-3.5 rounded-card bg-surface p-4 text-left", focusRing)}
             >
               <Emoji>{categoryIcon({ emoji: c.emoji, fixed: false, budgetLimit: 0 })}</Emoji>
@@ -58,6 +65,29 @@ export function CategoryList({
             </button>
           </li>
         ))}
+        {/* Last, so the category stays in the same place once it is added. */}
+        {suggestion && (
+          <li className="flex items-center gap-3.5 rounded-card bg-surface p-4">
+            <Emoji>{suggestion.emoji}</Emoji>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body font-bold">{suggestion.name}</span>
+              <span className="block text-caption text-muted">Vorschlag</span>
+              <span className="block text-caption text-muted">{periodText(suggestion.estimate)}</span>
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              aria-label={`${suggestion.name} hinzufügen`}
+              onClick={() => {
+                setAccepted(suggestion.name);
+                onChange([...categories, suggestion]);
+              }}
+            >
+              Hinzufügen
+            </Button>
+          </li>
+        )}
       </ul>
       <Button variant="outline" size="lg" block className="mt-2.5" aria-haspopup="dialog" onClick={() => setEditing("new")}>
         <IconPlus className="h-5 w-5" />
@@ -66,7 +96,6 @@ export function CategoryList({
       {editing !== null && (
         <CategorySheet
           category={current}
-          start={categories.length === 0 ? EXAMPLE_CATEGORY : undefined}
           taken={["Fixkosten", ...categories.filter((c) => c !== current).map((c) => c.name)]}
           onClose={() => setEditing(null)}
           onSave={(saved) => apply(current ? categories.map((c) => (c === current ? saved : c)) : [...categories, saved])}
@@ -77,9 +106,12 @@ export function CategoryList({
   );
 }
 
-function amountText({ amount, per }: SetupCategory["estimate"]): string {
-  if (amount === 0) return "Noch kein Betrag";
-  return `etwa ${formatEuroWhole(amount)} ${per === "week" ? "in der Woche" : "im Monat"}`;
+function periodText({ amount, per }: SetupCategory["estimate"]): string {
+  return `${formatEuroWhole(amount)} ${per === "week" ? "in der Woche" : "im Monat"}`;
+}
+
+function amountText(estimate: SetupCategory["estimate"]): string {
+  return estimate.amount === 0 ? "Noch kein Betrag" : `etwa ${periodText(estimate)}`;
 }
 
 function Emoji({ children }: { children: ReactNode }) {

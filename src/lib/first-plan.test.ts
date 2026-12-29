@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { suggestSalary, type IncomeBooking } from "./first-plan";
+import { suggestCategory, suggestSalary, type IncomeBooking } from "./first-plan";
 
 const booking = (date: string, amount: number, counterparty: string, purpose = "", bookingText = ""): IncomeBooking => ({
   date,
@@ -42,5 +42,17 @@ describe("suggestSalary", () => {
       ]),
     ).toBeNull();
     expect(suggestSalary([])).toBeNull();
+  });
+});
+
+describe("suggestCategory", () => {
+  it("offers Einkäufe until a category of that name is listed", () => {
+    const own = (name: string) => ({ name, emoji: null, estimate: { amount: 0, per: "month" as const } });
+    expect(suggestCategory([own("Auto")])).toEqual({
+      name: "Einkäufe",
+      emoji: "🛒",
+      estimate: { amount: 200, per: "month" },
+    });
+    expect(suggestCategory([own("Auto"), own("einkäufe")])).toBeNull();
   });
 });
