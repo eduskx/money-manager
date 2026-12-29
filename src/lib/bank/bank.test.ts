@@ -223,12 +223,11 @@ describe("config", () => {
     expect(parseEncryptionKey(key)?.length).toBe(32);
   });
 
-  it("allows only allowlisted, non-guest users", () => {
-    const config = bankConfig({ BANK_ENCRYPTION_KEY: key, BANK_SYNC_EMAILS: " Edu@Example.org , b@example.org" });
-    expect(bankSyncAllowed({ email: "edu@example.org", isGuest: false }, config)).toBe(true);
-    expect(bankSyncAllowed({ email: "other@example.org", isGuest: false }, config)).toBe(false);
-    expect(bankSyncAllowed({ email: "edu@example.org", isGuest: true }, config)).toBe(false);
-    expect(bankSyncAllowed({ email: "edu@example.org", isGuest: false }, null)).toBe(false);
+  it("allows everyone with an account, but no guests", () => {
+    const config = bankConfig({ BANK_ENCRYPTION_KEY: key });
+    expect(bankSyncAllowed({ isGuest: false }, config)).toBe(true);
+    expect(bankSyncAllowed({ isGuest: true }, config)).toBe(false);
+    expect(bankSyncAllowed({ isGuest: false }, null)).toBe(false);
   });
 });
 

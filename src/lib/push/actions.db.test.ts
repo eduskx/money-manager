@@ -28,7 +28,6 @@ async function user(name: string) {
 beforeEach(async () => {
   await resetDatabase();
   vi.stubEnv("BANK_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
-  vi.stubEnv("BANK_SYNC_EMAILS", "edu@example.invalid,partner@example.invalid");
   vi.stubEnv("VAPID_PUBLIC_KEY", "public-key");
   vi.stubEnv("VAPID_PRIVATE_KEY", "private-key");
 });
@@ -44,9 +43,10 @@ describe("push subscriptions", () => {
     });
   });
 
-  it("refuses members without bank sync and made-up endpoints", async () => {
-    const stranger = await user("stranger");
-    session.userId = stranger.id;
+  it("refuses guests and made-up endpoints", async () => {
+    const guest = await user("guest");
+    await prisma.user.update({ where: { id: guest.id }, data: { isGuest: true } });
+    session.userId = guest.id;
     expect(await savePushSubscription(sub())).toBe(false);
 
     const edu = await user("edu");

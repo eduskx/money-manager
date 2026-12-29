@@ -4,32 +4,20 @@
 // use of a private person, with their OWN accounts only. So every person
 // brings their own Enable Banking app (BankCredential), and the feature is
 // off unless the deployment has an encryption key for those credentials.
-// Even then only allowlisted e-mail addresses may use it: the app should
-// not hold bank keys of strangers who happen to register.
+// With it, everyone with an account of their own may use it (Edu, 2026-12-29,
+// replaced an e-mail allowlist): accounts are by invitation only, so no
+// stranger's bank keys end up here. Guests stay out.
 //
 // Env vars (Vercel, target Production only; never in the repo):
 //   BANK_ENCRYPTION_KEY         32 random bytes, base64 (`openssl rand -base64 32`)
-//   BANK_SYNC_EMAILS            Comma-separated e-mails allowed to use bank sync
 //   ENABLE_BANKING_REDIRECT_URL Optional, defaults to the production callback
-
-import { normalizeEmail } from "@/lib/email";
 
 export const DEFAULT_REDIRECT_URL = "https://monatsblick.vercel.app/api/bank/callback";
 
 export type BankConfig = {
   encryptionKey: Buffer;
   redirectUrl: string;
-  allowedEmails: ReadonlySet<string>;
 };
-
-export function parseEmailList(value: string | undefined): Set<string> {
-  return new Set(
-    (value ?? "")
-      .split(",")
-      .map(normalizeEmail)
-      .filter(Boolean),
-  );
-}
 
 /** The key must be exactly 32 bytes; anything else is a setup mistake. */
 export function parseEncryptionKey(value: string | undefined): Buffer | null {
@@ -45,15 +33,10 @@ export function bankConfig(env: Record<string, string | undefined> = process.env
   return {
     encryptionKey,
     redirectUrl: env.ENABLE_BANKING_REDIRECT_URL?.trim() || DEFAULT_REDIRECT_URL,
-    allowedEmails: parseEmailList(env.BANK_SYNC_EMAILS),
   };
 }
 
-/** May this user use bank sync on this deployment? */
-export function bankSyncAllowed(
-  user: { email: string; isGuest: boolean },
-  config: BankConfig | null,
-): boolean {
-  if (!config || user.isGuest) return false;
-  return config.allowedEmails.has(normalizeEmail(user.email));
+/** May this user use bank sync on this deployment? Everyone but guests. */
+export function bankSyncAllowed(user: { isGuest: boolean }, config: BankConfig | null): boolean {
+  return config !== null && !user.isGuest;
 }

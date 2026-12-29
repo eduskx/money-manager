@@ -246,9 +246,8 @@ const READS: [name: string, run: (i: Ids) => Promise<unknown>][] = [
 let ids: Ids;
 
 beforeEach(async () => {
-  // Bank sync is on for everyone here, so its allowlist can't hide a gap.
+  // Bank sync is on, so a missing key can't hide a gap.
   vi.stubEnv("BANK_ENCRYPTION_KEY", Buffer.alloc(32, 1).toString("base64"));
-  vi.stubEnv("BANK_SYNC_EMAILS", EMAILS.join(","));
   await resetDatabase();
   ids = await seed();
 });

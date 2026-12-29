@@ -12,8 +12,10 @@ Set in Vercel, target **Production** only:
 | Variable | Value |
 |---|---|
 | `BANK_ENCRYPTION_KEY` | 32 random bytes, base64: `openssl rand -base64 32` |
-| `BANK_SYNC_EMAILS` | Comma-separated e-mails of the people allowed to use bank sync |
 | `ENABLE_BANKING_REDIRECT_URL` | Optional. Default `https://monatsblick.vercel.app/api/bank/callback` |
+
+With the key set, everyone who has an account can connect their own bank.
+Accounts are by invitation only; guests cannot use bank sync.
 
 ### Reminder before a consent ends (optional)
 
