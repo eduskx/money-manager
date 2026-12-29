@@ -14,4 +14,7 @@ export const SECOND_FACTOR_CODE = "second_factor";
 export const WRONG_CODE_CODE = "wrong_code";
 
 export const WRONG_PASSWORD = "Das Passwort ist falsch.";
+/** Bank data needs more than a password (see saveCredential in bank/sync.ts). */
+export const PASSKEY_NEEDED = "Richte zuerst einen Passkey ein.";
+export const LAST_PASSKEY_WITH_BANK = "Deine Bank ist noch verbunden. Richte erst einen neuen Passkey ein oder trenn die Bank.";
 export const PASSKEY_FAILED = "Das hat mit dem Passkey nicht geklappt. Versuch es bitte noch einmal.";

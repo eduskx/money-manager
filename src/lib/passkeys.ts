@@ -26,6 +26,28 @@ const PRODUCTION_ORIGIN = "https://monatsblick.vercel.app";
 /** Against filling the table; nobody has this many devices. */
 export const MAX_PASSKEYS = 20;
 
+/** Bank data is only for accounts that a password alone can't open. */
+export async function hasPasskey(userId: string): Promise<boolean> {
+  return (await prisma.passkey.findFirst({ where: { userId }, select: { id: true } })) !== null;
+}
+
+/**
+ * Deletes one of the user's passkeys, but never the last one while a bank is
+ * connected. The lock keeps two devices from deleting "not the last" at once.
+ */
+export async function removePasskey(userId: string, id: string): Promise<"ok" | "bank-connected"> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const [others, banks] = [
+      await tx.passkey.count({ where: { userId, id: { not: id } } }),
+      await tx.bankConnection.count({ where: { userId } }),
+    ];
+    if (others === 0 && banks > 0) return "bank-connected";
+    await tx.passkey.deleteMany({ where: { id, userId } });
+    return "ok";
+  });
+}
+
 /**
  * The site passkeys belong to. Fixed in production: passkeys made for another
  * address would be lost. Previews and localhost use their own address.

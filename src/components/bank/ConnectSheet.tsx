@@ -10,53 +10,114 @@ import {
   type CredentialState,
 } from "@/lib/bank/actions";
 import { bankInitials } from "@/lib/bank/view";
-import { IconCheck, IconSearch } from "@/components/icons";
+import { ConfirmPassword } from "@/components/account/ConfirmPassword";
+import { RecoveryCodeList } from "@/components/account/RecoveryCodeList";
+import { setUpPasskey } from "@/components/account/setUpPasskey";
+import { IconCheck, IconPasskey, IconSearch } from "@/components/icons";
 import { Button, cx, focusRing, Sheet, TextField } from "@/components/ui";
 
 import { BankTile } from "./BankTile";
 
-export type ConnectStep = "app" | "bank";
+type ConnectStep = "passkey" | "app" | "bank";
+
+const TITLE: Record<ConnectStep, string> = {
+  passkey: "Bank verbinden",
+  app: "Bank verbinden",
+  bank: "Bank wählen",
+};
 
 /**
- * "Bank verbinden" in two steps (approved mockup):
+ * "Bank verbinden" step by step (approved mockups):
+ * 0. A passkey, for an account that has none (Edu's pick A, 2026-12-29). The
+ *    server refuses to connect without one, see bank/sync.ts.
  * 1. The member's own Enable Banking app: application id + .pem key.
  *    Skipped when one is stored already.
  * 2. Pick the bank, then off to the bank's approval.
- * `keyOnly` shows only step 1 (Profil → "Schlüssel ersetzen").
+ * `keyOnly` ends after step 1 (Profil → "Schlüssel ersetzen"), `bank` is the
+ * one to renew.
  */
 export function ConnectSheet({
   open,
   onClose,
   hasCredential,
+  hasPasskey,
   keyOnly = false,
+  bank,
 }: {
   open: boolean;
   onClose: () => void;
   hasCredential: boolean;
+  hasPasskey: boolean;
   keyOnly?: boolean;
+  bank?: string;
 }) {
-  const [step, setStep] = useState<ConnectStep>(hasCredential && !keyOnly ? "bank" : "app");
-  const total = keyOnly ? 1 : 2;
-  const title = step === "app" ? (keyOnly ? "Schlüssel ersetzen" : "Bank verbinden") : "Bank wählen";
+  // Fixed when the sheet opens: saving a step refreshes the props behind it.
+  const [steps] = useState<ConnectStep[]>(() => {
+    const rest: ConnectStep[] = keyOnly ? ["app"] : hasPasskey || !hasCredential ? ["app", "bank"] : ["bank"];
+    return hasPasskey ? rest : ["passkey", ...rest];
+  });
+  const [index, setIndex] = useState(hasPasskey && hasCredential && !keyOnly ? 1 : 0);
+  const [codes, setCodes] = useState<{ list: string[]; email: string } | null>(null);
+  const step = steps[index];
+
+  function next() {
+    setCodes(null);
+    if (index + 1 < steps.length) setIndex(index + 1);
+    else onClose();
+  }
+
+  async function protect(password: string): Promise<string | undefined> {
+    const result = await setUpPasskey(password);
+    if ("error" in result) return result.error;
+    if (result.codes) setCodes({ list: result.codes, email: result.email });
+    else next();
+  }
+
+  if (codes) {
+    return (
+      <Sheet open={open} onClose={onClose} title="Deine Wiederherstellungscodes">
+        <RecoveryCodeList codes={codes.list} email={codes.email} onDone={next} />
+      </Sheet>
+    );
+  }
 
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
-      {!keyOnly && (
+    <Sheet open={open} onClose={onClose} title={keyOnly ? "Schlüssel ersetzen" : TITLE[step]}>
+      {steps.length > 1 && (
         <div className="mx-1">
           <p className="text-caption text-muted">
-            Schritt {step === "app" ? 1 : 2} von {total}
+            Schritt {index + 1} von {steps.length}
           </p>
           <div aria-hidden className="mt-2 mb-4 flex gap-1.5">
-            <span className="h-1 flex-1 rounded-full bg-accent" />
-            <span className={cx("h-1 flex-1 rounded-full", step === "bank" ? "bg-accent" : "bg-line")} />
+            {steps.map((name, i) => (
+              <span key={name} className={cx("h-1 flex-1 rounded-full", i <= index ? "bg-accent" : "bg-line")} />
+            ))}
           </div>
         </div>
       )}
-      {step === "app" ? (
-        <AppStep onSaved={() => (keyOnly ? onClose() : setStep("bank"))} keyOnly={keyOnly} />
-      ) : (
-        <BankStep />
+      {step === "passkey" && (
+        <>
+          <ConfirmPassword label="Passkey einrichten" pendingLabel="Folge deinem Gerät …" onConfirm={protect}>
+            <div className="flex items-center gap-3">
+              <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sunken text-accent">
+                <IconPasskey className="h-6 w-6" />
+              </span>
+              <h3 className="min-w-0 flex-1 text-section">Schütz zuerst dein Konto</h3>
+            </div>
+            <p className="text-body text-muted">
+              Deine Umsätze sieht dann nur, wer deinen Fingerabdruck, dein Gesicht oder deine Geräte-PIN hat. Ein
+              geklautes Passwort reicht nicht mehr.
+            </p>
+          </ConfirmPassword>
+          {!keyOnly && (
+            <p className="mt-3 text-center text-callout text-balance text-muted">
+              {steps.includes("app") ? "Danach: deine Enable-Banking-App, dann die Bank" : "Danach: die Bank"}
+            </p>
+          )}
+        </>
       )}
+      {step === "app" && <AppStep onSaved={next} keyOnly={keyOnly} />}
+      {step === "bank" && <BankStep initial={bank ?? null} />}
     </Sheet>
   );
 }
@@ -142,11 +203,11 @@ function AppStep({ onSaved, keyOnly }: { onSaved: () => void; keyOnly: boolean }
   );
 }
 
-function BankStep() {
+function BankStep({ initial }: { initial: string | null }) {
   const [banks, setBanks] = useState<string[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState(initial);
   const [state, formAction, pending] = useActionState<ConnectState, FormData>(startBankConnection, {
     status: "idle",
   });
@@ -191,7 +252,9 @@ function BankStep() {
         />
       </label>
 
-      <fieldset id={listId} className="mt-2 max-h-[40dvh] overflow-y-auto">
+      {/* min-w-0: a fieldset is never narrower than its longest line otherwise,
+          and one long bank name pushes every row out of the sheet. */}
+      <fieldset id={listId} className="mt-2 max-h-[40dvh] min-w-0 overflow-y-auto">
         <legend className="sr-only">Bank</legend>
         {loadFailed ? (
           <p role="alert" className="mx-1 py-4 text-callout text-red-700 dark:text-red-400">
@@ -205,18 +268,24 @@ function BankStep() {
           visible.map((name) => (
             <label
               key={name}
-              className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-line py-2 last:border-b-0"
+              className={cx(
+                "relative flex min-h-14 cursor-pointer items-center gap-3 rounded-[18px] p-2",
+                "transition-colors duration-(--motion-fast) ease-standard",
+                "has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-inset",
+                selected === name ? "bg-accent text-on-accent" : "text-ink hover:bg-sunken",
+              )}
             >
-              <BankTile initials={bankInitials(name)} />
-              <span className="min-w-0 flex-1 truncate text-body font-semibold">{name}</span>
               <input
                 type="radio"
                 name="bank"
                 value={name}
                 checked={selected === name}
                 onChange={() => setSelected(name)}
-                className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+                className="sr-only"
               />
+              <BankTile initials={bankInitials(name)} />
+              <span className="min-w-0 flex-1 truncate text-body font-semibold">{name}</span>
+              {selected === name && <IconCheck className="mr-2 h-5 w-5 shrink-0" />}
             </label>
           ))
         )}

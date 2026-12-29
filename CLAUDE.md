@@ -883,7 +883,7 @@ so CSV import and bank sync both get it.
 - UI (`src/components/bank/`, approved by Edu): `BankSync` on the bank page
   `/dashboard/umsaetze/bank` (the tab shows one `LinkRow` per connection,
   `ConnectionView.summary`; card per connection with status + refresh, renew when expiring, connect prompt,
-  callback toast), `ConnectSheet` (step 1 app id + .pem, step 2 bank list),
+  callback toast), `ConnectSheet` (passkey if missing, app id + .pem, bank list),
   `BankSettings` in Profil. Labels via `src/lib/bank/view.ts`.
 - **Consent reminder** (feedback session 8, Edu chose in-app + Web Push, no
   mail): from 14 days before `validUntil` (or once invalid) the profile avatar
@@ -939,6 +939,11 @@ so CSV import and bank sync both get it.
   Challenges and session tickets are single-use rows in `OneTimeToken`.
   `openSession(userId)` signs in WITHOUT any further check: call it only after
   the proof. Adding/deleting a passkey and new codes ask for the password.
+- **Bank data needs a passkey** (Edu's pick A, 2026-12-29): `saveCredential`,
+  `beginConnection` (also renewals) and `completeConnection` refuse accounts
+  without one (`hasPasskey`). `ConnectSheet` starts with that step (`protect`,
+  then the codes); `RenewButton` opens it on `status: "passkey"`. The last
+  passkey can't be deleted while a bank is connected (`removePasskey`).
 - **Passkeys belong to `monatsblick.vercel.app`** (`PRODUCTION_ORIGIN`). A new
   domain means every passkey has to be set up again.
 - **Login page**: static with both faces; `data-passkey-device` on `<html>`

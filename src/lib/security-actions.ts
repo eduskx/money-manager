@@ -13,8 +13,8 @@ import type {
 
 import { auth } from "@/auth";
 import { confirmPassword } from "@/lib/credentials";
-import { FAILED, PASSKEY_FAILED, TOO_MANY_ATTEMPTS, WRONG_PASSWORD } from "@/lib/messages";
-import { MAX_PASSKEYS, newPasskeyOptions, passkeyRequest, savePasskey } from "@/lib/passkeys";
+import { FAILED, LAST_PASSKEY_WITH_BANK, PASSKEY_FAILED, TOO_MANY_ATTEMPTS, WRONG_PASSWORD } from "@/lib/messages";
+import { MAX_PASSKEYS, newPasskeyOptions, passkeyRequest, removePasskey, savePasskey } from "@/lib/passkeys";
 import { prisma } from "@/lib/prisma";
 import { takeAttempt } from "@/lib/rate-limit";
 import { countUnusedCodes, replaceRecoveryCodes } from "@/lib/recovery-codes";
@@ -55,21 +55,23 @@ export async function startNewPasskey(
   return { options: await newPasskeyOptions(result.user) };
 }
 
-/** `codes` = fresh recovery codes, when the account had none left. */
-export async function finishNewPasskey(answer: unknown): Promise<{ codes: string[] | null } | Failed> {
+/** `codes` = fresh recovery codes, when the account had none left; `email` names the account in their file. */
+export async function finishNewPasskey(
+  answer: unknown,
+): Promise<{ codes: string[] | null; email: string } | Failed> {
   // No password here: the one-time challenge only exists after startNewPasskey.
   const user = await requireAccount();
   if (!user) return { error: FAILED };
   if (!(await savePasskey(user.id, answer))) return { error: PASSKEY_FAILED };
   const codes = (await countUnusedCodes(user.id)) === 0 ? await replaceRecoveryCodes(user.id) : null;
   revalidatePath("/dashboard/profil");
-  return { codes };
+  return { codes, email: user.email };
 }
 
 export async function deletePasskey(id: string, password: string): Promise<Failed | null> {
   const result = await requireConfirmed(password);
   if (!("user" in result)) return result;
-  await prisma.passkey.deleteMany({ where: { id: String(id), userId: result.user.id } });
+  if ((await removePasskey(result.user.id, String(id))) !== "ok") return { error: LAST_PASSKEY_WITH_BANK };
   revalidatePath("/dashboard/profil");
   return null;
 }

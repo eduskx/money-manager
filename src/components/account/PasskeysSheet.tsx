@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { IconPasskey } from "@/components/icons";
-import { Button, Sheet } from "@/components/ui";
+import { Button, buttonClasses, Sheet } from "@/components/ui";
 import type { PasskeyView } from "@/lib/account-security";
-import { makePasskey } from "@/lib/passkey-client";
-import { forgetPasskeyDevice, rememberPasskeyDevice } from "@/lib/passkey-device";
-import { deletePasskey, finishNewPasskey, startNewPasskey } from "@/lib/security-actions";
+import { settingsHref } from "@/lib/settings-tabs";
+import { forgetPasskeyDevice } from "@/lib/passkey-device";
+import { deletePasskey } from "@/lib/security-actions";
 
 import { ConfirmPassword } from "./ConfirmPassword";
 import { RecoveryCodeList } from "./RecoveryCodeList";
+import { setUpPasskey } from "./setUpPasskey";
 
 type Step =
   | { kind: "list" }
@@ -29,14 +31,19 @@ export function PasskeysSheet({
   open,
   onClose,
   passkeys,
+  bankConnected,
   email,
 }: {
   open: boolean;
   onClose: () => void;
   passkeys: PasskeyView[];
+  /** The last passkey stays while a bank is connected. */
+  bankConnected: boolean;
   email: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "list" });
+
+  const lastWithBank = bankConnected && passkeys.length === 1;
 
   function close() {
     setStep({ kind: "list" });
@@ -44,13 +51,8 @@ export function PasskeysSheet({
   }
 
   async function add(password: string): Promise<string | undefined> {
-    const request = await startNewPasskey(password);
-    if ("error" in request) return request.error;
-    const device = await makePasskey(request.options);
-    if ("error" in device) return device.error;
-    const result = await finishNewPasskey(device.answer);
+    const result = await setUpPasskey(password);
     if ("error" in result) return result.error;
-    rememberPasskeyDevice(device.answer.authenticatorAttachment);
     setStep(result.codes ? { kind: "codes", codes: result.codes } : { kind: "list" });
   }
 
@@ -107,7 +109,26 @@ export function PasskeysSheet({
         </ConfirmPassword>
       )}
 
-      {step.kind === "delete" && (
+      {step.kind === "delete" && lastWithBank && (
+        <>
+          <p className="text-body text-muted">
+            Das ist dein letzter Passkey, und deine Bank ist noch verbunden. Richte erst einen neuen ein oder trenn die
+            Bank.
+          </p>
+          <Button size="lg" block className="mt-5" onClick={() => setStep({ kind: "add" })}>
+            Neuen Passkey einrichten
+          </Button>
+          <Link
+            href={settingsHref("bank")}
+            onClick={close}
+            className={buttonClasses({ variant: "outline", size: "lg", block: true, className: "mt-3" })}
+          >
+            Zu den Bankverbindungen
+          </Link>
+        </>
+      )}
+
+      {step.kind === "delete" && !lastWithBank && (
         <ConfirmPassword
           label="Löschen"
           pendingLabel="Wird gelöscht …"

@@ -91,6 +91,7 @@ export default async function ProfilPage({
         <BankSettings
           connections={bank.connections}
           hasCredential={bank.hasCredential}
+          hasPasskey={bank.hasPasskey}
           pushKey={pushConfig()?.publicKey ?? null}
         />
       )}

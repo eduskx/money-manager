@@ -30,7 +30,12 @@ export default async function BankPage() {
         title="Bank"
         subtitle="Neue Umsätze kommen beim Öffnen der App von selbst."
       />
-      <BankSync connections={bank.connections} hasCredential={bank.hasCredential} savingsAccounts={bank.savingsAccounts} />
+      <BankSync
+        connections={bank.connections}
+        hasCredential={bank.hasCredential}
+        hasPasskey={bank.hasPasskey}
+        savingsAccounts={bank.savingsAccounts}
+      />
     </div>
   );
 }

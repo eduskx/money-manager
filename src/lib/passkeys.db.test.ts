@@ -187,6 +187,29 @@ describe("signing in", () => {
     expect(await deletePasskey(id, PASSWORD)).toBeNull();
     expect(await checkSignIn(EMAIL, PASSWORD)).toMatchObject({ ok: true });
   });
+
+  it("keeps the last one while a bank is connected", async () => {
+    await addPasskey();
+    const first = await prisma.passkey.findFirstOrThrow();
+    const second = await prisma.passkey.create({
+      data: { userId, credentialId: "second", publicKey: Buffer.from("x"), name: "Laptop" },
+    });
+    const household = await prisma.household.create({
+      data: { name: "Test", memberships: { create: { userId, role: "OWNER" } } },
+    });
+    await prisma.bankConnection.create({
+      data: { householdId: household.id, userId, aspspName: "DKB", aspspCountry: "DE", sessionIdSealed: "x", validUntil: new Date() },
+    });
+
+    // Two devices at once: one of them stays.
+    const results = await Promise.all([deletePasskey(first.id, PASSWORD), deletePasskey(second.id, PASSWORD)]);
+    expect(results.filter((r) => r === null)).toHaveLength(1);
+    expect(await prisma.passkey.count({ where: { userId } })).toBe(1);
+
+    await prisma.bankConnection.deleteMany();
+    const last = await prisma.passkey.findFirstOrThrow();
+    expect(await deletePasskey(last.id, PASSWORD)).toBeNull();
+  });
 });
 
 describe("recovery codes", () => {
