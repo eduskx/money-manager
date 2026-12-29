@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -13,7 +12,6 @@ import {
   maxSelectableMonth,
   monthKey,
   previousMonth,
-  templateHasEntries,
 } from "@/lib/month";
 import {
   daysLeftInMonth,
@@ -25,7 +23,7 @@ import { loadMonthChain } from "@/lib/month-chain";
 import { leftOfMonth, loadMonthMoney, type MonthMoney } from "@/lib/month-money";
 import { prisma } from "@/lib/prisma";
 import { loadColumnSuggestions } from "@/lib/column-suggestions";
-import { loadBankStatus } from "@/lib/bank/actions";
+import { needsSetup } from "@/lib/first-plan-db";
 import { fillDueMonths, fillsItselfOn } from "@/lib/month-autofill";
 import { daysInMonth } from "@/lib/estimate";
 import { balanceBar, freePercent, moneyLeftBar, startRows } from "@/lib/start-rows";
@@ -40,11 +38,10 @@ import type { CarryOut } from "@/components/budget/CarryOutRow";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EmptyMonthTile } from "@/components/EmptyMonthTile";
 import { ReadOnlyScope } from "@/components/household/ReadOnlyScope";
-import { IconHome } from "@/components/icons";
 import { HeldIncomeNote, MoneyLeftHero } from "@/components/start/MoneyLeft";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { MonthChip } from "@/components/shell/MonthChip";
-import { Card, cx, focusRing, LinkRow, LinkRows } from "@/components/ui";
+import { Card, cx, LinkRow, LinkRows } from "@/components/ui";
 import { sectionLabels, type SectionLabels } from "@/lib/section-labels";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
@@ -87,10 +84,9 @@ export default async function MonthPage({
   if (!readOnly) {
     await fillDueMonths({ householdId: household.id, userId: session.user.id }, household.autoMonthUntil, now);
   }
-  const [budgetMonth, chain, hasTemplate] = await Promise.all([
+  const [budgetMonth, chain] = await Promise.all([
     getMonth(household.id, year, month),
     loadMonthChain(household.id, household.carryOver),
-    templateHasEntries(household.id),
   ]);
   // The running month with bank data counts from the account balance.
   const running =
@@ -122,16 +118,18 @@ export default async function MonthPage({
     />
   );
 
-  // A household without any month and an empty template has never been set
-  // up: show the onboarding steps instead of an empty month.
-  if (generatedKeys.length === 0 && !hasTemplate) {
+  // Nothing set up yet (or everything deleted): the guided setup.
+  if (generatedKeys.length === 0 && (await needsSetup(household.id))) {
+    if (!readOnly) redirect("/dashboard/einrichten");
     return (
       <div className="mx-auto max-w-[640px]">
         {header}
-        <Onboarding
-          canInvite={household.role === "OWNER"}
-          canConnectBank={(await loadBankStatus()).enabled}
-        />
+        <Card padding="lg" className="mt-6">
+          <h1 className="text-headline">Hier ist noch nichts eingerichtet</h1>
+          <p className="mt-1.5 text-body text-muted">
+            Sobald jemand aus diesem Haushalt den ersten Monat anlegt, siehst du ihn hier.
+          </p>
+        </Card>
       </div>
     );
   }
@@ -426,82 +424,5 @@ function InboxTeaser({
         )}
       </LinkRow>
     </LinkRows>
-  );
-}
-
-// Bank sync is the only way bookings come in (CSV import left the visible
-// app, review 2026-12-21), so "Bank verbinden" is a step only for members
-// who may use it.
-function Onboarding({ canInvite, canConnectBank }: { canInvite: boolean; canConnectBank: boolean }) {
-  const steps = [
-    { href: "/dashboard/einrichten", title: "Plan anlegen", hint: "Einnahmen und Kategorien festlegen" },
-    ...(canConnectBank
-      ? [{ href: "/dashboard/umsaetze/bank", title: "Bank verbinden", hint: "Umsätze kommen dann von selbst" }]
-      : []),
-    {
-      href: canInvite ? "/dashboard/haushalt?einladen=1" : "/dashboard/haushalt",
-      title: "Mitglieder einladen",
-      hint: "Link per Messenger teilen, Rolle wählen",
-    },
-  ];
-  return (
-    <Card padding="lg" className="mt-6">
-      <span
-        aria-hidden
-        className="grid h-14 w-14 place-items-center rounded-[18px] bg-accent text-on-accent"
-      >
-        <IconHome className="h-7 w-7" />
-      </span>
-      <h1 className="mt-4 text-headline">Schön, dass du da bist</h1>
-      <p className="mt-1.5 text-body text-muted">
-        Noch {steps.length === 3 ? "drei" : "zwei"} Schritte, dann siehst du, was jeden Monat übrig bleibt.
-      </p>
-      <ol className="mt-5 flex flex-col gap-2">
-        {steps.map((step, i) => (
-          <Step key={step.href} n={i + 1} {...step} current={i === 0} />
-        ))}
-      </ol>
-    </Card>
-  );
-}
-
-function Step({
-  n,
-  href,
-  title,
-  hint,
-  current = false,
-}: {
-  n: number;
-  href: string;
-  title: string;
-  hint: ReactNode;
-  current?: boolean;
-}) {
-  return (
-    <li>
-      <Link
-        href={href}
-        className={cx(
-          "flex min-h-16 items-center gap-3.5 rounded-tile bg-sunken px-3.5 py-2",
-          "transition-colors duration-(--motion-fast) ease-standard hover:bg-line",
-          focusRing,
-        )}
-      >
-        <span
-          aria-hidden
-          className={cx(
-            "grid h-8 w-8 shrink-0 place-items-center rounded-full text-callout font-extrabold tabular-nums",
-            current ? "bg-accent text-on-accent" : "border-2 border-line",
-          )}
-        >
-          {n}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-bold">{title}</span>
-          <span className="block text-caption text-muted">{hint}</span>
-        </span>
-      </Link>
-    </li>
   );
 }

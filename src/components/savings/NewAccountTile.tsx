@@ -160,7 +160,7 @@ function Details({ type, onBack }: { type: SavingsAccountType; onBack: () => voi
       />
       {type === "GOAL" && (
         <TextField
-          label="Wie viel möchtest du sparen? (freiwillig)"
+          label="Wie viel möchtest du sparen? (optional)"
           placeholder="0,00 €"
           inputMode="decimal"
           autoComplete="off"
@@ -169,7 +169,7 @@ function Details({ type, onBack }: { type: SavingsAccountType; onBack: () => voi
         />
       )}
       <TextField
-        label="Wie viel hast du schon? (freiwillig)"
+        label="Wie viel hast du schon? (optional)"
         placeholder="0,00 €"
         inputMode="decimal"
         autoComplete="off"

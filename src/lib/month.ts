@@ -289,18 +289,6 @@ export function flattenEntries(view: MonthView): EntryView[] {
 export type HouseholdScope = { householdId: string; userId: string };
 
 /**
- * Ob die Vorlage schon etwas enthält. Liest nur, legt (anders als
- * getOrCreateTemplate) nichts an: Die Startseite entscheidet damit, ob sie
- * das Onboarding zeigt.
- */
-export async function templateHasEntries(householdId: string): Promise<boolean> {
-  const count = await prisma.entry.count({
-    where: { month: { householdId, isTemplate: true } },
-  });
-  return count > 0;
-}
-
-/**
  * Genau eine Vorlage pro Haushalt – bei Bedarf anlegen. Eine frische Vorlage
  * startet mit genau einer Ausgaben-Spalte („Fixkosten"); weitere legt der
  * Nutzer selbst an.
@@ -715,57 +703,6 @@ export function isClosedMonth(year: number, month: number, now: Date = new Date(
 }
 
 export { monthKey };
-
-/**
- * Onboarding: writes the guided first plan into the standard plan (template)
- * and creates the given month from it. Only for a household that has never
- * been set up (no month, empty template); otherwise nothing happens and
- * false is returned, so a second submit can't overwrite a real plan.
- */
-export async function createFirstPlan(
-  scope: HouseholdScope,
-  plan: {
-    income: { label: string; amount: number };
-    categories: { name: string; budgetLimit: number | null }[];
-  },
-  first: { year: number; month: number },
-): Promise<boolean> {
-  const template = await getOrCreateTemplate(scope);
-  const done = await prisma.$transaction(async (tx) => {
-    // Serializes two parallel submits on the same template row.
-    await tx.$queryRaw`SELECT id FROM "Month" WHERE id = ${template.id} FOR UPDATE`;
-    const [months, entries] = await Promise.all([
-      tx.month.count({ where: { householdId: scope.householdId, isTemplate: false } }),
-      tx.entry.count({ where: { monthId: template.id } }),
-    ]);
-    if (months > 0 || entries > 0) return false;
-
-    await tx.expenseColumn.deleteMany({ where: { monthId: template.id } });
-    await tx.expenseColumn.createMany({
-      data: plan.categories.slice(0, MAX_EXPENSE_COLUMNS).map((c, position) => ({
-        monthId: template.id,
-        name: c.name,
-        position,
-        budgetLimit: c.budgetLimit,
-        fixed: c.name === "Fixkosten" && c.budgetLimit === null,
-      })),
-    });
-    await tx.entry.create({
-      data: {
-        monthId: template.id,
-        section: "INCOME",
-        label: plan.income.label,
-        amount: plan.income.amount,
-        position: 0,
-      },
-    });
-    return true;
-  });
-  if (!done) return false;
-
-  await createMonth(scope, first.year, first.month);
-  return true;
-}
 
 /** What a month without a plan would start with. */
 export type MonthPreview = {

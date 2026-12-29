@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { TabBar } from "@/components/ui";
 
 import { NAV_ITEMS } from "./nav-items";
@@ -13,6 +15,9 @@ import { useMonthHref } from "./useMonthHref";
  */
 export function MobileNav() {
   const monthHref = useMonthHref();
+  const pathname = usePathname();
+  // The guided setup has its own buttons down here, and every step can be skipped.
+  if (pathname === "/dashboard/einrichten") return null;
   return (
     <div className="lg:hidden">
       <TabBar items={NAV_ITEMS} hrefFor={monthHref} />

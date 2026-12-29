@@ -34,7 +34,7 @@ const monthSelect = {
 type TargetMonth = Prisma.MonthGetPayload<{ select: typeof monthSelect }>;
 
 /** The Richtwert fields for one month: a weekly amount depends on its weeks. */
-function estimateFields(estimate: NewCategory["estimate"], at: Pick<TargetMonth, "year" | "month">) {
+export function estimateFields(estimate: NewCategory["estimate"], at: Pick<TargetMonth, "year" | "month">) {
   if (!estimate) return {};
   const dec = (n: number) => new Prisma.Decimal(n.toFixed(2));
   if (estimate.per === "month") return { budgetLimit: dec(estimate.amount) };

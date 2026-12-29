@@ -18,14 +18,12 @@ import { parseAmount, parseMoney, readAmountInput } from "@/lib/calc";
 import { manualBookingDate, parseQuickEntry, type QuickAddState } from "@/lib/quick-add";
 import {
   berlinYearMonth,
-  createFirstPlan,
   createMonth,
   isMonthAfter,
   maxSelectableMonth,
 } from "@/lib/month";
 import { keepDeleted } from "@/lib/month-autofill";
 import { MAX_SAVINGS_ACCOUNTS } from "@/lib/tagesgeld";
-import { FIRST_PLAN_INCOME_LABEL, parseFirstPlan, type FirstPlanState } from "@/lib/first-plan";
 import {
   isSavingsAccountType,
   MAX_SAVINGS_TARGET,
@@ -745,30 +743,6 @@ export async function createMonthPlan(formData: FormData) {
   // Waiting transactions of this month can now find their columns.
   await categorizeInbox(prisma, ctx.household.id);
   revalidateBudget();
-}
-
-// Onboarding: the guided first plan. Writes income + chosen categories into
-// the standard plan and creates the current month from it, then opens Start.
-// A household that already has a plan is sent to the budget unchanged.
-export async function setupFirstPlan(
-  _prev: FirstPlanState,
-  formData: FormData,
-): Promise<FirstPlanState> {
-  const ctx = await requireEditableHousehold();
-  if (!ctx) return { status: "error", field: "form", message: "Du kannst in diesem Haushalt nichts anlegen." };
-
-  const plan = parseFirstPlan(formData);
-  if ("status" in plan) return plan;
-
-  const now = new Date();
-  const created = await createFirstPlan(
-    { householdId: ctx.household.id, userId: ctx.userId },
-    { income: { label: FIRST_PLAN_INCOME_LABEL, amount: plan.income }, categories: plan.categories },
-    { year: now.getFullYear(), month: now.getMonth() + 1 },
-  );
-  if (created) await categorizeInbox(prisma, ctx.household.id);
-  revalidateBudget();
-  redirect("/dashboard");
 }
 
 // Alle Monate löschen (Vorlage bleibt) und zum echten aktuellen Monat gehen.

@@ -208,7 +208,7 @@ function ConnectPrompt({ hasCredential }: { hasCredential: boolean }) {
 }
 
 /** Shows the outcome of the bank approval once, then drops `?bank=` from the URL. */
-function CallbackToast({ show }: { show: (m: { text: string }) => void }) {
+export function CallbackToast({ show }: { show: (m: { text: string }) => void }) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();

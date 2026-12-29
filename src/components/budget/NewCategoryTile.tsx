@@ -159,7 +159,7 @@ function NewCategoryForm({
       {kind === "limit" && (
         <div className="space-y-2">
           <TextField
-            label="Wie viel ungefähr? (freiwillig)"
+            label="Wie viel ungefähr? (optional)"
             placeholder="0,00 €"
             inputMode="decimal"
             autoComplete="off"
