@@ -11,12 +11,18 @@ export type SetupCategory = Pick<NewCategory, "name" | "emoji"> & {
   estimate: NonNullable<NewCategory["estimate"]>;
 };
 
-/** What "Neue Kategorie" starts with while there is no own category. Saved only on "Hinzufügen". */
-export const EXAMPLE_CATEGORY: SetupCategory = {
+/** The one category the setup suggests beside Fixkosten (Edu, 2026-12-30). Only added on a tap. */
+const SUGGESTED_CATEGORY: SetupCategory = {
   name: "Einkäufe",
   emoji: "🛒",
   estimate: { amount: 200, per: "month" },
 };
+
+/** The suggestion, or null once a category of that name is in the list. */
+export function suggestCategory(categories: readonly SetupCategory[]): SetupCategory | null {
+  const name = SUGGESTED_CATEGORY.name.toLowerCase();
+  return categories.some((c) => c.name.toLowerCase() === name) ? null : SUGGESTED_CATEGORY;
+}
 
 /** Money in, as the salary suggestion needs it. */
 export type IncomeBooking = {

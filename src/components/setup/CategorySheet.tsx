@@ -20,8 +20,6 @@ const QUICK_EMOJIS: readonly string[] = ["🛒", "🚗", "🍕", "👕", "🎁"]
 type CategorySheetProps = {
   /** The category to change; left out for a new one. */
   category?: SetupCategory;
-  /** What a new one is prefilled with. */
-  start?: SetupCategory;
   /** Names already in use. */
   taken: readonly string[];
   onClose: () => void;
@@ -30,13 +28,12 @@ type CategorySheetProps = {
 };
 
 /** "Neue Kategorie" of the setup: name, emoji, optional Richtwert. The full version is budget/NewCategoryTile. */
-export function CategorySheet({ category, start, taken, onClose, onSave, onRemove }: CategorySheetProps) {
-  const initial = category ?? start;
-  const [name, setName] = useState(initial?.name ?? "");
-  const [emoji, setEmoji] = useState<string | null>(initial?.emoji ?? null);
+export function CategorySheet({ category, taken, onClose, onSave, onRemove }: CategorySheetProps) {
+  const [name, setName] = useState(category?.name ?? "");
+  const [emoji, setEmoji] = useState<string | null>(category?.emoji ?? null);
   const [choosing, setChoosing] = useState(false);
-  const [amount, setAmount] = useState(initial?.estimate.amount ? formatAmountInput(initial.estimate.amount) : "");
-  const [per, setPer] = useState<"week" | "month">(initial?.estimate.per ?? "month");
+  const [amount, setAmount] = useState(category?.estimate.amount ? formatAmountInput(category.estimate.amount) : "");
+  const [per, setPer] = useState<"week" | "month">(category?.estimate.per ?? "month");
   const [error, setError] = useState<string | null>(null);
   const quick = emoji === null || QUICK_EMOJIS.includes(emoji) ? QUICK_EMOJIS : [emoji, ...QUICK_EMOJIS.slice(1)];
 
