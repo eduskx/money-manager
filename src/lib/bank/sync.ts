@@ -9,6 +9,8 @@
 //   household members see the transactions, never the credentials.
 // - The owner must still be an EDITOR of the household; otherwise nothing
 //   is fetched.
+// - Connecting and renewing need a passkey on the account, so a stolen
+//   password alone never opens bank data (Edu, 2026-12-29).
 // - Fetching happens when the owner asks (PSU headers), never in the
 //   background.
 //
@@ -20,6 +22,7 @@ import { memberOf } from "@/lib/household";
 import { accountFingerprint, lastFour } from "@/lib/iban-fingerprint";
 import { replaceStoredIbans } from "@/lib/iban-fingerprint-db";
 import { hash53 } from "@/lib/import/dedup";
+import { hasPasskey } from "@/lib/passkeys";
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox, insertTransactions, isoToDate } from "@/lib/transactions";
 
@@ -71,13 +74,14 @@ const accountContext = (connectionId: string) => `account:${connectionId}`;
 // Credentials
 // ---------------------------------------------------------------------------
 
-export type SaveCredentialResult = { ok: true } | { ok: false; reason: "app-id" | "key" };
+export type SaveCredentialResult = { ok: true } | { ok: false; reason: "no-passkey" | "app-id" | "key" };
 
 /** Stores (or replaces) a person's Enable Banking app id and private key. */
 export async function saveCredential(
   args: { userId: string; appId: string; privateKeyPem: string },
   deps: Deps,
 ): Promise<SaveCredentialResult> {
+  if (!(await hasPasskey(args.userId))) return { ok: false, reason: "no-passkey" };
   const appId = args.appId.trim();
   if (!isPlausibleAppId(appId)) return { ok: false, reason: "app-id" };
   const pem = validatePrivateKey(args.privateKeyPem);
@@ -182,7 +186,7 @@ export async function listBanks(userId: string, country: string, deps: Deps): Pr
 
 export type BeginResult =
   | { ok: true; url: string; state: string }
-  | { ok: false; reason: "no-credential" | "unknown-bank" | "not-allowed" };
+  | { ok: false; reason: "no-passkey" | "no-credential" | "unknown-bank" | "not-allowed" };
 
 /**
  * Starts the bank approval for `householdId`. The caller keeps `state` in a
@@ -194,6 +198,7 @@ export async function beginConnection(
   deps: Deps,
 ): Promise<BeginResult> {
   if (!(await isEditor(args.userId, args.householdId))) return { ok: false, reason: "not-allowed" };
+  if (!(await hasPasskey(args.userId))) return { ok: false, reason: "no-passkey" };
   const api = await loadApi(args.userId, deps);
   if (!api) return { ok: false, reason: "no-credential" };
 
@@ -214,7 +219,7 @@ export async function beginConnection(
 
 export type CompleteResult =
   | { ok: true; connectionId: string; accounts: number; sync: SyncResult }
-  | { ok: false; reason: "no-credential" | "not-allowed" | "no-accounts" };
+  | { ok: false; reason: "no-passkey" | "no-credential" | "not-allowed" | "no-accounts" };
 
 /**
  * Finishes the approval: exchanges the code for a session, stores the
@@ -227,6 +232,7 @@ export async function completeConnection(
   deps: Deps,
 ): Promise<CompleteResult> {
   if (!(await isEditor(args.userId, args.householdId))) return { ok: false, reason: "not-allowed" };
+  if (!(await hasPasskey(args.userId))) return { ok: false, reason: "no-passkey" };
   const api = await loadApi(args.userId, deps);
   if (!api) return { ok: false, reason: "no-credential" };
 

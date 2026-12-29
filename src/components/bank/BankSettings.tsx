@@ -29,10 +29,12 @@ const dangerButton = cx(
 export function BankSettings({
   connections,
   hasCredential,
+  hasPasskey,
   pushKey,
 }: {
   connections: ConnectionView[];
   hasCredential: boolean;
+  hasPasskey: boolean;
   /** VAPID public key; null when Web Push is not set up on this deployment. */
   pushKey: string | null;
 }) {
@@ -136,6 +138,7 @@ export function BankSettings({
           open
           onClose={() => setSheet(null)}
           hasCredential={hasCredential}
+          hasPasskey={hasPasskey}
           keyOnly={sheet === "key"}
         />
       )}

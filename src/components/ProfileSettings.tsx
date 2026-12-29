@@ -143,7 +143,7 @@ export function ProfileSettings({
           <Sheet open={open === "email"} onClose={close} title="E-Mail-Adresse">
             {open === "email" && <EmailForm email={email} onDone={close} />}
           </Sheet>
-          <PasskeysSheet open={open === "passkeys"} onClose={close} passkeys={security.passkeys} email={email} />
+          <PasskeysSheet open={open === "passkeys"} onClose={close} passkeys={security.passkeys} bankConnected={security.bankConnected} email={email} />
           <RecoveryCodesSheet open={open === "codes"} onClose={close} codesLeft={security.codesLeft} email={email} />
           <PasswordSheet open={open === "password"} onClose={close} hasPasskey={security.passkeys.length > 0} />
           {invites && <AccountInviteSheet open={open === "invite"} onClose={close} invites={invites} />}

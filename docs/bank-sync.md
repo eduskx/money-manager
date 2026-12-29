@@ -48,7 +48,7 @@ stored before the change are no longer recognized.
    - The browser downloads the private key (`<application-id>.pem`). Keep it safe.
 3. "Activate by linking accounts": pick your bank and approve at the bank.
    Only linked accounts are ever returned.
-4. In Monatsblick: upload the application id and the `.pem` file, then connect
+4. In Monatsblick: set up a passkey if your account has none, then upload the application id and the `.pem` file, then connect
    your bank (a second bank approval, this time for Monatsblick).
 
 Never paste the key into a chat, an issue or the repository.

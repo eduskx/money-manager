@@ -18,7 +18,7 @@ type HeadingRef = { headingRef: Ref<HTMLHeadingElement> };
 
 type SetupWizardProps = {
   /** null = this member can't use bank sync, so the step is left out. */
-  bank: { connected: boolean; hasCredential: boolean } | null;
+  bank: { connected: boolean; hasCredential: boolean; hasPasskey: boolean } | null;
   /** Salary found in the bookings, to prefill the field. */
   salary: number | null;
   /** Own categories still in the Monatsgrundlage. */
@@ -112,7 +112,7 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
       </div>
 
       {step === "bank" && bank && (
-        <BankStep headingRef={heading} hasCredential={bank.hasCredential} onSkip={() => go(index + 1)} />
+        <BankStep headingRef={heading} hasCredential={bank.hasCredential} hasPasskey={bank.hasPasskey} onSkip={() => go(index + 1)} />
       )}
 
       {step === "salary" && (
@@ -205,7 +205,12 @@ const BANK_NEEDS = [
   "Etwa 5 Minuten, am besten am Computer. Wir führen dich durch.",
 ];
 
-function BankStep({ headingRef, hasCredential, onSkip }: HeadingRef & { hasCredential: boolean; onSkip: () => void }) {
+function BankStep({
+  headingRef,
+  hasCredential,
+  hasPasskey,
+  onSkip,
+}: HeadingRef & { hasCredential: boolean; hasPasskey: boolean; onSkip: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -241,7 +246,9 @@ function BankStep({ headingRef, hasCredential, onSkip }: HeadingRef & { hasCrede
           Später verbinden
         </Button>
       </Actions>
-      {open && <ConnectSheet open onClose={() => setOpen(false)} hasCredential={hasCredential} />}
+      {open && (
+        <ConnectSheet open onClose={() => setOpen(false)} hasCredential={hasCredential} hasPasskey={hasPasskey} />
+      )}
     </>
   );
 }

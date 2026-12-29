@@ -92,7 +92,7 @@ export default async function UmsaetzePage({
 
       {!any ? (
         <>
-          {bank.enabled && <BankSync connections={bank.connections} hasCredential={bank.hasCredential} />}
+          {bank.enabled && <BankSync connections={bank.connections} hasCredential={bank.hasCredential} hasPasskey={bank.hasPasskey} />}
           <Card padding="lg" className="mt-4 text-center">
             <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sunken text-muted">
               <IconList className="h-7 w-7" />

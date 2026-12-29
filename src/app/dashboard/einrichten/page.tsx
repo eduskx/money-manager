@@ -22,7 +22,7 @@ export default async function EinrichtenPage() {
   const [bank, defaults] = await Promise.all([loadBankStatus(), loadSetupDefaults(household.id)]);
   return (
     <SetupWizard
-      bank={bank.enabled ? { connected: bank.connections.length > 0, hasCredential: bank.hasCredential } : null}
+      bank={bank.enabled ? { connected: bank.connections.length > 0, hasCredential: bank.hasCredential, hasPasskey: bank.hasPasskey } : null}
       salary={defaults.salary}
       categories={defaults.categories}
     />

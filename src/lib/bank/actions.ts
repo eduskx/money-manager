@@ -10,6 +10,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { PASSKEY_NEEDED } from "@/lib/messages";
+import { hasPasskey } from "@/lib/passkeys";
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox } from "@/lib/transactions";
 
@@ -46,6 +48,8 @@ export type BankStatus =
   | {
       enabled: true;
       hasCredential: boolean;
+      /** Without one, connecting starts with setting it up. */
+      hasPasskey: boolean;
       connections: ConnectionView[];
       /** Savings accounts a bank account can feed (role sheet). */
       savingsAccounts: { id: string; name: string }[];
@@ -55,8 +59,9 @@ export type BankStatus =
 export async function loadBankStatus(): Promise<BankStatus> {
   const ctx = await bankContext();
   if (!ctx) return { enabled: false };
-  const [credential, connections, savingsAccounts] = await Promise.all([
+  const [credential, passkey, connections, savingsAccounts] = await Promise.all([
     prisma.bankCredential.findUnique({ where: { userId: ctx.userId }, select: { id: true } }),
+    hasPasskey(ctx.userId),
     prisma.bankConnection.findMany({
       where: { userId: ctx.userId, householdId: ctx.household.id },
       orderBy: { createdAt: "asc" },
@@ -89,6 +94,7 @@ export async function loadBankStatus(): Promise<BankStatus> {
   return {
     enabled: true,
     hasCredential: credential !== null,
+    hasPasskey: passkey,
     connections: connections.map((c) => connectionView({ ...c, bank: c.aspspName }, now)),
     savingsAccounts,
   };
@@ -160,9 +166,11 @@ export async function saveBankCredential(
     return {
       status: "error",
       message:
-        result.reason === "app-id"
-          ? "Die Application ID sieht nicht richtig aus."
-          : "Die Datei ist kein gültiger privater RSA-Schlüssel.",
+        {
+          "no-passkey": PASSKEY_NEEDED,
+          "app-id": "Die Application ID sieht nicht richtig aus.",
+          key: "Die Datei ist kein gültiger privater RSA-Schlüssel.",
+        }[result.reason],
     };
   }
   revalidateDashboard();
@@ -199,7 +207,11 @@ export async function loadBankOptions(country = "DE"): Promise<string[] | null> 
   }
 }
 
-export type ConnectState = { status: "idle" } | { status: "error"; message: string };
+export type ConnectState =
+  | { status: "idle" }
+  /** The account needs a passkey first. */
+  | { status: "passkey" }
+  | { status: "error"; message: string };
 
 const connectSchema = z.object({
   bank: z.string().trim().min(1).max(200),
@@ -230,6 +242,7 @@ export async function startBankConnection(
     return { status: "error", message: "Enable Banking antwortet nicht. Prüfe deine App-ID und den Schlüssel." };
   }
   if (!result.ok) {
+    if (result.reason === "no-passkey") return { status: "passkey" };
     const message = {
       "no-credential": "Hinterlege zuerst deine Enable-Banking-App.",
       "unknown-bank": "Diese Bank kennen wir nicht.",

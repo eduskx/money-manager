@@ -96,8 +96,15 @@ function fakeApi() {
   return { state, deps: { config, api } satisfies Deps };
 }
 
-async function createUser(name: string) {
-  return prisma.user.create({ data: { name, email: `${name}@example.invalid`, passwordHash: "x" } });
+async function createUser(name: string, { passkey = true } = {}) {
+  return prisma.user.create({
+    data: {
+      name,
+      email: `${name}@example.invalid`,
+      passwordHash: "x",
+      passkeys: passkey ? { create: { credentialId: `key-${name}`, publicKey: Buffer.from("x"), name: "Handy" } } : undefined,
+    },
+  });
 }
 
 async function createHousehold(members: [string, HouseholdRole][]) {
@@ -138,6 +145,28 @@ describe("credentials", () => {
     expect(stored.privateKeySealed).not.toContain("PRIVATE KEY");
     expect(unseal(stored.privateKeySealed, config.encryptionKey, `credential:${edu.id}`)).toBe(PEM.trim());
     expect(() => unseal(stored.privateKeySealed, config.encryptionKey, "credential:someone-else")).toThrow();
+  });
+});
+
+describe("without a passkey", () => {
+  it("refuses the key, a connection and a renewal, also when it is gone half-way", async () => {
+    const { state, deps } = fakeApi();
+    const edu = await createUser("edu", { passkey: false });
+    const household = await createHousehold([[edu.id, "OWNER"]]);
+    const refused = { ok: false, reason: "no-passkey" };
+    const bank = { userId: edu.id, householdId: household.id, aspspName: "DKB", country: "DE" };
+
+    expect(await saveCredential({ userId: edu.id, appId: "app-1234", privateKeyPem: PEM }, deps)).toEqual(refused);
+    expect(await prisma.bankCredential.count()).toBe(0);
+
+    await prisma.passkey.create({ data: { userId: edu.id, credentialId: "k", publicKey: Buffer.from("x"), name: "Handy" } });
+    await saveCredential({ userId: edu.id, appId: "app-1234", privateKeyPem: PEM }, deps);
+    expect(await beginConnection(bank, deps)).toMatchObject({ ok: true });
+    await prisma.passkey.deleteMany();
+
+    expect(await beginConnection(bank, deps)).toEqual(refused);
+    expect(await completeConnection({ ...bank, code: "code", psu: PSU }, deps)).toEqual(refused);
+    expect(state.sessions).toBe(0);
   });
 });
 

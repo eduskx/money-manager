@@ -24,10 +24,12 @@ const NO_ANSWER = "Die Bank antwortet gerade nicht. Versuch es später noch einm
 export function BankSync({
   connections,
   hasCredential,
+  hasPasskey,
   savingsAccounts = [],
 }: {
   connections: ConnectionView[];
   hasCredential: boolean;
+  hasPasskey: boolean;
   /** Savings accounts a bank account can feed (role sheet). */
   savingsAccounts?: { id: string; name: string }[];
 }) {
@@ -73,7 +75,7 @@ export function BankSync({
     <>
       <CallbackToast show={toast.show} />
       {connections.length === 0 ? (
-        <ConnectPrompt hasCredential={hasCredential} />
+        <ConnectPrompt hasCredential={hasCredential} hasPasskey={hasPasskey} />
       ) : (
         connections.map((c) => (
           <Card key={c.id} className="mt-4">
@@ -180,30 +182,38 @@ export function RenewButton({
   const [state, formAction, pending] = useActionState<ConnectState, FormData>(startBankConnection, {
     status: "idle",
   });
+  // No passkey yet: the sheet sets one up, then goes on with the same bank.
+  const [dismissed, setDismissed] = useState<ConnectState | null>(null);
+  const needsPasskey = state.status === "passkey" && state !== dismissed;
   return (
-    <form action={formAction} className="shrink-0">
-      <input type="hidden" name="bank" value={bank} />
-      <input type="hidden" name="country" value="DE" />
-      <Button
-        type="submit"
-        size="sm"
-        variant={primary ? "primary" : "secondary"}
-        disabled={pending}
-        className={urgent && !primary ? "text-warning" : undefined}
-        title={state.status === "error" ? state.message : undefined}
-      >
-        {pending ? "…" : label}
-      </Button>
-      {state.status === "error" && (
-        <p role="alert" className="sr-only">
-          {state.message}
-        </p>
+    <>
+      <form action={formAction} className="shrink-0">
+        <input type="hidden" name="bank" value={bank} />
+        <input type="hidden" name="country" value="DE" />
+        <Button
+          type="submit"
+          size="sm"
+          variant={primary ? "primary" : "secondary"}
+          disabled={pending}
+          className={urgent && !primary ? "text-warning" : undefined}
+          title={state.status === "error" ? state.message : undefined}
+        >
+          {pending ? "…" : label}
+        </Button>
+        {state.status === "error" && (
+          <p role="alert" className="sr-only">
+            {state.message}
+          </p>
+        )}
+      </form>
+      {needsPasskey && (
+        <ConnectSheet open onClose={() => setDismissed(state)} hasCredential hasPasskey={false} bank={bank} />
       )}
-    </form>
+    </>
   );
 }
 
-function ConnectPrompt({ hasCredential }: { hasCredential: boolean }) {
+function ConnectPrompt({ hasCredential, hasPasskey }: { hasCredential: boolean; hasPasskey: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <Card padding="lg" className="mt-4">
@@ -214,7 +224,9 @@ function ConnectPrompt({ hasCredential }: { hasCredential: boolean }) {
       <Button size="lg" block className="mt-4" onClick={() => setOpen(true)}>
         Bank verbinden
       </Button>
-      {open && <ConnectSheet open onClose={() => setOpen(false)} hasCredential={hasCredential} />}
+      {open && (
+        <ConnectSheet open onClose={() => setOpen(false)} hasCredential={hasCredential} hasPasskey={hasPasskey} />
+      )}
     </Card>
   );
 }
