@@ -44,7 +44,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export async function loadBankSavings(householdId: string, savingsAccountId: string): Promise<BankSavings | null> {
   const linked = await prisma.bankAccount.findMany({
     where: { savingsAccountId, role: BankAccountRole.SAVINGS, connection: { householdId }, iban: { not: null } },
-    select: { iban: true, name: true, balance: true, balanceAt: true, connection: { select: { aspspName: true } } },
+    select: { iban: true, ibanLast4: true, name: true, balance: true, balanceAt: true, connection: { select: { aspspName: true } } },
   });
   if (linked.length === 0) return null;
   const ibans = linked.map((l) => l.iban!);
@@ -102,7 +102,7 @@ export async function loadBankSavings(householdId: string, savingsAccountId: str
   return {
     balance: withBalance.length ? withBalance.reduce((s, l) => s + Number(l.balance), 0) : null,
     balanceAt: withBalance.reduce<Date | null>((d, l) => (l.balanceAt && (!d || l.balanceAt > d) ? l.balanceAt : d), null),
-    source: `${first.connection.aspspName} ·· ${first.iban!.slice(-4)}`,
+    source: [first.connection.aspspName, first.ibanLast4 && `·· ${first.ibanLast4}`].filter(Boolean).join(" "),
     movements,
   };
 }

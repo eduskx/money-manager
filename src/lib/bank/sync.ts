@@ -17,6 +17,8 @@
 import { BankAccountRole, Prisma, TransactionKind, TransactionSource, type BankConnection } from "@prisma/client";
 
 import { memberOf } from "@/lib/household";
+import { accountFingerprint, lastFour } from "@/lib/iban-fingerprint";
+import { replaceStoredIbans } from "@/lib/iban-fingerprint-db";
 import { hash53 } from "@/lib/import/dedup";
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox, insertTransactions, isoToDate } from "@/lib/transactions";
@@ -273,7 +275,8 @@ export async function completeConnection(
     for (const account of session.accounts) {
       const data = {
         uidSealed: seal(account.uid, key, accountContext(base.id)),
-        iban: account.account_id?.iban?.replace(/\s+/g, "") ?? null,
+        iban: accountFingerprint(args.householdId, account.account_id?.iban),
+        ibanLast4: lastFour(account.account_id?.iban),
         name: account.name ?? null,
         currency: account.currency ?? null,
         cashAccountType: account.cash_account_type ?? null,
@@ -356,6 +359,7 @@ async function syncConnection(
   psu: PsuContext,
   deps: Deps,
 ): Promise<SyncResult> {
+  await replaceStoredIbans(prisma, connection.householdId);
   const key = deps.config.encryptionKey;
   const accounts = await prisma.bankAccount.findMany({ where: { connectionId: connection.id } });
   const csv = await csvCoverage(connection.householdId);

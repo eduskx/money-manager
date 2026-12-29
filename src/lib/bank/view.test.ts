@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bankInitials, connectionView, lastSyncLabel, maskIban, roleLabel } from "./view";
+import { bankInitials, connectionView, lastSyncLabel, ibanEnding, roleLabel } from "./view";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
@@ -16,10 +16,10 @@ describe("lastSyncLabel", () => {
   });
 });
 
-describe("maskIban / bankInitials", () => {
-  it("shows only the start and the end of an IBAN", () => {
-    expect(maskIban("DE12 3456 7890 1234 5643 21")).toBe("DE12 •••• 4321");
-    expect(maskIban(null)).toBeNull();
+describe("ibanEnding / bankInitials", () => {
+  it("shows only the end of an IBAN", () => {
+    expect(ibanEnding("4321")).toBe("•••• 4321");
+    expect(ibanEnding(null)).toBeNull();
   });
 
   it("keeps short uppercase names and abbreviates the rest", () => {
@@ -30,10 +30,10 @@ describe("maskIban / bankInitials", () => {
   });
 });
 
-const acc = (id: string, name: string, iban: string | null) => ({
+const acc = (id: string, name: string, ibanLast4: string | null) => ({
   id,
   name,
-  iban,
+  ibanLast4,
   role: "BUDGET" as const,
   cashAccountType: null,
   savingsAccount: null,
@@ -46,7 +46,7 @@ describe("connectionView", () => {
     validUntil: inDays(100),
     invalidSince: null,
     lastSyncedAt: ago(5),
-    accounts: [acc("a1", "Girokonto", "DE00123456789000004321")],
+    accounts: [acc("a1", "Girokonto", "4321")],
   };
 
   it("shows the last sync for an active connection", () => {
@@ -55,7 +55,7 @@ describe("connectionView", () => {
       status: "Abgerufen vor 5 Min.",
       summary: "DKB · vor 5 Min.",
       initials: "DKB",
-      accounts: [{ label: "Girokonto", iban: "DE00 •••• 4321" }],
+      accounts: [{ label: "Girokonto", iban: "•••• 4321" }],
     });
   });
 
