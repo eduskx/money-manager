@@ -476,7 +476,8 @@ model Transaction {
   // adds nothing twice. Imports: the parser's externalId (PayPal code or
   // content hash). Manual: a random id.
   externalId       String
-  // Own account the export belongs to (IBAN or card), if the file says so.
+  // Own account the booking belongs to, and the other side's account. Never the
+  // IBAN itself: both hold its fingerprint (src/lib/iban-fingerprint.ts).
   account          String?
   bookingDate      DateTime          @db.Date
   valueDate        DateTime?         @db.Date
@@ -693,7 +694,10 @@ model BankAccount {
   // Enable Banking's account uid for the current session (encrypted, it is
   // the handle that reads the transactions).
   uidSealed          String
+  // The fingerprint of the IBAN, not the IBAN (src/lib/iban-fingerprint.ts),
+  // and its last four characters to recognize the account by.
   iban               String?
+  ibanLast4          String?
   name               String?
   currency           String?
   // Latest booking date stored so far; the next sync starts a few days

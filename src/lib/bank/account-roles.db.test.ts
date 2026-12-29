@@ -47,7 +47,7 @@ beforeEach(async () => {
   await prisma.bankAccount.createMany({
     data: [
       { connectionId: connection.id, identificationHash: "h-giro", uidSealed: "x", iban: GIRO, name: "Girokonto" },
-      { connectionId: connection.id, identificationHash: "h-sav", uidSealed: "x", iban: SAVINGS, name: "Tagesgeld" },
+      { connectionId: connection.id, identificationHash: "h-sav", uidSealed: "x", iban: SAVINGS, ibanLast4: "1278", name: "Tagesgeld" },
     ],
   });
 });

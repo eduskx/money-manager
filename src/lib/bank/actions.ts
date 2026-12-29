@@ -70,7 +70,7 @@ export async function loadBankStatus(): Promise<BankStatus> {
           select: {
             id: true,
             name: true,
-            iban: true,
+            ibanLast4: true,
             role: true,
             cashAccountType: true,
             savingsAccount: { select: { id: true, name: true } },

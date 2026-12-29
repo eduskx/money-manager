@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { accountFingerprint } from "@/lib/iban-fingerprint";
 import { prisma } from "@/lib/prisma";
 import {
   assignTransaction as assignAction,
@@ -131,7 +132,7 @@ describe("import", () => {
     });
     expect(rent.amount.toFixed(2)).toBe("-1050.00");
     expect(rent.bookingDate.toISOString()).toBe("2026-03-25T00:00:00.000Z");
-    expect(rent.account).toBe("DE00120300000000000001");
+    expect(rent.account).toBe(accountFingerprint(home.id, "DE00120300000000000001"));
     expect(rent.source).toBe("DKB_GIRO");
     expect(rent.createdById).toBe(anna.id);
   });

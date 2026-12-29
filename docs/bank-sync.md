@@ -35,7 +35,9 @@ switched it on in Profil. A new VAPID key pair invalidates every device's
 opt-in: everyone switches it on again.
 
 Changing `BANK_ENCRYPTION_KEY` makes all stored credentials unreadable: everyone
-then uploads their key again and renews their connections.
+then uploads their key again and renews their connections. Account fingerprints
+(`src/lib/iban-fingerprint.ts`) depend on it too: transfers between own accounts
+stored before the change are no longer recognized.
 
 ## Once per person
 

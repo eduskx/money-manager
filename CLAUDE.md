@@ -464,6 +464,13 @@ pick A + C)**
 - `Transaction` = what really happened (**Ist**), belongs to a household.
   Entries stay the **plan**; transactions never change the plan or the
   carry-over chain. Amount signed (`Decimal(12,2)`, negative = out).
+- **No IBAN is stored** (2026-12-29, `iban-fingerprint.ts`): `account`,
+  `counterpartyIban` and `BankAccount.iban` hold a keyed fingerprint (`#` +
+  HMAC-SHA256 per household), good for "same account?" only; the UI shows
+  `BankAccount.ibanLast4`. `insertTransactions` converts every row; anything
+  compared with these columns must go through `accountFingerprint` first.
+  `replaceStoredIbans` (before each sync and CSV import) converts what older
+  builds stored; remove it once production has none left.
 - Dedup: `@@unique([householdId, externalId])`, insert with
   `createManyAndReturn({ skipDuplicates })` in chunks of 500. Re-importing an
   overlapping export adds nothing twice. Imports are deliberately not one DB

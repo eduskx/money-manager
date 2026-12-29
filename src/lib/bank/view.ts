@@ -18,12 +18,9 @@ export function lastSyncLabel(at: Date | null, now: Date): string | null {
   return `am ${shortDayFormat.format(at)}`;
 }
 
-/** "DE12 3456 …" → "DE12 •••• 4321". Null stays null. */
-export function maskIban(iban: string | null): string | null {
-  if (!iban) return null;
-  const compact = iban.replace(/\s+/g, "");
-  if (compact.length < 8) return compact;
-  return `${compact.slice(0, 4)} •••• ${compact.slice(-4)}`;
+/** "4321" → "•••• 4321", all the app knows of an IBAN. Null stays null. */
+export function ibanEnding(lastFour: string | null): string | null {
+  return lastFour && `•••• ${lastFour}`;
 }
 
 /** Up to three letters for the bank tile, e.g. "DKB", "ING", "S" (Sparkasse). */
@@ -82,7 +79,7 @@ export function connectionView(
     accounts: {
       id: string;
       name: string | null;
-      iban: string | null;
+      ibanLast4: string | null;
       role: AccountRole;
       cashAccountType: string | null;
       savingsAccount: { id: string; name: string } | null;
@@ -95,7 +92,7 @@ export function connectionView(
     (a): AccountView => ({
       id: a.id,
       label: a.name ?? "Konto",
-      iban: maskIban(a.iban),
+      iban: ibanEnding(a.ibanLast4),
       role: a.role,
       savings: a.savingsAccount,
       roleLabel: roleLabel(a.role, a.savingsAccount?.name ?? null),

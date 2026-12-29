@@ -7,6 +7,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { Section, TransactionSource, type HouseholdRole } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { accountFingerprint, isFingerprint } from "@/lib/iban-fingerprint";
 import { prisma } from "@/lib/prisma";
 import { merchantKey } from "@/lib/transaction-rules";
 import { storeStatement } from "@/lib/transactions";
@@ -41,6 +42,7 @@ const config: BankConfig = {
 
 const PSU = { ipAddress: "203.0.113.7", userAgent: "Test" };
 const IBAN = "DE00123456789000000000";
+const FINGERPRINT = (householdId: string) => accountFingerprint(householdId, IBAN);
 
 function tx(ref: string, overrides: Partial<BankTransaction> = {}): BankTransaction {
   return {
@@ -155,13 +157,13 @@ describe("connect and sync", () => {
     const connection = await prisma.bankConnection.findFirstOrThrow({ include: { accounts: true } });
     expect(connection.sessionIdSealed).not.toContain("session-1");
     expect(connection.accounts[0].uidSealed).not.toContain("uid-1");
-    expect(connection.accounts[0]).toMatchObject({ iban: IBAN, name: "Girokonto" });
+    expect(connection.accounts[0]).toMatchObject({ iban: FINGERPRINT(connection.householdId), ibanLast4: "0000", name: "Girokonto" });
     expect(connection.accounts[0].syncedThrough?.toISOString().slice(0, 10)).toBe("2026-12-05");
 
     const rows = await prisma.transaction.findMany({ orderBy: { amount: "asc" } });
     expect(rows.map((r) => [r.source, Number(r.amount), r.counterparty, r.account, r.createdById])).toEqual([
-      [TransactionSource.BANK_SYNC, -25, "REWE Markt GmbH", IBAN, edu.id],
-      [TransactionSource.BANK_SYNC, 25, "Arbeitgeber", IBAN, edu.id],
+      [TransactionSource.BANK_SYNC, -25, "REWE Markt GmbH", FINGERPRINT(household.id), edu.id],
+      [TransactionSource.BANK_SYNC, 25, "Arbeitgeber", FINGERPRINT(household.id), edu.id],
     ]);
   });
 
@@ -206,6 +208,38 @@ describe("connect and sync", () => {
     await connect(edu.id, household.id, deps);
 
     expect(state.fetches[0].dateFrom).toBe("2026-11-21");
+  });
+
+  it("replaces IBANs stored earlier with fingerprints, for this household only", async () => {
+    const { deps } = fakeApi();
+    const [edu, other] = [await createUser("edu"), await createUser("other")];
+    const household = await createHousehold([[edu.id, "OWNER"]]);
+    const foreign = await createHousehold([[other.id, "OWNER"]]);
+    await connect(edu.id, household.id, deps);
+    await prisma.bankAccount.updateMany({ data: { iban: IBAN, ibanLast4: null } });
+    const row = (householdId: string, externalId: string, account: string | null, counterpartyIban: string | null) => ({
+      householdId, externalId, account, counterpartyIban, source: TransactionSource.BANK_SYNC, bookingDate: new Date("2026-12-01"), amount: -5,
+    });
+    await prisma.transaction.createMany({
+      data: [
+        row(household.id, "both", IBAN, "DE00999999999000001111"),
+        row(household.id, "one", null, IBAN),
+        row(household.id, "none", null, null),
+        row(foreign.id, "foreign", IBAN, null),
+      ],
+    });
+
+    await syncMyConnections({ userId: edu.id, householdId: household.id, psu: PSU }, deps);
+
+    const print = FINGERPRINT(household.id);
+    const rows = await prisma.transaction.findMany({ orderBy: { externalId: "asc" } });
+    expect(rows.map((r) => [r.externalId, r.account, r.counterpartyIban])).toEqual([
+      ["both", print, accountFingerprint(household.id, "DE00999999999000001111")],
+      ["foreign", IBAN, null],
+      ["none", null, null],
+      ["one", null, print],
+    ]);
+    expect(await prisma.bankAccount.findFirstOrThrow()).toMatchObject({ iban: print, ibanLast4: "0000" });
   });
 
   it("respects the minimum interval and marks a revoked consent for renewal", async () => {
@@ -342,6 +376,9 @@ describe("csv import after the refactor", () => {
     const second = await storeStatement(prisma, args);
     expect(first.added).toBe(1);
     expect(second).toMatchObject({ added: 0, duplicates: 1 });
+    const row = await prisma.transaction.findFirstOrThrow();
+    expect(row.account).toBe(FINGERPRINT(household.id));
+    expect(isFingerprint(row.counterpartyIban!)).toBe(true);
   });
 });
 

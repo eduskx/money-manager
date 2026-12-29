@@ -28,6 +28,8 @@ import {
 import { autoCategorize, autoCategorizedCount, revokeStaleMerchantGuesses } from "@/lib/transaction-autocat";
 import { assignRefunds } from "@/lib/transaction-refunds";
 import { refreshAutoEstimates } from "@/lib/estimate-db";
+import { accountFingerprint } from "@/lib/iban-fingerprint";
+import { replaceStoredIbans } from "@/lib/iban-fingerprint-db";
 import { INBOX_WHERE, NOT_OWN_ACCOUNT } from "@/lib/transaction-inbox";
 import { isBeforeStart } from "@/lib/budget-start";
 import { loadBudgetStart } from "@/lib/budget-start-db";
@@ -149,6 +151,7 @@ export async function storeStatement(
   args: { householdId: string; userId: string; text: string },
 ): Promise<ImportSummary> {
   const parsed = parseStatement(args.text);
+  await replaceStoredIbans(db, args.householdId);
   const rows = parsed.transactions.map((t) =>
     toRow(t, parsed.account, args.householdId, args.userId),
   );
@@ -179,7 +182,13 @@ export async function insertTransactions(
   householdId: string,
   allRows: Prisma.TransactionCreateManyInput[],
 ): Promise<{ added: number; autoAssigned: number; reconciled: number; toReview: number }> {
-  const { rows } = await dropCrossSourceDuplicates(db, householdId, allRows);
+  // The one place that stores bookings from a bank: no IBAN gets past it.
+  const safeRows = allRows.map((row) => ({
+    ...row,
+    account: accountFingerprint(householdId, row.account),
+    counterpartyIban: accountFingerprint(householdId, row.counterpartyIban),
+  }));
+  const { rows } = await dropCrossSourceDuplicates(db, householdId, safeRows);
   const addedIds: string[] = [];
   for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
     const inserted = await db.transaction.createManyAndReturn({
