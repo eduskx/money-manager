@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { needsSetup } from "@/lib/first-plan-db";
 import { getActiveHousehold, loadHouseholdDetails } from "@/lib/household";
 import { removeMember, renameHousehold, revokeInvite } from "@/lib/household-actions";
 import { householdDisplayName } from "@/lib/household-names";
-import { ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
+import { hasRole, ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
 import { getSessionUser } from "@/lib/user";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableHead } from "@/components/EditableHead";
@@ -12,7 +14,7 @@ import { HouseholdDangerZone } from "@/components/household/HouseholdDangerZone"
 import { InviteSheet } from "@/components/household/InviteSheet";
 import { MemberRoleSelect } from "@/components/household/MemberRoleSelect";
 import { IconTrash } from "@/components/icons";
-import { Card, cx, focusRing } from "@/components/ui";
+import { buttonClasses, Card, cx, focusRing } from "@/components/ui";
 
 const dayMonth = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long" });
 
@@ -29,15 +31,23 @@ export default async function HouseholdPage({
 
   const household = await getActiveHousehold(user.id);
   const isOwner = household.role === "OWNER";
-  const [{ members, invites }, sp] = await Promise.all([
+  const [{ members, invites }, sp, setupPending] = await Promise.all([
     loadHouseholdDetails(household.id, isOwner),
     searchParams,
+    hasRole(household.role, "EDITOR") && needsSetup(household.id),
   ]);
   const canInvite = isOwner && !user.isGuest;
   const name = householdDisplayName(household, members, user.id);
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div
+      className={cx(
+        "mx-auto w-full max-w-xl",
+        // Fills the screen down to the tab bar, so "Fertig" sits at the bottom.
+        setupPending &&
+          "-mb-10 flex min-h-[calc(100dvh-7.5rem-max(1rem,env(safe-area-inset-top))-env(safe-area-inset-bottom))] flex-col lg:mb-0 lg:min-h-0",
+      )}
+    >
         <AppHeader />
 
         <div className="mt-6 px-1">
@@ -174,6 +184,19 @@ export default async function HouseholdPage({
             canDelete={isOwner}
           />
         </div>
+
+        {/* A new household starts here (name, invite). Without this button
+            nothing says how it goes on: to the guided setup. */}
+        {setupPending && (
+          <div className="pointer-events-none sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-10 mt-auto flex justify-end pt-6 lg:bottom-8">
+            <Link
+              href="/dashboard/einrichten"
+              className={buttonClasses({ size: "lg", className: "pointer-events-auto px-8 shadow-float" })}
+            >
+              Fertig
+            </Link>
+          </div>
+        )}
     </div>
   );
 }
