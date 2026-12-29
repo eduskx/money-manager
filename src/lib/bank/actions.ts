@@ -1,7 +1,8 @@
 "use server";
 
 // Server actions for bank sync. Logic lives in sync.ts; this file checks
-// who is asking and validates input. Every action is a no-op for users
+// who is asking and validates input. Fetching itself is NOT an action, see
+// /api/bank/sync. Every action is a no-op for users
 // without bank sync (see bankContext).
 
 import { revalidatePath } from "next/cache";
@@ -9,14 +10,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { scheduleClaudeCategorization } from "@/lib/ai-categorize";
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox } from "@/lib/transactions";
 
 import {
   bankContext,
   encodeState,
-  psuContext,
   STATE_COOKIE,
   STATE_COOKIE_MAX_AGE,
   STATE_COOKIE_PATH,
@@ -29,18 +28,8 @@ import {
   listBanks,
   removeCredential,
   saveCredential,
-  syncMyConnections,
-  type SyncSummary,
 } from "./sync";
 
-/**
- * Automatic sync (app start, return after 15 min, see auto-refresh.ts): the
- * member is present, so PSU headers lift the bank's daily limit. Two
- * minutes only absorb quick reloads.
- */
-const AUTO_SYNC_INTERVAL_MS = 2 * 60 * 1000;
-/** "Jetzt abrufen": at most once a minute (gentle on the bank). */
-const MANUAL_SYNC_INTERVAL_MS = 60 * 1000;
 /** A PEM key is a few KB; anything far larger is not one. */
 const MAX_KEY_BYTES = 20_000;
 
@@ -257,36 +246,6 @@ export async function startBankConnection(
     maxAge: STATE_COOKIE_MAX_AGE,
   });
   redirect(result.url);
-}
-
-/**
- * Fetches new transactions of the member's own connections in the active
- * household. `auto` = started by the app (BankAutoRefresh), otherwise the
- * member pressed "Jetzt abrufen".
- */
-export async function syncBank(auto = false): Promise<SyncSummary | null> {
-  const ctx = await bankContext();
-  if (!ctx) return null;
-  try {
-    const summary = await syncMyConnections(
-      {
-        userId: ctx.userId,
-        householdId: ctx.household.id,
-        psu: await psuContext(),
-        minIntervalMs: auto ? AUTO_SYNC_INTERVAL_MS : MANUAL_SYNC_INTERVAL_MS,
-      },
-      { config: ctx.config },
-    );
-    // New rows, and the "Abgerufen vor …" line, come from the server.
-    if (summary.connections > 0) {
-      revalidateDashboard();
-      scheduleClaudeCategorization(ctx.household.id);
-    }
-    return summary;
-  } catch (error) {
-    console.warn("Bank sync failed", error instanceof Error ? error.name : "unknown");
-    return { connections: 0, added: 0, autoAssigned: 0, reconciled: 0, renew: 0, failed: 1 };
-  }
 }
 
 export async function disconnectBank(formData: FormData): Promise<void> {

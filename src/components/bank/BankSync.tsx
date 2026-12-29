@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { startBankConnection, syncBank, type ConnectState } from "@/lib/bank/actions";
+import { startBankConnection, type ConnectState } from "@/lib/bank/actions";
+import { requestBankSync } from "@/lib/bank/request-sync";
 import { CALLBACK_MESSAGE, type AccountView, type ConnectionView } from "@/lib/bank/view";
 import { IconRefresh } from "@/components/icons";
 import { Button, Card, cx, focusRing, Toast, useToast } from "@/components/ui";
@@ -11,6 +12,8 @@ import { Button, Card, cx, focusRing, Toast, useToast } from "@/components/ui";
 import { AccountRoleSheet } from "./AccountRoleSheet";
 import { BankTile } from "./BankTile";
 import { ConnectSheet } from "./ConnectSheet";
+
+const NO_ANSWER = "Die Bank antwortet gerade nicht. Versuch es später noch einmal.";
 
 /**
  * Bank part of the Umsätze tab (approved mockup): one card per connection
@@ -29,13 +32,22 @@ export function BankSync({
   savingsAccounts?: { id: string; name: string }[];
 }) {
   const toast = useToast();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<AccountView | null>(null);
 
   function sync(auto: boolean) {
     startTransition(async () => {
-      const summary = await syncBank(auto);
+      let summary: Awaited<ReturnType<typeof requestBankSync>>;
+      try {
+        summary = await requestBankSync(auto);
+      } catch {
+        toast.show({ text: NO_ANSWER });
+        return;
+      }
       if (!summary) return;
+      // Inside a transition again: "Wird abgerufen …" stays until the new rows are here.
+      if (summary.connections > 0) startTransition(() => router.refresh());
       if (summary.added > 0) {
         const added = summary.added === 1 ? "1 neuer Umsatz" : `${summary.added} neue Umsätze`;
         const paired =
@@ -48,7 +60,7 @@ export function BankSync({
       } else if (summary.renew > 0 && !auto) {
         toast.show({ text: "Die Freigabe ist abgelaufen. Bitte verlängern." });
       } else if (summary.failed > 0 && !auto) {
-        toast.show({ text: "Die Bank antwortet gerade nicht. Versuch es später noch einmal." });
+        toast.show({ text: NO_ANSWER });
       } else if (!auto && summary.connections > 0) {
         toast.show({ text: "Nichts Neues" });
       } else if (!auto) {

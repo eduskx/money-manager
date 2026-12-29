@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 
-import { syncBank } from "@/lib/bank/actions";
 import { autoSyncMessage, shouldRefreshOnReturn } from "@/lib/bank/auto-refresh";
+import { requestBankSync } from "@/lib/bank/request-sync";
 import { Toast, useToast } from "@/components/ui";
 
 // Module state survives client navigation and even leaving and re-entering
@@ -18,6 +19,7 @@ let coldStartSynced = false;
  */
 export function BankAutoRefresh() {
   const { message, show, hide } = useToast();
+  const router = useRouter();
   const hiddenSince = useRef<number | null>(null);
   const running = useRef(false);
 
@@ -26,8 +28,9 @@ export function BankAutoRefresh() {
       if (running.current) return;
       running.current = true;
       try {
-        // The server updates the page (revalidatePath) when rows arrive.
-        const text = autoSyncMessage(await syncBank(true));
+        const summary = await requestBankSync(true);
+        if (summary && summary.connections > 0) router.refresh();
+        const text = autoSyncMessage(summary);
         if (text) show({ text });
       } catch {
         // Offline or deploy in between: the next start tries again.
@@ -63,7 +66,7 @@ export function BankAutoRefresh() {
 
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [show]);
+  }, [show, router]);
 
   return <Toast message={message} onDismiss={hide} />;
 }
