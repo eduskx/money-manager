@@ -830,8 +830,9 @@ so CSV import and bank sync both get it.
   their own Enable Banking app** (`BankCredential`: app id + RSA key, sealed
   with AES-256-GCM, key `BANK_ENCRYPTION_KEY` in Vercel env only, AAD binds
   each value to its row). Decided with Edu 2026-12-16.
-- Off unless `BANK_ENCRYPTION_KEY` is set; only `BANK_SYNC_EMAILS` may use it
-  (no guests). Setup steps: `docs/bank-sync.md`.
+- Off unless `BANK_ENCRYPTION_KEY` is set; then everyone with an account may
+  use it, guests may not (Edu, 2026-12-29, replaced the e-mail allowlist:
+  accounts are by invitation only). Setup steps: `docs/bank-sync.md`.
 - `BankConnection` = one consent (household + owner + bank), session id
   sealed. `BankAccount` matched across renewals by `identificationHash`;
   the externalId uses it too (`bank:<hash53>:ref:<entry_reference>`, content
@@ -1131,7 +1132,7 @@ kein `bg-gray-50`, kein `emerald`.
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
 - **CSV import only in Einstellungen > Bank** (review 2026-12-21): Umsätze,
   its empty state and the guided setup do not offer it (the first setup step is
-  „Bank verbinden", only for bank-sync members). Kept for PayPal's export,
+  „Bank verbinden", not for guests). Kept for PayPal's export,
   which names the shop behind „PayPal Europe".
 - **„+ Umsatz" left the Umsätze tab** (review 2026-12-21; Edu wants manual
   bookings only from the Budget sheets, wiring pending): `QuickAddSheet` legt seit

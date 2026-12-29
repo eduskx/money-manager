@@ -37,7 +37,6 @@ const { privateKey: PEM } = generateKeyPairSync("rsa", {
 const config: BankConfig = {
   encryptionKey: randomBytes(32),
   redirectUrl: "https://example.invalid/api/bank/callback",
-  allowedEmails: new Set(),
 };
 
 const PSU = { ipAddress: "203.0.113.7", userAgent: "Test" };

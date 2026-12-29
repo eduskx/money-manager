@@ -22,7 +22,7 @@ export type BankContext = {
 
 /**
  * The signed-in user, their active household and the bank config, or null
- * when bank sync is off for them (not configured, guest, not allowlisted).
+ * when bank sync is off for them (not configured, or a guest).
  */
 export async function bankContext(): Promise<BankContext | null> {
   const session = await auth();
@@ -31,7 +31,7 @@ export async function bankContext(): Promise<BankContext | null> {
   const config = bankConfig();
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, isGuest: true },
+    select: { isGuest: true },
   });
   if (!user || !bankSyncAllowed(user, config) || !config) return null;
   return { userId, household: await getActiveHousehold(userId), config };
@@ -43,7 +43,7 @@ export async function bankContext(): Promise<BankContext | null> {
  * that is still approved. One cheap query; the layout calls it per request.
  */
 export async function hasLiveBankConnection(
-  user: { id: string; email: string; isGuest: boolean },
+  user: { id: string; isGuest: boolean },
   householdId: string,
   now: Date = new Date(),
 ): Promise<boolean> {
