@@ -45,9 +45,9 @@
   --ink: #2b2a26;
   --muted: #665f55;
   --faint: #a39b8f;
-  --accent: #3f7f72;
+  --accent: #376e63;
   --on-accent: #ffffff;
-  --saldo: #3f7f72;
+  --saldo: #376e63;
   --on-saldo: #ffffff;
   --line: #e7e0d4;
   --line-soft: #efeae1;
@@ -135,9 +135,9 @@
   --ink: #2d1d24;
   --muted: #7a5d67;
   --faint: #b59aa3;
-  --accent: #b4506f;
+  --accent: #a44965;
   --on-accent: #ffffff;
-  --saldo: #b4506f;
+  --saldo: #a44965;
   --on-saldo: #ffffff;
   --line: #f2e2e8;
   --line-soft: #f9edf1;
@@ -169,9 +169,9 @@
   --ink: #221d33;
   --muted: #645d7d;
   --faint: #a29cb8;
-  --accent: #6e5bb5;
+  --accent: #6c59b1;
   --on-accent: #ffffff;
-  --saldo: #6e5bb5;
+  --saldo: #6c59b1;
   --on-saldo: #ffffff;
   --line: #e7e2f3;
   --line-soft: #f0ecf8;
@@ -237,9 +237,9 @@
   --ink: #2e221b;
   --muted: #75625a;
   --faint: #ae9a8f;
-  --accent: #ad5d3f;
+  --accent: #9a5338;
   --on-accent: #ffffff;
-  --saldo: #ad5d3f;
+  --saldo: #9a5338;
   --on-saldo: #ffffff;
   --line: #efe1d6;
   --line-soft: #f7ede5;
@@ -297,9 +297,9 @@
   --ink: #2b2a26;
   --muted: #665f55;
   --faint: #a39b8f;
-  --accent: #3f7f72;
+  --accent: #376e63;
   --on-accent: #ffffff;
-  --saldo: #3f7f72;
+  --saldo: #376e63;
   --on-saldo: #ffffff;
   --line: #e7e0d4;
   --line-soft: #efeae1;
@@ -456,7 +456,7 @@
    gehört sie hier mitgeändert. Das bleibt die einzige Ausnahme von „Farben nur
    als Rolle". */
 .swatch-morgen {
-  background-color: #3f7f72;
+  background-color: #376e63;
 }
 .dark .swatch-morgen {
   background-color: #8cc0b0;
@@ -474,13 +474,13 @@
   background-color: #6ba3dd;
 }
 .swatch-rose {
-  background-color: #b4506f;
+  background-color: #a44965;
 }
 .dark .swatch-rose {
   background-color: #f2a9c0;
 }
 .swatch-lavendel {
-  background-color: #6e5bb5;
+  background-color: #6c59b1;
 }
 .dark .swatch-lavendel {
   background-color: #b7a9ee;
@@ -492,7 +492,7 @@
   background-color: #9cb8d2;
 }
 .swatch-pfirsich {
-  background-color: #ad5d3f;
+  background-color: #9a5338;
 }
 .dark .swatch-pfirsich {
   background-color: #f3ab8c;

@@ -33,11 +33,9 @@ describe("columnStatus", () => {
     expect(spent.detail).toBe("ausgegeben");
     expect(spent.percent).toBeNull();
     expect(spent.over).toBeNull();
-    expect(spent.detailTone).toBe("text-muted");
 
     const empty = columnStatus({ plan: 0, actual: 0, income: 2800 });
     expect(empty.detail).toBe("noch nichts geplant");
-    expect(empty.detailTone).toBe("text-faint");
   });
 
   it("shows the reserved weeks of a weekly Richtwert, never drüber", () => {

@@ -168,7 +168,7 @@ export function CategorySheet({
       </div>
 
       {error && (
-        <p role="alert" className="mx-1 mt-3 text-callout text-red-600 dark:text-red-400">
+        <p role="alert" className="mx-1 mt-3 text-callout text-red-700 dark:text-red-400">
           {error}
         </p>
       )}

@@ -48,13 +48,13 @@ export function MoneyLeftHero({
       aria-label="Monat auf einen Blick"
       className="hero-card relative overflow-hidden rounded-[32px] bg-accent px-6 pt-6 pb-5 text-on-accent"
     >
-      <p className="text-caption font-semibold tracking-[0.08em] uppercase opacity-80">
+      <p className="text-caption font-semibold tracking-[0.08em] uppercase opacity-90">
         {over ? "Im Minus" : label}
       </p>
       <p className="mt-3 text-[64px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
         {over && "−"}
         {euros}
-        <span className="text-[30px] tracking-[-0.02em] opacity-70">
+        <span className="text-[30px] tracking-[-0.02em] opacity-80">
           ,{cents}
         </span>
       </p>
@@ -79,13 +79,13 @@ export function MoneyLeftHero({
         </div>
       )}
       {account ? (
-        <p className="mt-2.5 text-caption tabular-nums opacity-85">
+        <p className="mt-2.5 text-caption tabular-nums opacity-90">
           {formatEuro(account.balance)} auf dem Konto
           {!children && " · nichts geht mehr raus"}
         </p>
       ) : (
         <div className="mt-2.5 flex items-baseline justify-between gap-3 text-caption tabular-nums">
-          <span className="opacity-85">von {formatEuro(income)} Einnahmen</span>
+          <span className="opacity-90">von {formatEuro(income)} Einnahmen</span>
           {percent !== null && (
             <span className="text-callout font-bold">{percent} % übrig</span>
           )}

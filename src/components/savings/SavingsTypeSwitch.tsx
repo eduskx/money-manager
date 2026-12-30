@@ -38,7 +38,7 @@ export function SavingsTypeSwitch({ accountId, type }: { accountId: string; type
         onChange={choose}
         className="mt-1.5"
       />
-      <p className="mx-1 mt-1.5 text-[13px] text-faint">{SAVINGS_TYPE_INFO[value].description}</p>
+      <p className="mx-1 mt-1.5 text-[13px] text-muted">{SAVINGS_TYPE_INFO[value].description}</p>
     </div>
   );
 }

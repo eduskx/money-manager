@@ -87,7 +87,7 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
             <h2 id="balance-heading" className="text-[13px] text-muted">
               {bank ? "Kontostand laut Bank" : account.type === "DEPOT" ? "Eingezahlt" : "Kontostand"}
             </h2>
-            <p className={`mt-0.5 ${bigNumber} ${saldo < 0 ? "text-red-600 dark:text-red-400" : ""}`}>
+            <p className={`mt-0.5 ${bigNumber} ${saldo < 0 ? "text-red-700 dark:text-red-400" : ""}`}>
               {formatEuro(saldo)}
             </p>
             {bank && (
@@ -97,7 +97,7 @@ export default async function SparkontoPage({ params }: { params: Promise<{ acco
               </p>
             )}
             {account.type === "DEPOT" && !bank && (
-              <p className="mt-1 text-[13px] text-faint">Was du eingezahlt hast, ohne Kursgewinne oder -verluste.</p>
+              <p className="mt-1 text-[13px] text-muted">Was du eingezahlt hast, ohne Kursgewinne oder -verluste.</p>
             )}
 
             {account.type === "GOAL" && (

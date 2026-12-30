@@ -11,7 +11,7 @@ export function AcceptInviteForm({ token, householdName }: { token: string; hous
     <form action={action} className="mt-6">
       <input type="hidden" name="token" value={token} />
       {state.error && (
-        <p role="alert" className="mb-3 text-callout text-red-600 dark:text-red-400">
+        <p role="alert" className="mb-3 text-callout text-red-700 dark:text-red-400">
           {state.error}
         </p>
       )}

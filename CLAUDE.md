@@ -1130,7 +1130,10 @@ kein `bg-gray-50`, kein `emerald`.
 - **7 Farbwelten** (Morgen/Abend · Graphit · Marine · Rosé · Lavendel · Fjord ·
   Pfirsich, Edu 2026-12-17), jede mit Hell- und Dunkel-Satz. Quelle der Werte:
   `design/session3-lab/worlds.js` (Projektdateien). Abweichungen davon sind
-  Fehler, keine Freiheit. Indigo, Salbei, Pflaume und Sand sind **retired**
+  Fehler, keine Freiheit, except the light accents of Morgen, Rosé, Pfirsich
+  and Lavendel (darkened 2026-12-30 so text reaches 4.5:1).
+  `src/app/contrast.test.ts` checks every world; `text-faint` is only for icons
+  and placeholders, red text is `red-700` in light mode. Indigo, Salbei, Pflaume und Sand sind **retired**
   (expand/contract): Das Enum kennt sie noch, `resolvePalette` zeigt dafür den
   Standard, `isPalette` lässt sie nicht mehr speichern. Ein Contract-PR setzt
   sie auf `null` und entfernt die Enum-Werte.

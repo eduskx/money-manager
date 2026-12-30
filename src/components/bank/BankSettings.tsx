@@ -21,7 +21,7 @@ const rowButton = cx(
 );
 
 const dangerButton = cx(
-  "min-h-11 w-full rounded-field text-left text-body font-semibold text-red-600 transition",
+  "min-h-11 w-full rounded-field text-left text-body font-semibold text-red-700 transition",
   "hover:opacity-80 dark:text-red-400",
   focusRing,
 );

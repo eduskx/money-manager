@@ -64,7 +64,7 @@ export default async function SparkontenPage() {
               <span
                 className={cx(
                   "mt-0.5 text-[17px] font-bold tabular-nums",
-                  a.saldo < 0 && "text-red-600 dark:text-red-400",
+                  a.saldo < 0 && "text-red-700 dark:text-red-400",
                 )}
               >
                 {formatEuro(a.saldo)}

@@ -101,7 +101,7 @@ function InviteForm({
       />
       <p className="mx-1 mt-2 text-caption text-muted">{ROLE_HINT[role]}</p>
       {state.error && (
-        <p role="alert" className="mx-1 mt-3 text-callout text-red-600 dark:text-red-400">
+        <p role="alert" className="mx-1 mt-3 text-callout text-red-700 dark:text-red-400">
           {state.error}
         </p>
       )}

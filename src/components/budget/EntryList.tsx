@@ -225,7 +225,7 @@ export function NotDueList({
   const year = tracking?.month.year ?? null;
   const month = tracking?.month.month ?? null;
   return (
-    <div className="mt-1 space-y-0.5 opacity-70">
+    <div className="mt-1 space-y-0.5 opacity-85">
       {entries.map((e) => {
         const icon = <EntryStatusIcon entry={e} tracking={tracking} recurring notDue />;
         const status = (

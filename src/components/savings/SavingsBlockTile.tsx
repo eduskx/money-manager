@@ -55,7 +55,7 @@ export function SavingsBlockTile({
       >
         <span className="line-clamp-2 text-[13px] text-muted break-words">{heading}</span>
         <span className="mt-0.5 text-[17px] font-bold tabular-nums">{formatEuro(sum)}</span>
-        <span className="mt-auto pt-1 text-[13px] text-faint tabular-nums">{meta}</span>
+        <span className="mt-auto pt-1 text-[13px] text-muted tabular-nums">{meta}</span>
       </TileTrigger>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={heading} hideTitle={custom}>
@@ -91,7 +91,7 @@ export function SavingsBlockTile({
             <input type="hidden" name="id" value={blockId} />
             <ConfirmSubmit
               message={`Block „${title}“ mit allen Einträgen wirklich löschen?`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
             >
               <IconTrash className="h-4 w-4" />
               Block löschen

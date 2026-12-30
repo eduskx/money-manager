@@ -106,7 +106,7 @@ export function MovementSheet({
             type="button"
             onClick={remove}
             disabled={pending}
-            className="mx-auto flex min-h-11 items-center gap-2 rounded-field px-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
+            className="mx-auto flex min-h-11 items-center gap-2 rounded-field px-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
           >
             <IconTrash className="h-4 w-4" />
             Löschen

@@ -166,7 +166,7 @@ export default function LoginPage() {
             gleichwertige Alternative zum Anmelden. */}
         <div className="mt-4 flex items-center gap-3">
           <span className="h-px flex-1 bg-line" />
-          <span className="text-xs font-medium uppercase tracking-wider text-faint">
+          <span className="text-xs font-medium uppercase tracking-wider text-muted">
             oder
           </span>
           <span className="h-px flex-1 bg-line" />
@@ -180,7 +180,7 @@ export default function LoginPage() {
         >
           {guestPending ? "Wird vorbereitet …" : "Als Gast anmelden"}
         </button>
-        <p className="mt-2 text-center text-xs text-faint">
+        <p className="mt-2 text-center text-xs text-muted">
           Einfach ausprobieren, ganz ohne E-Mail. Mit den Beispieldaten kannst
             du machen, was du willst.
         </p>
