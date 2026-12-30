@@ -11,6 +11,7 @@ import { TagesgeldAddEntry } from "@/components/TagesgeldAddEntry";
 import { TagesgeldEntryRow } from "@/components/TagesgeldEntryRow";
 import { TileTrigger } from "@/components/budget/TileTrigger";
 import { IconTrash } from "@/components/icons";
+import { UndoDelete, UndoToast } from "@/components/UndoDelete";
 import { Sheet } from "@/components/ui";
 
 function postenText(count: number) {
@@ -45,7 +46,7 @@ export function SavingsBlockTile({
   const meta = custom ? `${postenText(entries.length)} · zählt nicht zum Kontostand` : postenText(entries.length);
 
   return (
-    <>
+    <UndoDelete sheetOpen={open}>
       <TileTrigger
         anchor={`block-${blockId}`}
         label={`${heading}: ${formatEuro(sum)}, ${meta}. Einträge anzeigen`}
@@ -97,7 +98,8 @@ export function SavingsBlockTile({
             </ConfirmSubmit>
           </form>
         )}
+        <UndoToast />
       </Sheet>
-    </>
+    </UndoDelete>
   );
 }

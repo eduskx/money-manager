@@ -9,6 +9,8 @@ export type ToastMessage = {
   text: string;
   /** Optional action, e.g. "Rückgängig". */
   action?: { label: string; onAction: () => void };
+  /** How long it stays, if longer than usual. */
+  ms?: number;
 };
 
 /** How long a toast stays: long enough to reach "Rückgängig". */
@@ -20,7 +22,7 @@ export function useToast() {
 
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(null), TOAST_MS);
+    const t = setTimeout(() => setMessage(null), message.ms ?? TOAST_MS);
     return () => clearTimeout(t);
   }, [message]);
 
@@ -44,13 +46,14 @@ export function Toast({ message, onDismiss }: { message: ToastMessage | null; on
           <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
             <path d="m5 12 5 5 9-10" />
           </svg>
-          <span className={cx("min-w-0", !message.action && "pr-3.5")}>{message.text}</span>
+          <span className={cx("min-w-0 line-clamp-2 break-words", !message.action && "pr-3.5")}>{message.text}</span>
           {message.action && (
             <button
               type="button"
               onClick={() => {
-                message.action?.onAction();
+                // Dismiss first: the action may show a toast of its own.
                 onDismiss();
+                message.action?.onAction();
               }}
               className={cx("min-h-10 shrink-0 rounded-full px-3.5 text-callout font-bold text-canvas underline-offset-2 hover:underline", focusRing)}
             >

@@ -7,6 +7,7 @@ import type { EntryView } from "@/lib/month";
 import { formatEuro } from "@/lib/format";
 import { BudgetColumn } from "@/components/BudgetColumn";
 import { EditableHead } from "@/components/EditableHead";
+import { UndoDelete, UndoToast } from "@/components/UndoDelete";
 import { ProgressRing, Sheet } from "@/components/ui";
 import { renameSection, setSectionEmoji } from "@/lib/section-label-actions";
 import { MAX_SECTION_NAME, STANDARD_SECTIONS, type SectionLabel } from "@/lib/section-labels";
@@ -193,7 +194,7 @@ export function SectionTile({
     );
 
   return (
-    <>
+    <UndoDelete sheetOpen={open}>
       {trigger}
 
       <Sheet open={open} onClose={() => setOpen(false)} title={title} hideTitle>
@@ -240,7 +241,8 @@ export function SectionTile({
         ) : (
           manual
         )}
+        <UndoToast />
       </Sheet>
-    </>
+    </UndoDelete>
   );
 }

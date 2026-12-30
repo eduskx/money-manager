@@ -14,6 +14,7 @@ import { deleteEntry, updateEntry } from "@/lib/actions";
 import { parseAmount, readAmountInput } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconCheck, IconTrash } from "@/components/icons";
+import { useOfferUndo } from "@/components/UndoDelete";
 
 // Eine bearbeitbare Zeile (Bezeichnung + Betrag).
 //
@@ -54,6 +55,7 @@ export function EntryRow({
   // What was typed (or deleted) shows at once, the server confirms later.
   const [shown, setShown] = useOptimistic({ amount, formula });
   const [deleted, setDeleted] = useOptimistic(false);
+  const offerUndo = useOfferUndo();
 
   const resultText = formatAmountInput(shown.amount); // Zelle im Ruhezustand
   const currentExpr = shown.formula ?? resultText; // Startwert der Formelzeile
@@ -189,7 +191,7 @@ export function EntryRow({
           <form
             action={async (fd) => {
               setDeleted(true);
-              await deleteEntry(fd);
+              offerUndo(label, await deleteEntry(fd));
             }}
             className="shrink-0"
           >
