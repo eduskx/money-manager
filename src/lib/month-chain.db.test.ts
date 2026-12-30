@@ -1,4 +1,4 @@
-// What the running month passes on: the hero's number, never a second answer.
+// What the running month passes on: the hero's number plus unspent Richtwerte.
 // All data is synthetic.
 
 import { Prisma, Section } from "@prisma/client";
@@ -83,6 +83,21 @@ describe("carry of the running month", () => {
     const dec = (await loadMonthChain(householdId, true, NOW)).get(monthKey(2026, 12));
     const money = await loadMonthMoney(householdId, decId, 2026, 12, "2026-12-26");
     expect(leftOfMonth(money, dec!.carry).free).toBe(jan?.carry);
+  });
+
+  it("adds what a Richtwert still reserves, but no open fixed costs", async () => {
+    const food = await prisma.expenseColumn.create({ data: { monthId: decId, name: "Einkäufe", position: 2, budgetLimit: 300 } });
+    await bookDecember();
+    await tx("2026-12-05", -297.84, Section.EXPENSE, food.id);
+    await connectBank(672.26);
+    const money = await loadMonthMoney(householdId, decId, 2026, 12, "2026-12-26");
+    // 100 € of the rent are still open and leave the account, the 2,16 € may stay.
+    expect(leftOfMonth(money, 0)).toMatchObject({
+      free: 570.1,
+      unspent: [{ id: food.id, name: "Einkäufe", amount: 2.16 }],
+      passesOn: 572.26,
+    });
+    expect((await january())?.carry).toBe(572.26);
   });
 
   it("switches to the bookings once the month is over", async () => {

@@ -608,9 +608,9 @@ function monthKey(year: number, month: number): string {
  *
  * Abgeschlossene Monate mit Bankdaten (`actuals` gesetzt) geben weiter, was
  * wirklich übrig blieb: ihr Übertrag + Ist-Einnahmen − Ist-Ausgaben −
- * Ist-Rücklagen (Edu, 2026-12-17). Der laufende Monat mit Umsätzen gibt die
- * Zahl oben im Monat-Tab weiter (`left`, „Wirklich übrig"), sonst stünden dort
- * zwei verschiedene Antworten auf dieselbe Frage. Künftige Monate geben ihren
+ * Ist-Rücklagen (Edu, 2026-12-17). Der laufende Monat mit Umsätzen gibt
+ * „Wirklich übrig" weiter plus das, was Richtwerte noch reservieren (`left`):
+ * Bleibt es unausgegeben, geht es mit (Edu, 2026-12-30). Künftige Monate geben ihren
  * Plan-Rest weiter. Der eigene `restbetrag` eines Monats bleibt der Plan.
  *
  * `carryOver = false`: Der Nutzer hat den Übertrag abgeschaltet – dann steht
@@ -627,7 +627,7 @@ export function computeChain(
     limits?: ReadonlyMap<string, number>;
     /** Only for closed months with bank data: what really happened. */
     actuals?: ChainActuals | null;
-    /** Only for the running month with bookings: what is left, given its carry. */
+    /** Only for the running month with bookings: what it passes on, given its carry. */
     left?: ((carry: number) => number) | null;
     /** Carry into this month set by hand; wins over the computed one. */
     carryOverride?: number | null;

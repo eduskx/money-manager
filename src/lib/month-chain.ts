@@ -74,7 +74,7 @@ export async function loadMonthChain(
         m.columns.map((c) => ({ id: c.id, budgetLimit: c.budgetLimit === null ? null : Number(c.budgetLimit) })),
       ),
       actuals: actuals.get(m.id) ?? null,
-      left: money?.active && m.id === current?.id ? (carry) => leftOfMonth(money, carry).free : null,
+      left: money?.active && m.id === current?.id ? (carry) => leftOfMonth(money, carry).passesOn : null,
       carryOverride: m.carryOverride === null ? null : Number(m.carryOverride),
     })),
     carryOver,
