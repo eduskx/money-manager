@@ -23,9 +23,10 @@ jobs:
     # Supabase.
     services:
       postgres:
-        # ECR Public mirror of the official image: Docker Hub rate-limits
-        # anonymous pulls on shared runners (failed CI on 2026-12-16).
-        image: public.ecr.aws/docker/library/postgres:17
+        # Google's Docker Hub cache of the official image. Shared runners hit
+        # the anonymous pull limits of Docker Hub (2026-12-16) and ECR Public
+        # ("Data limit exceeded", 2026-12-30).
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports:
