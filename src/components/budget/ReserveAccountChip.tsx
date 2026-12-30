@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { setReserveAccount } from "@/lib/savings-actions";
 import type { SavingsAccountOption } from "@/lib/tagesgeld";
@@ -26,13 +26,15 @@ export function ReserveAccountChip({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
-  const current = accounts.find((a) => a.id === accountId) ?? null;
+  const [chosenId, setChosenId] = useOptimistic(accountId);
+  const current = accounts.find((a) => a.id === chosenId) ?? null;
 
   function choose(id: string | null) {
     const fd = new FormData();
     fd.set("entryId", entryId);
     fd.set("accountId", id ?? "");
     startTransition(async () => {
+      setChosenId(id);
       await setReserveAccount(fd);
       setOpen(false);
     });

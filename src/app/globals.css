@@ -605,6 +605,27 @@ body {
   color: var(--ink);
 }
 
+/* Every tap answers at once: whatever can be pressed fades while the finger is
+   on it. Tailwind's hover: only applies to devices that can hover, so without
+   this a phone shows nothing. In the base layer, so utilities can override. */
+@layer base {
+  :is(button, a, summary, [role="button"]):active:not(:disabled) {
+    opacity: 0.6;
+  }
+}
+
+/* A control that changes the page it sits on (month, tab, filter) carries
+   data-page-pending until the new content is there (usePendingNavigation).
+   Meanwhile the old content fades, header and the control itself do not, so
+   last month's numbers never read as this month's. A control inside a card
+   marks that card with .pending-scope. The short delay keeps fast answers
+   from flickering. */
+main:has([data-page-pending]) > div > :not(header, :has([data-page-pending]), [data-page-pending]),
+.pending-scope:has([data-page-pending]) > :not(:has([data-page-pending]), [data-page-pending]) {
+  opacity: 0.4;
+  transition: opacity var(--motion-fast) 80ms;
+}
+
 /* While a modal sheet (<dialog>) is open, the page behind it must not scroll.
    showModal() makes the page inert, but not unscrollable: touch scrolling on
    the backdrop still moved it. One rule covers every Sheet, no JS needed.

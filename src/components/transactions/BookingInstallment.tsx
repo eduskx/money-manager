@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { countMonths, sameMonth, type BookingDetail, type BookingRate, type YearMonth } from "@/lib/booking-detail";
 import { unlinkEntryBooking } from "@/lib/entry-link-actions";
@@ -33,11 +33,13 @@ export function BookingInstallment({
   const fits = detail.rates.filter((r) => similarAmount(Math.round(r.amount * 100), cents));
   const others = detail.rates.filter((r) => !fits.includes(r));
   const { rate } = detail;
+  const [pickedId, setPickedId] = useOptimistic(rate?.id ?? null);
 
   function choose(r: BookingRate) {
     if (r.id === rate?.id) return onSaved("Schon zugeordnet");
     setError(null);
     startTransition(async () => {
+      setPickedId(r.id);
       try {
         const result = await assignToInstallment(detail.id, r.id);
         if (result.ok) onSaved(`Rate ${r.number} von ${r.count} · ${r.label}`);
@@ -58,7 +60,7 @@ export function BookingInstallment({
               key={r.id}
               type="button"
               disabled={busy}
-              aria-pressed={r.id === rate?.id}
+              aria-pressed={r.id === pickedId}
               onClick={() => choose(r)}
               className={cx(rowClass, "text-left", focusRing)}
             >
@@ -68,7 +70,7 @@ export function BookingInstallment({
                   {formatEuro(r.amount)} · Rate {r.number} von {r.count}
                 </span>
               </span>
-              {r.id === rate?.id ? (
+              {r.id === pickedId ? (
                 <IconCheck className="h-5 w-5 shrink-0 text-accent [stroke-width:2.6]" />
               ) : (
                 <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />

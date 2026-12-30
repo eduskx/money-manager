@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 
 import {
   kindLabel,
@@ -91,6 +91,9 @@ export function BookingSheet({
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const busy = parentBusy || saving;
+  // The option just tapped carries the check while it saves, not the old one.
+  const [tapped, setTapped] = useOptimistic<string | null>(null);
+  const isPicked = (key: string, stored: boolean) => (tapped === null ? stored : tapped === key);
 
   const load = useCallback(async () => {
     const next = await loadBookingDetail(head.id);
@@ -119,6 +122,7 @@ export function BookingSheet({
       ? detail?.months.flatMap((m) => m.columns).find((c) => c.id === place.columnId)
       : undefined;
   const always = open ? learnOpen : (detail?.always ?? false);
+  const shownAlways = tapped === "always" || (tapped !== "not-always" && always);
 
   function go(next: Step) {
     setError(null);
@@ -131,9 +135,10 @@ export function BookingSheet({
     go("overview");
   }
 
-  /** Runs a change, then shows the booking as it is now. */
-  function save(run: () => Promise<string | null>) {
+  /** Runs a change, then shows the booking as it is now. `tapped` = the option to mark meanwhile. */
+  function save(run: () => Promise<string | null>, tapped: string | null = null) {
     startSaving(async () => {
+      setTapped(tapped);
       const failed = await run();
       if (failed) {
         setError(failed);
@@ -146,18 +151,18 @@ export function BookingSheet({
     });
   }
 
-  function put(choice: ManualChoice, to: YearMonth, learn: boolean) {
+  function put(choice: ManualChoice, to: YearMonth, learn: boolean, tapped: string) {
     save(async () => {
       const result = await assignTransaction({ transactionId: head.id, choice, month: to, learn });
       return result.ok ? null : (ASSIGN_FAILED[result.reason] ?? GONE);
-    });
+    }, tapped);
   }
 
   function choose(choice: ManualChoice) {
     if (!month) return;
     if (open) onPlace(choice, { month, learn: learnOpen, columns });
     // Ignoring one booking must not ignore the merchant from now on.
-    else put(choice, month, always && choice.kind !== "ignore");
+    else put(choice, month, always && choice.kind !== "ignore", choiceKey(choice));
   }
 
   function chooseMonth(to: YearMonth) {
@@ -172,7 +177,7 @@ export function BookingSheet({
     const target = detail.months.find((m) => sameMonth(m, to))?.columns ?? [];
     const there = place && placeInMonth(place, from, target);
     if (there) {
-      put(there, to, false);
+      put(there, to, false, monthKey(to));
     } else {
       // That month has no category of this name: pick one there.
       setPickedMonth(to);
@@ -183,8 +188,8 @@ export function BookingSheet({
   function toggleAlways() {
     if (open) return setLearnOpen((on) => !on);
     if (!detail?.place) return;
-    if (always) save(async () => ((await forgetBookingRule(head.id)) ? null : GONE));
-    else put(detail.place, detail.month, true);
+    if (always) save(async () => ((await forgetBookingRule(head.id)) ? null : GONE), "not-always");
+    else put(detail.place, detail.month, true, "always");
   }
 
   function finish(run: () => Promise<boolean>, message: string) {
@@ -255,7 +260,7 @@ export function BookingSheet({
             <OptionRow
               key={k}
               label={kindLabel(k, sections)}
-              selected={kind === k}
+              selected={isPicked(k, kind === k)}
               more={k === "EXPENSE"}
               busy={busy}
               onClick={() => (k === "EXPENSE" ? go("column") : choose({ kind: "section", section: k }))}
@@ -271,7 +276,7 @@ export function BookingSheet({
                   key={c.id}
                   icon={categoryIcon(c)}
                   label={c.name}
-                  selected={place?.kind === "column" && place.columnId === c.id}
+                  selected={isPicked(c.id, place?.kind === "column" && place.columnId === c.id)}
                   busy={busy}
                   onClick={() => choose({ kind: "column", columnId: c.id })}
                 />
@@ -295,7 +300,7 @@ export function BookingSheet({
             <OptionRow
               key={`${m.year}-${m.month}`}
               label={formatMonth(m.year, m.month)}
-              selected={sameMonth(m, month)}
+              selected={isPicked(monthKey(m), sameMonth(m, month))}
               busy={busy}
               onClick={() => chooseMonth(m)}
             />
@@ -377,7 +382,7 @@ export function BookingSheet({
               <button
                 type="button"
                 role="switch"
-                aria-checked={always}
+                aria-checked={shownAlways}
                 disabled={busy}
                 onClick={toggleAlways}
                 className={cx(rowClass, "text-left", focusRing)}
@@ -386,8 +391,8 @@ export function BookingSheet({
                   <span className="block text-body font-semibold">Immer so zuordnen</span>
                   <span className="block text-caption text-muted">Gilt für neue Umsätze von {merchant}</span>
                 </span>
-                <span className={cx("shrink-0 text-body font-bold", always ? "text-accent" : "text-muted")}>
-                  {always ? "Ja" : "Nein"}
+                <span className={cx("shrink-0 text-body font-bold", shownAlways ? "text-accent" : "text-muted")}>
+                  {shownAlways ? "Ja" : "Nein"}
                 </span>
               </button>
             )}
@@ -457,6 +462,11 @@ export function BookingSheet({
     </Sheet>
   );
 }
+
+const monthKey = (m: YearMonth) => `${m.year}-${m.month}`;
+
+const choiceKey = (choice: ManualChoice) =>
+  choice.kind === "column" ? choice.columnId : choice.kind === "section" ? choice.section : choice.kind;
 
 const STEP_TITLE: Record<Exclude<Step, "overview">, string> = {
   kind: "Art",

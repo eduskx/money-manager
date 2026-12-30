@@ -7,6 +7,7 @@ import {
   leaveHousehold,
   type HouseholdActionState,
 } from "@/lib/household-actions";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { cx, focusRing } from "@/components/ui";
 
 const dangerButton = cx(
@@ -38,29 +39,17 @@ export function HouseholdDangerZone({
       {canLeave && (
         <form action={leave}>
           <input type="hidden" name="householdId" value={householdId} />
-          <button
-            type="submit"
-            className={dangerButton}
-            onClick={(e) => {
-              if (!window.confirm(`„${householdName}“ wirklich verlassen? Du siehst die Daten danach nicht mehr, bis dich jemand neu einlädt.`)) e.preventDefault();
-            }}
-          >
+          <ConfirmSubmit message={`„${householdName}“ wirklich verlassen? Du siehst die Daten danach nicht mehr, bis dich jemand neu einlädt.`} className={dangerButton}>
             Haushalt verlassen
-          </button>
+          </ConfirmSubmit>
         </form>
       )}
       {canDelete && (
         <form action={remove}>
           <input type="hidden" name="householdId" value={householdId} />
-          <button
-            type="submit"
-            className={dangerButton}
-            onClick={(e) => {
-              if (!window.confirm(`„${householdName}“ wirklich löschen? Alle Monate, die Monatsgrundlage und alle Sparkonten gehen verloren, für alle Mitglieder.`)) e.preventDefault();
-            }}
-          >
+          <ConfirmSubmit message={`„${householdName}“ wirklich löschen? Alle Monate, die Monatsgrundlage und alle Sparkonten gehen verloren, für alle Mitglieder.`} className={dangerButton}>
             Haushalt löschen
-          </button>
+          </ConfirmSubmit>
         </form>
       )}
       {error && (

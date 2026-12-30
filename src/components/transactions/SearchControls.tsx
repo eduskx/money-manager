@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import type { MonthRef } from "@/lib/month-params";
 import { bookingsHref, MAX_QUERY_LENGTH, monthRangeLabel, type SearchFilters, type SearchType } from "@/lib/search-filters";
 import { IconChevronDown, IconSearch } from "@/components/icons";
 import { cx, focusRing } from "@/components/ui";
+import { usePendingNavigation } from "@/components/usePendingNavigation";
 
 import { MonthRangePicker } from "./MonthRangePicker";
 import { useSectionLabels } from "@/components/SectionLabelsProvider";
@@ -35,7 +36,7 @@ const idle = "border-line bg-surface text-ink hover:bg-sunken";
  * list and the back button keeps it.
  */
 export function SearchControls({
-  filters,
+  filters: loaded,
   categories,
   origin,
   focusField,
@@ -58,32 +59,32 @@ export function SearchControls({
     { value: "einnahme", label: sections.INCOME.one },
     { value: "ruecklage", label: sections.RUECKLAGE.one },
   ];
-  const [pending, startTransition] = useTransition();
-  const [text, setText] = useState(filters.q);
+  // The tapped filter shows at once, the list follows.
+  const { shown: filters, go: navigate, pendingProps } = usePendingNavigation(loaded);
+  const [text, setText] = useState(loaded.q);
   const [picking, setPicking] = useState(false);
-  const go = useCallback(
-    (next: SearchFilters) =>
-      startTransition(() => {
-        const href = bookingsHref(next);
-        const back = origin ? `${href.includes("?") ? "&" : "?"}aus=${encodeURIComponent(origin)}` : "";
-        router.replace(`${href}${back}`, { scroll: false });
-      }),
-    [router, origin],
-  );
+  const go = (next: SearchFilters) =>
+    navigate(next, () => {
+      const href = bookingsHref(next);
+      const back = origin ? `${href.includes("?") ? "&" : "?"}aus=${encodeURIComponent(origin)}` : "";
+      router.replace(`${href}${back}`, { scroll: false });
+    });
   const categoryLabel =
     filters.category &&
     (fixedCategories.find((c) => c.value === filters.category)?.label ??
       categories.find((c) => c.toLowerCase() === filters.category) ??
       filters.category);
 
+  const search = useEffectEvent((q: string) => {
+    if (q !== filters.q) go({ ...filters, q });
+  });
   useEffect(() => {
-    if (text.trim() === filters.q) return;
-    const timer = setTimeout(() => go({ ...filters, q: text.trim() }), DEBOUNCE_MS);
+    const timer = setTimeout(() => search(text.trim()), DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, filters, go]);
+  }, [text]);
 
   return (
-    <div role="search" aria-busy={pending}>
+    <div role="search" {...pendingProps}>
       <label
         className={cx(
           "flex min-h-13 items-center gap-2.5 rounded-field border border-line bg-surface px-3.5 text-ink",

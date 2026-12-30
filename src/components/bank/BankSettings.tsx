@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { disconnectBank, removeBankCredential } from "@/lib/bank/actions";
 import type { ConnectionView } from "@/lib/bank/view";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { IconChevronRight } from "@/components/icons";
 import { Card, cx, focusRing } from "@/components/ui";
 
@@ -69,16 +70,9 @@ export function BankSettings({
           </div>
           <form action={disconnectBank} className="mt-2 border-t border-line pt-2">
             <input type="hidden" name="connectionId" value={c.id} />
-            <button
-              type="submit"
-              className={dangerButton}
-              onClick={(e) => {
-                if (!window.confirm(`Verbindung zur ${c.bank} trennen? Bereits geholte Umsätze bleiben erhalten.`))
-                  e.preventDefault();
-              }}
-            >
+            <ConfirmSubmit message={`Verbindung zur ${c.bank} trennen? Bereits geholte Umsätze bleiben erhalten.`} className={dangerButton}>
               Verbindung trennen
-            </button>
+            </ConfirmSubmit>
           </form>
         </Card>
       ))}
@@ -101,16 +95,9 @@ export function BankSettings({
               <IconChevronRight className="h-4 w-4 text-faint" />
             </button>
             <form action={removeBankCredential} className="mt-2 border-t border-line pt-2">
-              <button
-                type="submit"
-                className={dangerButton}
-                onClick={(e) => {
-                  if (!window.confirm("App und alle Bankverbindungen entfernen? Bereits geholte Umsätze bleiben erhalten."))
-                    e.preventDefault();
-                }}
-              >
+              <ConfirmSubmit message={"App und alle Bankverbindungen entfernen? Bereits geholte Umsätze bleiben erhalten."} className={dangerButton}>
                 App und alle Verbindungen entfernen
-              </button>
+              </ConfirmSubmit>
             </form>
           </>
         ) : (

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 
 import { MonthPicker, MonthPickerLegend } from "@/components/MonthPicker";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
+import { usePendingNavigation } from "@/components/usePendingNavigation";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -29,8 +30,8 @@ const monthLong = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numer
  * lib/month.ts, which cannot be imported here because it loads Prisma.
  */
 export function MonthChip({
-  year,
-  month,
+  year: loadedYear,
+  month: loadedMonth,
   today,
   maxYear,
   maxMonth,
@@ -49,6 +50,9 @@ export function MonthChip({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  // The tapped month shows at once; stepping on works before it has loaded.
+  const { shown, go: navigate, pendingProps } = usePendingNavigation({ year: loadedYear, month: loadedMonth });
+  const { year, month } = shown;
   const [open, setOpen] = useState(false);
   // Remounts the picker on every opening, so it starts at the shown year.
   const [openCount, setOpenCount] = useState(0);
@@ -58,7 +62,9 @@ export function MonthChip({
   function go(y: number, m: number) {
     if (isBeyondMax(y, m)) return;
     setOpen(false);
-    router.push(`${pathname}?y=${y}&m=${m}${keepQuery ? `&${keepQuery}` : ""}`);
+    navigate({ year: y, month: m }, () =>
+      router.push(`${pathname}?y=${y}&m=${m}${keepQuery ? `&${keepQuery}` : ""}`),
+    );
   }
 
   function openSheet() {
@@ -74,7 +80,7 @@ export function MonthChip({
 
   return (
     <>
-      <div className="flex w-full items-center justify-between rounded-full bg-surface lg:w-auto">
+      <div {...pendingProps} className="flex w-full items-center justify-between rounded-full bg-surface lg:w-auto">
         <StepButton label="Vorheriger Monat" onClick={() => go(prev.y, prev.m)}>
           <IconChevronLeft className="h-5 w-5" />
         </StepButton>

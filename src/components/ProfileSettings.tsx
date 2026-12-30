@@ -7,6 +7,7 @@ import { PasskeysSheet } from "@/components/account/PasskeysSheet";
 import { PasswordSheet } from "@/components/account/PasswordSheet";
 import { RecoveryCodesSheet } from "@/components/account/RecoveryCodesSheet";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { SubmitButton } from "@/components/SubmitButton";
 import {
   IconChevronRight,
   IconLock,
@@ -119,9 +120,7 @@ export function ProfileSettings({
       )}
 
       <form action={logout} className="mt-6">
-        <Button type="submit" variant="outline" block>
-          Abmelden
-        </Button>
+        <SubmitButton className={buttonClasses({ variant: "outline", block: true })}>Abmelden</SubmitButton>
       </form>
       {security && (
         <Button

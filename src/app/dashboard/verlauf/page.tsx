@@ -105,7 +105,7 @@ export default async function VerlaufPage({
         </Card>
       ) : (
         <>
-          <Card padding="lg" className="mt-4 rounded-[28px]">
+          <Card padding="lg" className="pending-scope mt-4 rounded-[28px]">
             <div className="flex items-center justify-between gap-3">
               <p className="min-w-0 text-caption font-semibold tracking-[0.08em] text-muted uppercase">
                 Ausgaben {periodName}

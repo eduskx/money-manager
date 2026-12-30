@@ -7,7 +7,7 @@
 // erkennen" for entries that may learn the sender. Logic: entry-manual-link.ts.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useOptimistic, useState, useTransition } from "react";
 
 import { IconCheck, IconSearch } from "@/components/icons";
 import { formatDay, formatMonthName, formatSigned } from "@/components/transactions/labels";
@@ -74,7 +74,10 @@ export function EntryLinkSection({
     router.refresh();
   };
   const mayLearn = entry.section === "INCOME" || entry.dueDay !== null || recurring;
-  const linked = data?.linked ?? [];
+  // Both show at once: the switch, and a released booking leaving the list.
+  const [learned, setLearned] = useOptimistic(entry.matchKey !== null);
+  const [releasedId, setReleasedId] = useOptimistic<string | null>(null);
+  const linked = (data?.linked ?? []).filter((b) => b.id !== releasedId);
 
   function link(ids: string[]) {
     startTransition(async () => {
@@ -120,7 +123,9 @@ export function EntryLinkSection({
                 disabled={pending}
                 onClick={() =>
                   startTransition(async () => {
+                    setReleasedId(b.id);
                     await unlinkEntryBooking(entry.id, b.id);
+                    setData((d) => d && { ...d, linked: d.linked.filter((x) => x.id !== b.id) });
                     reload();
                   })
                 }
@@ -141,17 +146,18 @@ export function EntryLinkSection({
               Künftig automatisch erkennen
             </div>
             <div className="text-caption text-muted break-words">
-              {entry.matchKey
-                ? `Erkannt an ${entry.matchName ?? linked[0]?.title ?? entry.matchKey.toUpperCase()}`
+              {learned
+                ? `Erkannt an ${entry.matchName ?? linked[0]?.title ?? entry.matchKey?.toUpperCase()}`
                 : "Neue Umsätze von dort landen direkt hier"}
             </div>
           </div>
           <Switch
             aria-labelledby={`${headingId}-learn`}
-            checked={entry.matchKey !== null}
+            checked={learned}
             disabled={pending}
             onChange={(on) =>
               startTransition(async () => {
+                setLearned(on);
                 await setEntryAutoRecognition(entry.id, on);
                 reload();
               })

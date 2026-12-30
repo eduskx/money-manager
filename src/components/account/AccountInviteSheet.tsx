@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { SubmitButton } from "@/components/SubmitButton";
 import { InviteLink } from "@/components/InviteLink";
 import { Button, cx, focusRing, Sheet } from "@/components/ui";
 import { createAccountInvite, revokeAccountInvite } from "@/lib/account-invite-actions";
@@ -36,15 +37,14 @@ export function AccountInviteSheet({
                 </span>
                 <form action={revokeAccountInvite}>
                   <input type="hidden" name="inviteId" value={invite.id} />
-                  <button
-                    type="submit"
+                  <SubmitButton
                     className={cx(
                       "min-h-11 rounded-full px-3 text-callout font-semibold text-red-700 hover:bg-sunken dark:text-red-400",
                       focusRing,
                     )}
                   >
                     Zurückziehen
-                  </button>
+                  </SubmitButton>
                 </form>
               </li>
             ))}

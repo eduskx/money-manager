@@ -5,12 +5,13 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
 } from "react";
 import { deleteEntry, updateEntry } from "@/lib/actions";
-import { parseAmount } from "@/lib/calc";
+import { parseAmount, readAmountInput } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconCheck, IconTrash } from "@/components/icons";
 
@@ -50,8 +51,12 @@ export function EntryRow({
   const bigRef = useRef<HTMLInputElement>(null); // das aufgeklappte, breite Feld
   const savedLabel = useRef(label);
 
-  const resultText = formatAmountInput(amount); // Zelle im Ruhezustand
-  const currentExpr = formula ?? resultText; // Startwert der Formelzeile
+  // What was typed (or deleted) shows at once, the server confirms later.
+  const [shown, setShown] = useOptimistic({ amount, formula });
+  const [deleted, setDeleted] = useOptimistic(false);
+
+  const resultText = formatAmountInput(shown.amount); // Zelle im Ruhezustand
+  const currentExpr = shown.formula ?? resultText; // Startwert der Formelzeile
   const liveValue = editing ? parseAmount(draft) : null; // Live-Ergebnis
 
   function submitRow(amountRaw: string) {
@@ -59,7 +64,11 @@ export function EntryRow({
     fd.set("id", id);
     fd.set("label", labelRef.current?.value.trim() ?? label);
     fd.set("amount", amountRaw);
-    startTransition(() => updateEntry(fd));
+    const next = readAmountInput(amountRaw);
+    startTransition(async () => {
+      setShown({ amount: next.amount ?? 0, formula: next.formula });
+      await updateEntry(fd);
+    });
   }
 
   // --- Bezeichnung ---
@@ -160,7 +169,7 @@ export function EntryRow({
           onClick={openEditor}
           inputMode="none"
           aria-label="Betrag in Euro – zum Bearbeiten anklicken"
-          title={formula ? `Formel: ${formula}` : undefined}
+          title={shown.formula ? `Formel: ${shown.formula}` : undefined}
           className="w-20 shrink-0 cursor-pointer rounded-field bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
         />
 
@@ -177,7 +186,13 @@ export function EntryRow({
             <IconCheck className="h-4 w-4" />
           </button>
         ) : (
-          <form action={deleteEntry} className="shrink-0">
+          <form
+            action={async (fd) => {
+              setDeleted(true);
+              await deleteEntry(fd);
+            }}
+            className="shrink-0"
+          >
             <input type="hidden" name="id" value={id} />
             <button
               type="submit"
@@ -233,6 +248,7 @@ export function EntryRow({
     </div>
   );
 
+  if (deleted) return null;
   if (!leading) return row;
   return (
     <div className="flex min-w-0 items-start">
