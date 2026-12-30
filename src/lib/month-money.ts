@@ -4,7 +4,7 @@
 import { cache } from "react";
 
 import { loadBalanceBasis, type BalanceBasis } from "@/lib/balance-left-db";
-import { balanceLeft, moneyLeft, type BalanceLeft, type MoneyLeft } from "@/lib/forecast";
+import { balanceLeft, moneyLeft, openOfColumn, type BalanceLeft, type MoneyLeft } from "@/lib/forecast";
 import { columnPlan, loadMonthView, totalsOfView, type ColumnView, type MonthView } from "@/lib/month";
 import { prisma } from "@/lib/prisma";
 import { hasTransactions, loadMonthActuals, type MonthActuals } from "@/lib/transactions";
@@ -49,9 +49,19 @@ export type MonthLeft = {
   account: BalanceLeft | null;
   /** "Wirklich übrig": from the account, else carry + income − spending. */
   free: number;
+  /** Richtwerte with money still set aside: unspent, it carries over too. */
+  unspent: { id: string; name: string; amount: number }[];
+  /** What the running month passes on: `free` plus everything `unspent`. */
+  passesOn: number;
 };
 
-/** What is left of a month with bookings, given the carry into it. */
+/**
+ * What is left of a month with bookings, given the carry into it.
+ *
+ * The next month gets more than `free` (Edu, 2026-12-30): money a Richtwert
+ * still reserves stays on the account unless it is spent. Open entries with
+ * fixed amounts and Rücklagen do go out, so they never carry over.
+ */
 export function leftOfMonth({ view, actuals, basis, weekPlans }: MonthMoney, carry: number): MonthLeft {
   const columns = view.columns.map((c) => ({
     ...c,
@@ -62,5 +72,11 @@ export function leftOfMonth({ view, actuals, basis, weekPlans }: MonthMoney, car
   const reserves = { planRuecklagen: totalsOfView(view).ruecklagen, actualRuecklagen: actuals.ruecklagen };
   const left = moneyLeft({ carry, incomeEntries: view.income, actualIncome: actuals.income, columns, ...reserves });
   const account = basis ? balanceLeft({ balance: basis.balance, held: basis.held, columns, ...reserves }) : null;
-  return { columns, left, account, free: account ? account.free : left.free };
+  const free = account ? account.free : left.free;
+  const unspent = columns
+    .filter((c) => c.budgetLimit !== null)
+    .map((c) => ({ id: c.id, name: c.name, amount: openOfColumn(c) }))
+    .filter((c) => c.amount > 0);
+  const passesOn = Math.round(unspent.reduce((sum, c) => sum + c.amount, free) * 100) / 100;
+  return { columns, left, account, free, unspent, passesOn };
 }

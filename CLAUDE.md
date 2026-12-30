@@ -222,13 +222,18 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `loadMonthActuals`); its own `restbetrag` stays the plan. Future and
   plan-only months pass on their plan rest. `carryIsActual` marks a carry
   that came from actuals.
-- **The running month carries the hero's number** (Edu's pick, 2026-12-26,
-  replaced its plan rest): with bookings it passes on „Wirklich übrig"
-  (`carryIsToday`). The plan rest ignored bookings without an entry, so a
-  salary that is only a booking made the carry −1.932 € next to 612 € left.
-  `leftOfMonth` (`month-money.ts`) is the ONE calculation for the hero and
-  for `loadMonthChain` (`month-chain.ts`); never compute either elsewhere.
-  Pages that only need the existing months use `loadMonthKeys`.
+- **The running month carries the hero's number plus unspent Richtwerte**
+  (Edu, 2026-12-30, replaced "exactly the hero's number" of 2026-12-26): with
+  bookings it passes on „Wirklich übrig" + what Richtwerte still reserve
+  (`carryIsToday`, `MonthLeft.passesOn`), because reserved money nobody spends
+  stays on the account. Open fixed costs and Rücklagen do go out and never
+  count. The „Geht in den ‹Monat›" card shows the sum (`CarryParts`, pick A),
+  hidden while a carry set by hand replaces it. `leftOfMonth`
+  (`month-money.ts`) is the ONE calculation for the hero and for
+  `loadMonthChain` (`month-chain.ts`); never compute either elsewhere. From the
+  1st on the closed month counts from its bookings, so a gap between balance
+  and bookings shows up in the carry then. Pages that only need the existing
+  months use `loadMonthKeys`.
 - **Carry set by hand** (Edu's pick B, 2026-12-21, quick fix for past
   months whose bookings don't add up): `Month.carryOverride` on the
   RECEIVING month replaces the computed carry in `computeChain` (only where
