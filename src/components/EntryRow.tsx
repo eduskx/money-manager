@@ -153,7 +153,7 @@ export function EntryRow({
           onKeyDown={labelKey}
           aria-label="Bezeichnung"
           title={label}
-          className="min-w-0 flex-1 rounded-field bg-transparent px-2 py-2 text-sm text-ink outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
+          className="min-w-0 flex-1 rounded-field bg-transparent px-2 py-2 text-base text-ink outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
         />
         {/* Die Zelle: zeigt das Ergebnis, ist selbst nicht tippbar (readOnly) –
             getippt wird in der Formelzeile darunter. */}
@@ -172,7 +172,7 @@ export function EntryRow({
           inputMode="none"
           aria-label="Betrag in Euro – zum Bearbeiten anklicken"
           title={shown.formula ? `Formel: ${shown.formula}` : undefined}
-          className="w-20 shrink-0 cursor-pointer rounded-field bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
+          className="w-24 shrink-0 cursor-pointer rounded-field bg-transparent px-2 py-2 text-right text-base text-ink tabular-nums outline-none transition hover:bg-ink/5 focus:bg-sunken focus:ring-2 focus:ring-accent"
         />
 
         {rowFocused ? (
@@ -237,7 +237,7 @@ export function EntryRow({
             inputMode="text"
             aria-label="Betrag oder Rechnung eingeben"
             placeholder="z. B. =5,70+10,20"
-            className="w-full rounded border border-line bg-transparent px-2 py-1.5 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
+            className="w-full rounded border border-line bg-transparent px-2 py-1.5 text-base text-ink outline-none placeholder:text-faint focus:border-accent"
           />
           <div className="mt-1 flex items-center justify-between px-1 text-xs">
             <span className="text-muted">Ergebnis</span>

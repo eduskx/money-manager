@@ -39,7 +39,7 @@ export function AddEntry({
   }, [expanded, labelRef]);
 
   const field =
-    "min-w-0 rounded-field border border-transparent bg-sunken px-3 py-2.5 text-body text-ink outline-none transition-colors duration-(--motion-fast) placeholder:text-faint focus:border-accent focus:bg-surface";
+    "min-w-0 rounded-field border border-transparent bg-sunken px-3 py-2.5 text-base text-ink outline-none transition-colors duration-(--motion-fast) placeholder:text-faint focus:border-accent focus:bg-surface";
 
   if (!expanded) {
     return (

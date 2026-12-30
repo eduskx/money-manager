@@ -22,7 +22,7 @@ const TYPES: { value: SearchType; label: string }[] = [
 const DEBOUNCE_MS = 300;
 
 const pill = cx(
-  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-callout font-semibold",
+  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-base font-semibold",
   "transition-colors duration-(--motion-fast) ease-standard",
   focusRing,
 );

@@ -39,7 +39,7 @@ export function MemberRoleSelect({
         aria-label={`Rolle von ${memberName}`}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
         className={cx(
-          "min-h-11 rounded-full border border-line bg-surface px-3 text-callout font-semibold text-ink",
+          "min-h-11 rounded-full border border-line bg-surface px-3 text-base font-semibold text-ink",
           focusRing,
         )}
       >
