@@ -1003,6 +1003,16 @@ so CSV import and bank sync both get it.
   (4) submit buttons in `<form action>` are `SubmitButton`/`ConfirmSubmit`
   (locked, spinner). Test with delayed requests, locally the server answers too
   fast to notice a missing one.
+- **No connection, errors, unknown pages** (2026-12-30): `experimental.useOffline`
+  (Next) holds navigations and server actions back while the network is down and
+  sends them once it returns, so call sites need no offline handling;
+  `OfflineNotice` (root layout, a popover to stay above open sheets) says so.
+  Limits: a cold start without network still shows the browser's own page (no
+  offline cache), and an action whose ANSWER got lost is sent again, so an
+  action that creates something can in rare cases create it twice. Own `fetch()`
+  calls are not covered. Any other failure lands in `error.tsx` (`dashboard/`
+  keeps the tab bar; `global-error.tsx` = root layout), unknown pages in
+  `not-found.tsx`; all share `MessageScreen`.
 - **Category order (S6):** hold a category tile in Budget, it lifts, drag it,
   let go (`SortableColumnGrid`, pointer events, no library; a non-passive
   `touchmove` listener stops scrolling while lifted). Keyboard: Alt + arrow
