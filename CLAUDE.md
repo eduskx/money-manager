@@ -1008,6 +1008,9 @@ so CSV import and bank sync both get it.
   (4) submit buttons in `<form action>` are `SubmitButton`/`ConfirmSubmit`
   (locked, spinner). Test with delayed requests, locally the server answers too
   fast to notice a missing one.
+- **Input text is at least 16 px** (`text-base`, also `select` and read-only
+  fields, 2026-12-30): below that iOS Safari zooms into the page on focus and
+  stays zoomed. Never lock the zoom in the viewport instead (WCAG 1.4.4).
 - **Undo after deleting** (2026-12-30, `entry-undo.ts`, `UndoDelete`): budget
   entries and savings movements go without a question, a toast „… gelöscht ·
   Rückgängig" (8 s) brings them back with id, bookings, rule/automatic reason

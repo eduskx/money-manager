@@ -183,7 +183,7 @@ function InstallmentEntryRow({
           anchor={`rate-${e.id}`}
           label={`${e.label}, ${formatEuro(e.amount)}. Rate anzeigen`}
           onOpen={() => setOpen(true)}
-          className={cx("flex min-h-11 min-w-0 items-center gap-2 rounded-field px-2 text-sm hover:bg-ink/5", focusRing)}
+          className={cx("flex min-h-11 min-w-0 items-center gap-2 rounded-field px-2 text-base hover:bg-ink/5", focusRing)}
         >
           <span className="min-w-0 flex-1 truncate">{e.label}</span>
           <span className="shrink-0 tabular-nums">{formatAmountInput(e.amount)}</span>

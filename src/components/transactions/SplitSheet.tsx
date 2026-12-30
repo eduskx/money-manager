@@ -162,7 +162,7 @@ function SplitForm({
                 disabled={busy}
                 onChange={(e) => update(i, { key: e.target.value })}
                 className={cx(
-                  "min-h-12 min-w-0 flex-1 rounded-field border border-line bg-sunken px-3 text-body font-semibold text-ink",
+                  "min-h-12 min-w-0 flex-1 rounded-field border border-line bg-sunken px-3 text-base font-semibold text-ink",
                   focusRing,
                 )}
               >
@@ -193,7 +193,7 @@ function SplitForm({
                   disabled={busy}
                   onChange={(e) => update(i, { text: e.target.value })}
                   className={cx(
-                    "min-h-12 w-30 shrink-0 rounded-field border border-line bg-sunken px-3 text-right text-body font-semibold text-ink tabular-nums",
+                    "min-h-12 w-30 shrink-0 rounded-field border border-line bg-sunken px-3 text-right text-base font-semibold text-ink tabular-nums",
                     "placeholder:text-faint outline-none focus:border-accent focus:ring-2 focus:ring-accent/25",
                   )}
                 />

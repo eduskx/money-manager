@@ -45,7 +45,7 @@ export function SavingsTargetField({ accountId, target }: { accountId: string; t
             if (e.key === "Escape") setValue(stored);
           }}
           className={cx(
-            "h-11 w-36 rounded-field border-[1.5px] border-accent bg-surface pr-7 pl-3 text-right text-body font-bold text-ink tabular-nums",
+            "h-11 w-36 rounded-field border-[1.5px] border-accent bg-surface pr-7 pl-3 text-right text-base font-bold text-ink tabular-nums",
             "outline-none placeholder:font-medium placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/30",
           )}
         />

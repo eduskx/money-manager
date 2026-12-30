@@ -34,7 +34,7 @@ export function InviteLink({
         readOnly
         value={link}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-1.5 min-h-12 w-full rounded-field border border-line bg-sunken px-3.5 text-callout text-ink"
+        className="mt-1.5 min-h-12 w-full rounded-field border border-line bg-sunken px-3.5 text-base text-ink"
       />
       <div className="mt-3 flex gap-2">
         {canShare && (

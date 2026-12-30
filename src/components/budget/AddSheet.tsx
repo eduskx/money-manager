@@ -187,7 +187,7 @@ function BookingPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Suchen: Name oder Betrag"
-          className="min-w-0 flex-1 bg-transparent py-3 text-body text-ink outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-ink outline-none placeholder:text-faint"
         />
       </div>
 
