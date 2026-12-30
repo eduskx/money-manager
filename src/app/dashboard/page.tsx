@@ -152,6 +152,7 @@ export default async function MonthPage({
         select: { id: true, year: true, month: true },
       })
     : null;
+  const passedOn = money && comp && nextKey?.[1].carryIsToday ? leftOfMonth(money, comp.carry) : null;
   const carryOut: CarryOut | null =
     nextKey && nextMonth
       ? {
@@ -161,6 +162,16 @@ export default async function MonthPage({
           ),
           amount: nextKey[1].carry,
           computed: nextKey[1].carryComputed,
+          parts:
+            passedOn && passedOn.unspent.length > 0
+              ? {
+                  free: passedOn.free,
+                  unspent: passedOn.columns.flatMap((c) => {
+                    const rest = passedOn.unspent.find((u) => u.id === c.id);
+                    return rest ? [{ ...rest, icon: categoryIcon(c) }] : [];
+                  }),
+                }
+              : null,
         }
       : null;
 

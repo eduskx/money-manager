@@ -17,6 +17,15 @@ export type CarryOut = {
   amount: number;
   /** The computed carry when `amount` was set by hand, else null. */
   computed: number | null;
+  /** Running month with money still reserved: what the computed carry adds up to. */
+  parts: CarryParts | null;
+};
+
+export type CarryParts = {
+  /** The hero's "Wirklich übrig". */
+  free: number;
+  /** Richtwerte with money still set aside. */
+  unspent: { id: string; icon: string; name: string; amount: number }[];
 };
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatEuro(Math.abs(n))}`;
@@ -26,12 +35,14 @@ const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatEuro(M
  * tiles (S2 card, P3 Edu's pick A, 2026-12-21): what really carries into the
  * next month and an "Anpassen" pill. A tap opens a sheet to set it by hand, a
  * quick fix for months whose bookings don't add up; the difference stays
- * visible as a correction.
+ * visible as a correction. While a Richtwert still reserves money, the card
+ * shows why more carries over than the hero says is left (Edu's pick A,
+ * 2026-12-30); a carry set by hand replaces that sum, so it is hidden then.
  */
 export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
-  const { amount, computed, nextName } = carryOut;
+  const { amount, computed, nextName, parts } = carryOut;
   // Only a value set by hand needs a note; the card itself says it can be changed.
   const note = computed === null ? null : `Von dir angepasst: ${signed(amount - computed)}`;
 
@@ -43,23 +54,33 @@ export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
         type="button"
         onClick={() => setOpen(true)}
         className={cx(
-          "flex min-h-16 w-full items-center gap-3 rounded-tile bg-accent/12 px-4 py-3 text-left",
+          "min-h-16 w-full rounded-tile bg-accent/12 px-4 py-3 text-left",
           "transition-colors duration-(--motion-fast) ease-standard hover:bg-accent/18",
           focusRing,
         )}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block text-caption font-bold text-accent">
-            Geht in den {nextName}
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-caption font-bold text-accent">
+              Geht in den {nextName}
+            </span>
+            <span className="block text-headline font-extrabold tabular-nums">
+              {formatEuro(amount)}
+            </span>
+            {note && <span className="block truncate text-caption text-muted">{note}</span>}
           </span>
-          <span className="block text-headline font-extrabold tabular-nums">
-            {formatEuro(amount)}
+          <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-surface px-3.5 text-callout font-bold text-accent">
+            Anpassen
           </span>
-          {note && <span className="block truncate text-caption text-muted">{note}</span>}
         </span>
-        <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-surface px-3.5 text-callout font-bold text-accent">
-          Anpassen
-        </span>
+        {parts && computed === null && (
+          <span className="mt-3 block border-t border-ink/10 pt-2">
+            <CarrySum parts={parts} />
+            <span className="mt-1 block text-caption text-muted">
+              Was du davon noch ausgibst, geht nicht mit.
+            </span>
+          </span>
+        )}
       </button>
       {open && (
         <CarryOutSheet
@@ -73,6 +94,35 @@ export function CarryOutRow({ carryOut }: { carryOut: CarryOut }) {
   );
 }
 
+/** "Wirklich übrig" plus one line per Richtwert. Spans: it also sits inside a button. */
+function CarrySum({ parts }: { parts: CarryParts }) {
+  return (
+    <>
+      <SumLine label="Wirklich übrig" value={formatEuro(parts.free)} />
+      {parts.unspent.map((u) => (
+        <SumLine
+          key={u.id}
+          icon={u.icon}
+          label={`${u.name}, noch reserviert`}
+          value={`+ ${formatEuro(u.amount)}`}
+        />
+      ))}
+    </>
+  );
+}
+
+function SumLine({ icon, label, value }: { icon?: string; label: string; value: string }) {
+  return (
+    <span className="flex justify-between gap-3 py-1 text-callout">
+      <span className="min-w-0 break-words">
+        {icon && <span aria-hidden>{icon} </span>}
+        {label}
+      </span>
+      <span className="shrink-0 font-semibold tabular-nums">{value}</span>
+    </span>
+  );
+}
+
 function CarryOutSheet({
   carryOut,
   onClose,
@@ -82,7 +132,7 @@ function CarryOutSheet({
   onClose: () => void;
   onSaved: (text: string) => void;
 }) {
-  const { nextMonthId, nextName, amount, computed } = carryOut;
+  const { nextMonthId, nextName, amount, computed, parts } = carryOut;
   const calculated = computed ?? amount;
   const [input, setInput] = useState(() => formatAmountInput(amount));
   const [pending, startTransition] = useTransition();
@@ -111,7 +161,12 @@ function CarryOutSheet({
         value={input}
         onChange={(e) => setInput(e.target.value)}
       />
-      <dl className="mt-3 text-callout tabular-nums">
+      {parts && (
+        <div className="mt-4 border-b border-line pb-2">
+          <CarrySum parts={parts} />
+        </div>
+      )}
+      <dl className={cx("text-callout tabular-nums", parts ? "mt-1" : "mt-3")}>
         <div className="flex justify-between py-1.5">
           <dt className="text-muted">Laut App berechnet</dt>
           <dd className="font-semibold">{formatEuro(calculated)}</dd>
