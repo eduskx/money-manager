@@ -1185,7 +1185,7 @@ kein `bg-gray-50`, kein `emerald`.
   **`AppHeader`** (Haushalts-Titel + optionales Werkzeug wie `MonthChip` +
   Profil-Avatar) für Tabs, **`SubPageHeader`** (Zurück-Link + Titel) für
   Unterseiten. Hell/Dunkel und Farbwelt sitzen im Profil. Skeletons:
-  `loading.tsx` je Route mit `StartSkeleton`/`PageSkeleton`. Revalidieren
+  `loading.tsx` je Route mit `MonthSkeleton`/`PageSkeleton`. Revalidieren
   nach Budget-Änderungen über `revalidatePath("/dashboard", "layout")`.
 - **CSV import only in Einstellungen > Bank** (review 2026-12-21): Umsätze,
   its empty state and the guided setup do not offer it (the first setup step is
