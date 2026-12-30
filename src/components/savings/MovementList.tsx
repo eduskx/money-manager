@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { formatEuro } from "@/lib/format";
 import { movementCaption, type Movement, type MovementDirection, type MovementGroup } from "@/lib/savings-movements";
 import { IconMinus, IconPlus } from "@/components/icons";
+import { UndoDelete } from "@/components/UndoDelete";
 import { Button, cx, focusRing } from "@/components/ui";
 
 import { MovementSheet } from "./MovementSheet";
@@ -47,17 +48,19 @@ export function MovementEditor({
   return (
     <EditorContext.Provider value={open}>
       {children}
-      {editing && (
-        <MovementSheet
-          key={editing.key}
-          open
-          onClose={() => setEditing(null)}
-          accountId={accountId}
-          movement={editing.movement}
-          direction={editing.direction}
-          today={today}
-        />
-      )}
+      <UndoDelete>
+        {editing && (
+          <MovementSheet
+            key={editing.key}
+            open
+            onClose={() => setEditing(null)}
+            accountId={accountId}
+            movement={editing.movement}
+            direction={editing.direction}
+            today={today}
+          />
+        )}
+      </UndoDelete>
     </EditorContext.Provider>
   );
 }

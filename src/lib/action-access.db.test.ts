@@ -61,6 +61,7 @@ import {
   setEntryAutoRecognition,
   unlinkEntryBooking,
 } from "@/lib/entry-link-actions";
+import { undoDelete } from "@/lib/entry-undo-actions";
 import { loadColumnInsights } from "@/lib/estimate-actions";
 import { closeAutofillNote } from "@/lib/month-autofill-actions";
 import { createPlanFromBooking } from "@/lib/plan-from-booking-actions";
@@ -193,6 +194,32 @@ const WRITES: [name: string, run: (i: Ids) => Promise<unknown>][] = [
   ["closeAutofillNote", (i) => closeAutofillNote(form({ monthId: i.monthId }))],
   ["reorderColumns", (i) => reorderColumns({ monthId: i.monthId, ids: [i.secondId, i.columnId] })],
   ["deleteTagesgeldEntry", (i) => deleteTagesgeldEntry(form({ id: i.depositId }))],
+  [
+    "undoDelete (entry)",
+    (i) =>
+      undoDelete({
+        kind: "entry",
+        entry: {
+          id: "forged-entry", section: "EXPENSE", label: "X", amount: "1.00", formula: null, position: 0,
+          createdAt: new Date(), monthId: i.monthId, columnId: i.columnId, dueDay: null, repeatMonths: null,
+          dueMonth: null, installmentCount: null, installmentFromYear: null, installmentFromMonth: null,
+          installmentId: null, markedPaid: false, matchKey: null, savingsAccountId: null,
+        },
+        bookings: [{ id: i.placedId, ruleId: null, autoReason: null, entryManual: true }],
+        depositId: i.depositId,
+      }),
+  ],
+  [
+    "undoDelete (movement)",
+    (i) =>
+      undoDelete({
+        kind: "movement",
+        movement: {
+          id: "forged-movement", label: "X", amount: "1.00", formula: null, year: 2026, date: null, position: 0,
+          createdAt: new Date(), sourceEntryId: null, fromBank: false, blockId: i.customId,
+        },
+      }),
+  ],
   ["renameTagesgeldBlock", (i) => renameTagesgeldBlock(form({ id: i.customId, name: "X" }))],
   ["deleteCustomBlock", (i) => deleteCustomBlock(form({ id: i.customId }))],
   ["addSavingsMovement", (i) => addSavingsMovement(form({ accountId: i.accountId, ...movement }))],

@@ -7,6 +7,7 @@ import { addSavingsMovement, updateSavingsMovement } from "@/lib/savings-actions
 import { formatAmountInput } from "@/lib/format";
 import type { Movement, MovementDirection } from "@/lib/savings-movements";
 import { IconTrash } from "@/components/icons";
+import { useOfferUndo } from "@/components/UndoDelete";
 import { AmountField, Button, SegmentedControl, Sheet, TextField } from "@/components/ui";
 
 const DIRECTIONS = [
@@ -37,6 +38,7 @@ export function MovementSheet({
   today: string;
 }) {
   const [pending, startTransition] = useTransition();
+  const offerUndo = useOfferUndo();
   const [direction, setDirection] = useState<MovementDirection>(
     movement ? (movement.amount < 0 ? "out" : "in") : initialDirection,
   );
@@ -65,8 +67,9 @@ export function MovementSheet({
     const fd = new FormData();
     fd.set("id", movement.id);
     startTransition(async () => {
-      await deleteTagesgeldEntry(fd);
+      const deleted = await deleteTagesgeldEntry(fd);
       onClose();
+      offerUndo(movement.label, deleted);
     });
   }
 

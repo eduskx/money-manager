@@ -1003,6 +1003,13 @@ so CSV import and bank sync both get it.
   (4) submit buttons in `<form action>` are `SubmitButton`/`ConfirmSubmit`
   (locked, spinner). Test with delayed requests, locally the server answers too
   fast to notice a missing one.
+- **Undo after deleting** (2026-12-30, `entry-undo.ts`, `UndoDelete`): budget
+  entries and savings movements go without a question, a toast „… gelöscht ·
+  Rückgängig" (8 s) brings them back with id, bookings, rule/automatic reason
+  and deposit. The delete action returns a snapshot; it comes back from the
+  browser, so `restoreDeleted` checks every id in it. A new column on `Entry`
+  must be added to `DeletedEntrySchema`, or undo loses it. A modal sheet makes
+  a toast outside it unreachable: put `UndoToast` inside the sheet.
 - **No connection, errors, unknown pages** (2026-12-30): `experimental.useOffline`
   (Next) holds navigations and server actions back while the network is down and
   sends them once it returns, so call sites need no offline handling;

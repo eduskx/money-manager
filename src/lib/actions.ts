@@ -50,6 +50,7 @@ import { hasRole } from "@/lib/household-roles";
 import { isPalette } from "@/lib/palette";
 import { createInvitedUser, findOpenAccountInvite } from "@/lib/account-invites";
 import { keepLinkedBookings } from "@/lib/entry-delete";
+import { snapshotEntry, type DeletedEntry, type DeletedMovement } from "@/lib/entry-undo";
 import { isFreeAmountPeriod } from "@/lib/free-amount";
 import { inviteTokenFromPath, safeNextPath } from "@/lib/invite-path";
 import {
@@ -687,24 +688,28 @@ export async function setEntryRecurrence(formData: FormData) {
   revalidateBudget();
 }
 
-export async function deleteEntry(formData: FormData) {
+/** Returns what "Rückgängig" needs (entry-undo.ts), null if nothing was deleted. */
+export async function deleteEntry(formData: FormData): Promise<DeletedEntry | null> {
   const userId = await requireUserId();
 
   const id = String(formData.get("id") ?? "");
-  if (!id) return;
+  if (!id) return null;
 
   const entry = await prisma.entry.findFirst({
     where: { id, month: { household: memberOf(userId, "EDITOR") } },
     select: { id: true, month: { select: { householdId: true } } },
   });
-  if (!entry) return;
+  if (!entry) return null;
 
-  await prisma.$transaction(async (tx) => {
+  const deleted = await prisma.$transaction(async (tx) => {
+    const snapshot = await snapshotEntry(tx, entry.id);
     await keepLinkedBookings(tx, entry.month.householdId, [entry.id]);
     await tx.entry.delete({ where: { id: entry.id } });
+    return snapshot;
   });
 
   revalidateBudget();
+  return deleted;
 }
 
 // ---------------------------------------------------------------------------
@@ -899,17 +904,20 @@ export async function updateTagesgeldEntry(formData: FormData) {
   revalidateTagesgeld();
 }
 
-export async function deleteTagesgeldEntry(formData: FormData) {
+/** Returns what "Rückgängig" needs (entry-undo.ts), null if nothing was deleted. */
+export async function deleteTagesgeldEntry(formData: FormData): Promise<DeletedMovement | null> {
   const userId = await requireUserId();
 
   const id = String(formData.get("id") ?? "");
-  if (!id) return;
+  if (!id) return null;
 
-  await prisma.tagesgeldEntry.deleteMany({
-    where: { id, block: { account: { household: memberOf(userId, "EDITOR") } } },
-  });
+  const where = { id, block: { account: { household: memberOf(userId, "EDITOR") } } };
+  const movement = await prisma.tagesgeldEntry.findFirst({ where });
+  if (!movement) return null;
+  await prisma.tagesgeldEntry.deleteMany({ where });
 
   revalidateTagesgeld();
+  return { kind: "movement", movement: { ...movement, amount: movement.amount.toFixed(2) } };
 }
 
 // Nur eigene CUSTOM-Blöcke umbenennen (Standardblöcke behalten ihren Namen).

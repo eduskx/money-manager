@@ -18,6 +18,7 @@ import { AddEntry } from "@/components/AddEntry";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { EditableHead } from "@/components/EditableHead";
 import { IconTrash } from "@/components/icons";
+import { UndoDelete, UndoToast } from "@/components/UndoDelete";
 import { ProgressBar, SegmentedControl, Sheet } from "@/components/ui";
 
 import { CategoryBookings, type ColumnOption } from "./CategoryBookings";
@@ -158,6 +159,7 @@ export function ColumnSheet({
   }
 
   return (
+    <UndoDelete sheetOpen={open}>
       <Sheet
         open={open}
         onClose={onClose}
@@ -288,6 +290,8 @@ export function ColumnSheet({
           </ConfirmSubmit>
         </form>
         )}
+        <UndoToast />
       </Sheet>
+    </UndoDelete>
   );
 }

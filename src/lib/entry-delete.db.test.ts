@@ -20,8 +20,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { deleteEntry } from "@/lib/actions";
+import { deleteEntry, deleteTagesgeldEntry } from "@/lib/actions";
 import { removeColumnEntries } from "@/lib/category-transactions";
+import { undoDelete } from "@/lib/entry-undo-actions";
 import { prisma } from "@/lib/prisma";
 import { categorizeInbox } from "@/lib/transactions";
 import { resetDatabase } from "@/test/db";
@@ -114,5 +115,92 @@ describe("deleting a plan entry", () => {
     session.userId = userId;
     await deleteEntry(form(entry.id));
     expect(await prisma.entry.findUnique({ where: { id: entry.id } })).not.toBeNull();
+  });
+});
+
+describe("Rückgängig after deleting", () => {
+  const transaction = (id: string) => prisma.transaction.findUniqueOrThrow({ where: { id } });
+
+  beforeEach(() => {
+    session.userId = userId;
+  });
+
+  it("brings back the entry with everything on it, its bookings and its deposit", async () => {
+    const account = await prisma.savingsAccount.create({ data: { householdId, name: "Tagesgeld" } });
+    const block = await prisma.tagesgeldBlock.create({ data: { accountId: account.id, kind: "EINNAHMEN", name: "Einnahmen" } });
+    const reserve = await prisma.entry.create({
+      data: {
+        monthId: dec.id, section: Section.RUECKLAGE, label: "Urlaub", amount: 50.5, formula: "=25,25*2", position: 3,
+        dueDay: 4, matchKey: "sparen", markedPaid: true, savingsAccountId: account.id,
+      },
+    });
+    const deposit = await prisma.tagesgeldEntry.create({
+      data: { blockId: block.id, label: "Urlaub", amount: 50.5, sourceEntryId: reserve.id },
+    });
+
+    const deleted = await deleteEntry(form(reserve.id));
+    expect(await prisma.entry.findUnique({ where: { id: reserve.id } })).toBeNull();
+    expect(await undoDelete(deleted!)).toBe(true);
+
+    expect(await prisma.entry.findUniqueOrThrow({ where: { id: reserve.id } })).toEqual(reserve);
+    expect(await prisma.tagesgeldEntry.findUniqueOrThrow({ where: { id: deposit.id } })).toEqual(deposit);
+  });
+
+  it("links the booking again and lets the app decide about it as before", async () => {
+    const salary = await booking("2026-11-28", 2300, "Muster Werke GmbH", "Lohn Gehalt 11/2026");
+    await categorizeInbox(prisma, householdId);
+    const before = await transaction(salary.id);
+
+    const deleted = await deleteEntry(form(before.entryId!));
+    expect(await transaction(salary.id)).toMatchObject({ entryId: null, autoReason: null });
+    await undoDelete(deleted!);
+
+    const { entryId, autoReason, ruleId, entryManual, monthId } = before;
+    expect(await transaction(salary.id)).toMatchObject({ entryId, autoReason, ruleId, entryManual, monthId });
+  });
+
+  it("leaves a booking alone that was moved in the meantime", async () => {
+    const salary = await booking("2026-11-28", 2300, "Muster Werke GmbH", "Lohn Gehalt 11/2026");
+    await categorizeInbox(prisma, householdId);
+    const deleted = await deleteEntry(form((await transaction(salary.id)).entryId!));
+    await prisma.transaction.update({ where: { id: salary.id }, data: { monthId: nov.id } });
+    await undoDelete(deleted!);
+    expect(await transaction(salary.id)).toMatchObject({ monthId: nov.id, autoReason: null });
+  });
+
+  it("restores once when sent twice, and says no when the month is gone", async () => {
+    const entry = await prisma.entry.findFirstOrThrow({ where: { monthId: dec.id } });
+    const deleted = await deleteEntry(form(entry.id));
+    expect(await undoDelete(deleted!)).toBe(true);
+    expect(await undoDelete(deleted!)).toBe(true);
+    expect(await prisma.entry.count({ where: { monthId: dec.id } })).toBe(1);
+
+    const again = await deleteEntry(form(entry.id));
+    await prisma.month.delete({ where: { id: dec.id } });
+    expect(await undoDelete(again!)).toBe(false);
+  });
+
+  it("brings back a savings movement", async () => {
+    const account = await prisma.savingsAccount.create({ data: { householdId, name: "Tagesgeld" } });
+    const block = await prisma.tagesgeldBlock.create({ data: { accountId: account.id, kind: "AUSGABEN", name: "Ausgaben" } });
+    const movement = await prisma.tagesgeldEntry.create({
+      data: { blockId: block.id, label: "Reifen", amount: 435, date: new Date("2026-12-10"), year: 2026 },
+    });
+    const deleted = await deleteTagesgeldEntry(form(movement.id));
+    expect(await prisma.tagesgeldEntry.count()).toBe(0);
+    expect(await undoDelete(deleted!)).toBe(true);
+    expect(await prisma.tagesgeldEntry.findUniqueOrThrow({ where: { id: movement.id } })).toEqual(movement);
+  });
+
+  it("reaches nothing in another household", async () => {
+    const other = await prisma.household.create({ data: { name: "Fremd" } });
+    const otherMonth = await prisma.month.create({ data: { householdId: other.id, year: 2026, month: 12 } });
+    const foreign = await prisma.savingsAccount.create({ data: { householdId: other.id, name: "Fremd" } });
+    const entry = await prisma.entry.findFirstOrThrow({ where: { monthId: dec.id } });
+    const deleted = (await deleteEntry(form(entry.id)))!;
+
+    expect(await undoDelete({ ...deleted, entry: { ...deleted.entry, monthId: otherMonth.id } })).toBe(false);
+    await undoDelete({ ...deleted, entry: { ...deleted.entry, savingsAccountId: foreign.id } });
+    expect(await prisma.entry.findUniqueOrThrow({ where: { id: entry.id } })).toMatchObject({ savingsAccountId: null });
   });
 });

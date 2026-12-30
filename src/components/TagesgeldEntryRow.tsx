@@ -13,6 +13,7 @@ import { deleteTagesgeldEntry, updateTagesgeldEntry } from "@/lib/actions";
 import { parseAmount, readAmountInput } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconCheck, IconTrash } from "@/components/icons";
+import { useOfferUndo } from "@/components/UndoDelete";
 
 // Wie EntryRow (Budget): Die Zelle zeigt das Ergebnis, beim Anklicken klappt
 // darunter eine breite Formelzeile auf – mit Live-Ergebnis. Enter/Haken
@@ -40,6 +41,7 @@ export function TagesgeldEntryRow({
   // What was typed (or deleted) shows at once, the server confirms later.
   const [shown, setShown] = useOptimistic({ amount, formula });
   const [deleted, setDeleted] = useOptimistic(false);
+  const offerUndo = useOfferUndo();
 
   const resultText = formatAmountInput(shown.amount);
   const currentExpr = shown.formula ?? resultText;
@@ -166,7 +168,7 @@ export function TagesgeldEntryRow({
           <form
             action={async (fd) => {
               setDeleted(true);
-              await deleteTagesgeldEntry(fd);
+              offerUndo(label, await deleteTagesgeldEntry(fd));
             }}
             className="shrink-0"
           >
