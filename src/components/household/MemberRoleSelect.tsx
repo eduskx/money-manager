@@ -50,7 +50,7 @@ export function MemberRoleSelect({
         ))}
       </select>
       {state.error && (
-        <p role="alert" className="mt-1 max-w-48 text-right text-caption text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1 max-w-48 text-right text-caption text-red-700 dark:text-red-400">
           {state.error}
         </p>
       )}

@@ -11,7 +11,7 @@ import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { cx, focusRing } from "@/components/ui";
 
 const dangerButton = cx(
-  "min-h-11 w-full rounded-full px-4 text-callout font-semibold text-red-600 transition",
+  "min-h-11 w-full rounded-full px-4 text-callout font-semibold text-red-700 transition",
   "hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40",
   focusRing,
 );
@@ -53,7 +53,7 @@ export function HouseholdDangerZone({
         </form>
       )}
       {error && (
-        <p role="alert" className="px-4 text-center text-callout text-red-600 dark:text-red-400">
+        <p role="alert" className="px-4 text-center text-callout text-red-700 dark:text-red-400">
           {error}
         </p>
       )}

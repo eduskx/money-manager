@@ -51,7 +51,7 @@ const monthYear = new Intl.DateTimeFormat("de-DE", {
 });
 
 const DELETE_CLASS =
-  "rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400";
+  "rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400";
 
 /**
  * The Monat tab: Start and Budget in one place (Edu's pick C, 2026-12-21).

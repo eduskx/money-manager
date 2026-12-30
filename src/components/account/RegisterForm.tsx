@@ -58,7 +58,7 @@ export function RegisterForm({ next }: { next: string }) {
       </div>
 
       {errorMessage && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {errorMessage}
         </p>
       )}

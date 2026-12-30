@@ -459,7 +459,7 @@ function FormSheet({
               type="button"
               onClick={remove}
               disabled={busy}
-              className={cx("mt-3 min-h-11 w-full rounded-full font-semibold text-red-600 dark:text-red-400", focusRing)}
+              className={cx("mt-3 min-h-11 w-full rounded-full font-semibold text-red-700 dark:text-red-400", focusRing)}
             >
               Abo löschen
             </button>

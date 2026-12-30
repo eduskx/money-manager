@@ -54,7 +54,7 @@ export function TransactionList({
                 <span
                   className={cx(
                     "shrink-0 text-body font-semibold tabular-nums",
-                    t.ignored ? "text-faint line-through" : t.amount > 0 && "text-positive",
+                    t.ignored ? "text-muted line-through" : t.amount > 0 && "text-positive",
                   )}
                 >
                   {formatSigned(t.amount, t.currency)}

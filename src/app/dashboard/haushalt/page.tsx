@@ -108,7 +108,7 @@ export default async function HouseholdPage({
                         <ConfirmSubmit
                           message={`${m.name} aus „${name}“ entfernen? Die Daten des Haushalts bleiben.`}
                           className={cx(
-                            "grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400",
+                            "grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400",
                             focusRing,
                           )}
                         >

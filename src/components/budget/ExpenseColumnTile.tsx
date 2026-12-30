@@ -133,7 +133,7 @@ export function ExpenseColumnTile({
         <span className="mt-0.5 text-[19px] font-extrabold tabular-nums">
           {status.headline}
         </span>
-        <span className={`text-[13px] tabular-nums ${status.detailTone}`}>
+        <span className="text-[13px] text-muted tabular-nums">
           {detail}
         </span>
         {status.over && (

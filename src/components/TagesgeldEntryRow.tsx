@@ -181,7 +181,7 @@ export function TagesgeldEntryRow({
               // Löschen (submit) fällt aus.
               onMouseDown={(e) => e.preventDefault()}
               aria-label={`Zeile „${label}“ löschen`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-faint transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-faint transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <IconTrash className="h-4 w-4" />
             </button>

@@ -7,8 +7,6 @@ export type ColumnStatus = {
   headline: string;
   /** Small line under it, e.g. "ausgegeben von 350,00 € · 55 %". */
   detail: string;
-  /** Text color role of `detail`: muted, or faint when there is nothing yet. */
-  detailTone: string;
   /** Percent of the plan (or of the income in the template); null without a plan. */
   percent: number | null;
   /** "+22,00 € drüber" when spent is above an amount the user set, else null. */
@@ -53,7 +51,6 @@ export function columnStatus({
     return {
       headline: formatEuro(plan),
       detail: `${share} % der Einnahmen`,
-      detailTone: "text-muted",
       percent: share,
       over: null,
       reserved: null,
@@ -69,7 +66,6 @@ export function columnStatus({
     return {
       headline,
       detail: verb,
-      detailTone: "text-muted",
       percent: progress(actual, actual + reserved).percent,
       over: null,
       reserved: hint,
@@ -81,7 +77,6 @@ export function columnStatus({
     return {
       headline,
       detail: actual > 0 ? verb : "noch nichts geplant",
-      detailTone: actual > 0 ? "text-muted" : "text-faint",
       percent: null,
       over: null,
       reserved: null,
@@ -97,7 +92,6 @@ export function columnStatus({
     headline,
     // Over the plan the pill says it; a percent above 100 adds nothing.
     detail: isOver ? base : `${base} · ${percent} %`,
-    detailTone: "text-muted",
     percent,
     over: isOver ? `+${formatEuro(actual - plan)} drüber` : null,
     reserved: null,

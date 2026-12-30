@@ -446,7 +446,7 @@ export function BookingSheet({
                 variant="ghost"
                 block
                 disabled={busy}
-                className="text-red-600 dark:text-red-400"
+                className="text-red-700 dark:text-red-400"
                 onClick={() => {
                   if (window.confirm("Diesen Umsatz löschen? Du hast ihn selbst eingetragen.")) {
                     finish(() => deleteManualBooking(head.id), "Umsatz gelöscht");
