@@ -285,7 +285,11 @@ User ── Membership {role} ── Household ─┬─ Month ─┬─ Entry �
   `suggestSalary`, „Ohne Monatsgrundlage starten" skips it), own categories.
   Fixkosten is always there; one category is suggested beside it (🛒 Einkäufe,
   200 € a month, `suggestCategory`, Edu 2026-12-30), added only by its text
-  button „Hinzufügen" and offered until a category of that name is listed. Nothing is stored before the last tap
+  button „Hinzufügen" and offered until a category of that name is listed.
+  Each step is its own history entry (`?schritt=`), so the back gesture goes one
+  step back; the answers are a draft per household (`setup-draft.ts`, memory +
+  sessionStorage) until the setup is done. Nothing is stored in the DB before
+  the last tap
   (`createFirstPlan`, refuses once any plan exists), except the bank: its
   callback returns here while the household needs the setup. "2.400" counts as
   2400 € (`parseMoney`). A new household opens on `/dashboard/haushalt` first
