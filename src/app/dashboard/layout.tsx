@@ -11,6 +11,7 @@ import { PaletteSync } from "@/components/PaletteSync";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { SectionLabelsProvider } from "@/components/SectionLabelsProvider";
 import { Sidebar } from "@/components/shell/Sidebar";
+import { ConfirmDialog } from "@/components/ui";
 
 // Fängt einen Fall ab, den es erst seit dem Gast-Modus gibt: eine gültige
 // Session, deren Nutzer nicht mehr existiert.
@@ -66,6 +67,7 @@ export default async function DashboardLayout({
         </main>
       </div>
       <MobileNav />
+      <ConfirmDialog />
       {autoRefresh && <BankAutoRefresh />}
     </>
   );

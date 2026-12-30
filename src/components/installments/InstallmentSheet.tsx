@@ -20,7 +20,7 @@ import { EditableHead, EditRefused } from "@/components/EditableHead";
 import { IconCheck, IconChevronLeft } from "@/components/icons";
 import { Group, SettingRow } from "@/components/transactions/BookingRows";
 import { formatDay } from "@/components/transactions/labels";
-import { Button, cx, focusRing, Sheet, Skeleton, Stepper, TextField } from "@/components/ui";
+import { askConfirm, Button, cx, focusRing, Sheet, Skeleton, Stepper, TextField } from "@/components/ui";
 
 import { CategoryChips } from "./CategoryChips";
 import { refusedText } from "./labels";
@@ -107,13 +107,15 @@ export function InstallmentSheet({
     await load();
   }
 
-  function remove() {
+  async function remove() {
     if (!detail) return;
     const month = LONG_MONTHS[detail.running.month - 1];
     if (
-      !window.confirm(
-        `Rate „${detail.label}“ löschen? Sie verschwindet ab ${month} und aus der Monatsgrundlage. Deine Umsätze bleiben.`,
-      )
+      !(await askConfirm({
+        title: `Rate „${detail.label}“ löschen?`,
+        text: `Sie verschwindet ab ${month} und aus der Monatsgrundlage. Deine Umsätze bleiben.`,
+        action: "Löschen",
+      }))
     ) {
       return;
     }
@@ -243,11 +245,15 @@ export function InstallmentSheet({
                     variant="outline"
                     className="flex-1"
                     disabled={saving}
-                    onClick={() => {
+                    onClick={async () => {
                       const month = LONG_MONTHS[detail.running.month - 1];
-                      if (window.confirm(`Schon alles bezahlt? Dann ist der ${month} der letzte Monat mit dieser Rate, und sie ist abgehakt.`)) {
-                        run(() => payOffInstallment(id));
-                      }
+                      const yes = await askConfirm({
+                        title: "Schon alles bezahlt?",
+                        text: `Dann ist der ${month} der letzte Monat mit dieser Rate, und sie ist abgehakt.`,
+                        action: "Ja, abbezahlt",
+                        tone: "normal",
+                      });
+                      if (yes) run(() => payOffInstallment(id));
                     }}
                   >
                     Schon abbezahlt

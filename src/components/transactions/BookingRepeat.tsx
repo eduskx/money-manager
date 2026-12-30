@@ -8,7 +8,7 @@ import { createPlanFromBooking } from "@/lib/plan-from-booking-actions";
 import { REPEAT_OPTIONS, type RepeatMonths } from "@/lib/recurrence";
 import { categoryIcon } from "@/components/budget/column-status";
 import { refusedText } from "@/components/installments/labels";
-import { Button, Chip, TextField } from "@/components/ui";
+import { askConfirm, Button, Chip, TextField } from "@/components/ui";
 
 import { Group, OptionRow } from "./BookingRows";
 
@@ -39,17 +39,15 @@ export function BookingRepeat({
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
 
-  function save() {
+  async function save() {
     if (mode === "no") {
       if (!repeat) return onSaved("Wiederholt sich nicht");
-      const what = detail.entryLabel ? `„${detail.entryLabel}“` : "Den Eintrag";
-      if (
-        !window.confirm(
-          `${what} ab diesem Monat und aus der Monatsgrundlage entfernen? Deine Umsätze bleiben.`,
-        )
-      ) {
-        return;
-      }
+      const yes = await askConfirm({
+        title: detail.entryLabel ? `„${detail.entryLabel}“ entfernen?` : "Den Eintrag entfernen?",
+        text: "Er verschwindet ab diesem Monat und aus der Monatsgrundlage. Deine Umsätze bleiben.",
+        action: "Entfernen",
+      });
+      if (!yes) return;
     }
     setError(null);
     startTransition(async () => {

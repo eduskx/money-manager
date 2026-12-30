@@ -70,7 +70,7 @@ export function BankSettings({
           </div>
           <form action={disconnectBank} className="mt-2 border-t border-line pt-2">
             <input type="hidden" name="connectionId" value={c.id} />
-            <ConfirmSubmit message={`Verbindung zur ${c.bank} trennen? Bereits geholte Umsätze bleiben erhalten.`} className={dangerButton}>
+            <ConfirmSubmit confirm={{ title: `Verbindung zur ${c.bank} trennen?`, text: "Bereits geholte Umsätze bleiben erhalten.", action: "Trennen" }} className={dangerButton}>
               Verbindung trennen
             </ConfirmSubmit>
           </form>
@@ -95,7 +95,7 @@ export function BankSettings({
               <IconChevronRight className="h-4 w-4 text-faint" />
             </button>
             <form action={removeBankCredential} className="mt-2 border-t border-line pt-2">
-              <ConfirmSubmit message={"App und alle Bankverbindungen entfernen? Bereits geholte Umsätze bleiben erhalten."} className={dangerButton}>
+              <ConfirmSubmit confirm={{ title: "App und alle Bankverbindungen entfernen?", text: "Bereits geholte Umsätze bleiben erhalten.", action: "Entfernen" }} className={dangerButton}>
                 App und alle Verbindungen entfernen
               </ConfirmSubmit>
             </form>

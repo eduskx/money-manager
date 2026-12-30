@@ -13,7 +13,7 @@ import { formatEuro } from "@/lib/format";
 import { IconPlus } from "@/components/icons";
 import { useAssign } from "@/components/transactions/useAssign";
 import { useSectionLabels } from "@/components/SectionLabelsProvider";
-import { Button, Skeleton } from "@/components/ui";
+import { askConfirm, Button, Skeleton } from "@/components/ui";
 import { cx, focusRing } from "@/components/ui";
 import type { YearMonth } from "@/lib/entry-match";
 
@@ -87,10 +87,15 @@ export function CategoryBookings({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, monthId, targetKey]);
 
-  function clearEntries() {
+  async function clearEntries() {
     if (target.kind !== "column") return;
     const word = entryCount === 1 ? "Eintrag" : "Einträge";
-    if (!window.confirm(`${entryCount} ${word} aus dieser Kategorie löschen? Deine Umsätze bleiben.`)) return;
+    const yes = await askConfirm({
+      title: `${entryCount} ${word} aus dieser Kategorie löschen?`,
+      text: "Deine Umsätze bleiben.",
+      action: "Löschen",
+    });
+    if (!yes) return;
     startClearing(async () => {
       await clearColumnEntries(target.columnId);
     });

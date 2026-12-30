@@ -84,7 +84,7 @@ export default async function VorlagePage() {
           <CarryOverSwitch enabled={household.carryOver} />
           <form action={clearTemplate}>
             <ConfirmSubmit
-              message="Monatsgrundlage wirklich leeren? Alle Einträge UND alle Kategorien der Monatsgrundlage werden gelöscht. Bestehende Monate bleiben unberührt."
+              confirm={{ title: "Monatsgrundlage wirklich leeren?", text: "Alle Einträge und Kategorien darin werden gelöscht. Deine Monate bleiben, wie sie sind.", action: "Leeren" }}
               className="inline-flex min-h-11 items-center rounded-full bg-red-600/10 px-4 text-callout font-semibold text-red-700 transition hover:bg-red-600/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:bg-red-400/15 dark:text-red-400 dark:hover:bg-red-400/20"
             >
               Monatsgrundlage leeren

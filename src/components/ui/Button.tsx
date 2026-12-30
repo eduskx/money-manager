@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 import { cx } from "./cx";
 
@@ -53,7 +53,7 @@ export function buttonClasses({
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & ButtonStyleOptions;
+type ButtonProps = ComponentProps<"button"> & ButtonStyleOptions;
 
 export function Button({
   variant,
