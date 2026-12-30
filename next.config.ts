@@ -47,6 +47,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // Without a connection, navigations and server actions wait and are sent
+    // once it is back, instead of throwing the page away (OfflineNotice).
+    useOffline: true,
     serverActions: {
       // CSV import uploads a bank export (MAX_IMPORT_BYTES = 1.5 MB in
       // src/lib/import/index.ts). The default limit is 1 MB.
