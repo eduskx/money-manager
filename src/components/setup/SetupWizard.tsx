@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode, type Ref } from "react";
 
 import { parseMoney } from "@/lib/calc";
@@ -12,11 +13,18 @@ import { IconBank, IconChevronLeft, IconList } from "@/components/icons";
 import { Button, Card, cx, focusRing, TextField, Toast, useToast } from "@/components/ui";
 
 import { CategoryList } from "./CategoryList";
+import { clearSetupDraft, useSetupDraft } from "./setup-draft";
 
 type StepName = "bank" | "salary" | "categories";
+/** The step in the URL (`?schritt=`), so the phone's back gesture goes one step back. */
+const STEP_PARAM = "schritt";
+const STEP_SLUG: Record<StepName, string> = { bank: "bank", salary: "gehalt", categories: "kategorien" };
+const stepUrl = (step: StepName) => `?${STEP_PARAM}=${STEP_SLUG[step]}`;
+
 type HeadingRef = { headingRef: Ref<HTMLHeadingElement> };
 
 type SetupWizardProps = {
+  householdId: string;
   /** null = this member can't use bank sync, so the step is left out. */
   bank: { connected: boolean; hasCredential: boolean; hasPasskey: boolean } | null;
   /** Salary found in the bookings, to prefill the field. */
@@ -30,19 +38,24 @@ type SetupWizardProps = {
  * connect the bank, enter the salary, add own categories. The bank and the
  * Monatsgrundlage can both be skipped. Nothing is saved before the end, except
  * the bank connection, which leaves the app and comes back to the next step.
+ * Every step is its own history entry, and the answers are kept as a draft.
  */
-export function SetupWizard({ bank, salary, categories: known }: SetupWizardProps) {
+export function SetupWizard({ householdId, bank, salary, categories: known }: SetupWizardProps) {
   const steps: StepName[] = bank ? ["bank", "salary", "categories"] : ["salary", "categories"];
   const first = bank?.connected ? 1 : 0;
-  const [index, setIndex] = useState(first);
-  const [income, setIncome] = useState(salary === null ? "" : formatAmountInput(salary));
+  const slug = useSearchParams().get(STEP_PARAM);
+  // Without a step in the URL, or with one that is not offered (any more).
+  const index = Math.max(first, steps.findIndex((name) => STEP_SLUG[name] === slug));
+  const [draft, updateDraft] = useSetupDraft(householdId);
+  const income = draft.income ?? (salary === null ? "" : formatAmountInput(salary));
+  const categories = draft.categories ?? known;
   const [incomeError, setIncomeError] = useState<string>();
-  const [categories, setCategories] = useState(known);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const toast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(index);
+  const finishing = useRef(false);
 
   // A new step reads like a new page: start at the top, at its heading.
   useEffect(() => {
@@ -52,24 +65,48 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
     heading.current?.focus({ preventScroll: true });
   }, [index]);
 
-  function go(to: number) {
+  // Leaving while saving = the plan exists, the draft has done its job.
+  useEffect(
+    () => () => {
+      if (finishing.current) clearSetupDraft(householdId);
+    },
+    [householdId],
+  );
+
+  function next() {
     setError(null);
-    setIndex(to);
+    window.history.pushState(null, "", stepUrl(steps[index + 1]));
+  }
+
+  function back() {
+    setError(null);
+    window.history.back();
   }
 
   function finish(amount: number | null) {
     setError(null);
     startSaving(async () => {
+      finishing.current = true;
       const result = await finishSetup({ income: amount, categories });
-      if (result?.error) setError(result.error);
+      if (!result?.error) return;
+      finishing.current = false;
+      setError(result.error);
     });
   }
 
-  function saveIncome() {
+  /** The amount in the salary field, or null after saying what is missing. */
+  function checkIncome(): number | null {
     const amount = parseMoney(income);
-    if (amount === null || amount <= 0) return setIncomeError("Trag ein, was im Monat reinkommt.");
-    setIncomeError(undefined);
-    go(index + 1);
+    const valid = amount !== null && amount > 0;
+    setIncomeError(valid ? undefined : "Trag ein, was im Monat reinkommt.");
+    return valid ? amount : null;
+  }
+
+  function saveCategories() {
+    const amount = checkIncome();
+    if (amount !== null) return finish(amount);
+    // Only after a "forward" past an emptied field: back to the question.
+    back();
   }
 
   const step = steps[index];
@@ -88,7 +125,7 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
         {index > first && (
           <button
             type="button"
-            onClick={() => go(index - 1)}
+            onClick={back}
             aria-label="Zurück"
             className={cx(
               "-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-accent hover:bg-surface",
@@ -112,7 +149,7 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
       </div>
 
       {step === "bank" && bank && (
-        <BankStep headingRef={heading} hasCredential={bank.hasCredential} hasPasskey={bank.hasPasskey} onSkip={() => go(index + 1)} />
+        <BankStep headingRef={heading} hasCredential={bank.hasCredential} hasPasskey={bank.hasPasskey} onSkip={next} />
       )}
 
       {step === "salary" && (
@@ -120,7 +157,7 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
           className="contents"
           onSubmit={(e) => {
             e.preventDefault();
-            saveIncome();
+            if (checkIncome() !== null) next();
           }}
         >
           <StepHead
@@ -137,7 +174,7 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
               placeholder="0,00 €"
               value={income}
               error={incomeError}
-              onChange={(e) => setIncome(e.target.value)}
+              onChange={(e) => updateDraft({ income: e.target.value })}
             />
             {salary !== null && income === formatAmountInput(salary) && (
               <p className="mt-3 flex flex-wrap items-center gap-2 text-caption text-muted">
@@ -165,10 +202,10 @@ export function SetupWizard({ bank, salary, categories: known }: SetupWizardProp
             title="Wofür gibst du Geld aus?"
             text="Leg an, was zu dir passt. Ändern kannst du alles auch später."
           />
-          <CategoryList categories={categories} onChange={setCategories} />
+          <CategoryList categories={categories} onChange={(next) => updateDraft({ categories: next })} />
           <Actions>
             {failure}
-            <Button size="lg" block disabled={saving} onClick={() => finish(parseMoney(income))}>
+            <Button size="lg" block disabled={saving} onClick={saveCategories}>
               {saving ? "Einen Moment …" : "Fertig"}
             </Button>
           </Actions>
