@@ -286,6 +286,18 @@ export function IconGear({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+/** Crossed-out signal: no connection. */
+export function IconOffline({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 3l18 18" />
+      <path d="M2 8.8A15 15 0 0 1 6.6 6M10.6 5.1A15 15 0 0 1 22 8.8" />
+      <path d="M5 12.9a10 10 0 0 1 5.2-2.7M16.9 11.4a10 10 0 0 1 2.1 1.5" />
+      <path d="M8.5 16.4a5 5 0 0 1 7 0M12 20h.01" />
+    </svg>
+  );
+}
+
 export function IconBank({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
