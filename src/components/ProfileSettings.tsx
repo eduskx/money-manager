@@ -287,7 +287,7 @@ function DeleteForm() {
         error={state.error}
       />
       <ConfirmSubmit
-        message="Konto wirklich löschen? Alle deine Daten gehen verloren."
+        confirm={{ title: "Konto wirklich löschen?", text: "Alle deine Daten gehen verloren.", action: "Konto löschen" }}
         className={buttonClasses({ block: true, className: "bg-red-700! text-white! hover:bg-red-800!" })}
       >
         {pending ? "Wird gelöscht …" : "Konto löschen"}

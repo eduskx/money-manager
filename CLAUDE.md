@@ -1083,6 +1083,9 @@ so CSV import and bank sync both get it.
 - **Layout:** alle Flex-/Grid-Elemente in Eintragszeilen brauchen **`min-w-0`**,
   sonst überlaufen die Ausgaben-Spalten ineinander (war ein echter Bug).
 - Destruktives immer mit `ConfirmSubmit` (Rückfrage) und rot abgesetzt.
+  Never `window.confirm`: ask with `askConfirm({ title, text, action })` (one
+  `ConfirmDialog` in the dashboard layout, opens above sheets, focus starts on
+  „Abbrechen"), the button named after the action (2026-12-30).
 - Anzeigename/E-Mail werden **aus der DB** gelesen (nicht aus dem JWT), damit
   Profil-Änderungen sofort sichtbar sind.
 

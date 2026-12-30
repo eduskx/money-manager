@@ -39,7 +39,7 @@ export function HouseholdDangerZone({
       {canLeave && (
         <form action={leave}>
           <input type="hidden" name="householdId" value={householdId} />
-          <ConfirmSubmit message={`„${householdName}“ wirklich verlassen? Du siehst die Daten danach nicht mehr, bis dich jemand neu einlädt.`} className={dangerButton}>
+          <ConfirmSubmit confirm={{ title: `„${householdName}“ wirklich verlassen?`, text: "Du siehst die Daten danach nicht mehr, bis dich jemand neu einlädt.", action: "Verlassen" }} className={dangerButton}>
             Haushalt verlassen
           </ConfirmSubmit>
         </form>
@@ -47,7 +47,7 @@ export function HouseholdDangerZone({
       {canDelete && (
         <form action={remove}>
           <input type="hidden" name="householdId" value={householdId} />
-          <ConfirmSubmit message={`„${householdName}“ wirklich löschen? Alle Monate, die Monatsgrundlage und alle Sparkonten gehen verloren, für alle Mitglieder.`} className={dangerButton}>
+          <ConfirmSubmit confirm={{ title: `„${householdName}“ wirklich löschen?`, text: "Alle Monate, die Monatsgrundlage und alle Sparkonten gehen verloren, für alle Mitglieder.", action: "Löschen" }} className={dangerButton}>
             Haushalt löschen
           </ConfirmSubmit>
         </form>

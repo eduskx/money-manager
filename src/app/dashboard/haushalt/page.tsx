@@ -106,7 +106,7 @@ export default async function HouseholdPage({
                       <form action={removeMember}>
                         <input type="hidden" name="membershipId" value={m.membershipId} />
                         <ConfirmSubmit
-                          message={`${m.name} aus „${name}“ entfernen? Die Daten des Haushalts bleiben.`}
+                          confirm={{ title: `${m.name} aus „${name}“ entfernen?`, text: "Die Daten des Haushalts bleiben.", action: "Entfernen" }}
                           className={cx(
                             "grid h-11 w-11 place-items-center rounded-full text-muted transition hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400",
                             focusRing,

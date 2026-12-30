@@ -51,7 +51,7 @@ const monthYear = new Intl.DateTimeFormat("de-DE", {
 });
 
 const DELETE_CLASS =
-  "rounded-md px-2 py-1.5 font-medium text-muted transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400";
+  "min-h-11 rounded-md px-2 font-medium text-muted transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-950/40 dark:hover:text-red-400";
 
 /**
  * The Monat tab: Start and Budget in one place (Edu's pick C, 2026-12-21).
@@ -250,12 +250,12 @@ export default async function MonthPage({
           plan only offers the plan. */}
       {budgetMonth && (
         <ReadOnlyScope readOnly={readOnly}>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 text-caption">
             <form action={deleteCurrentMonth}>
               <input type="hidden" name="year" value={year} />
               <input type="hidden" name="month" value={month} />
               <ConfirmSubmit
-                message={`${monthYear.format(new Date(year, month - 1))} löschen? Alle Einträge dieses Monats sind dann weg. Den Plan kannst du danach neu anlegen.`}
+                confirm={{ title: `${monthYear.format(new Date(year, month - 1))} löschen?`, text: "Alle Einträge dieses Monats sind dann weg. Den Plan kannst du danach neu anlegen.", action: "Löschen" }}
                 className={DELETE_CLASS}
               >
                 Diesen Monat löschen
@@ -263,7 +263,7 @@ export default async function MonthPage({
             </form>
             <form action={deleteAllMonths}>
               <ConfirmSubmit
-                message="Wirklich alle Monate löschen? Alles, was du darin eingetragen hast, ist dann weg. Nur deine Monatsgrundlage bleibt."
+                confirm={{ title: "Wirklich alle Monate löschen?", text: "Alles, was du darin eingetragen hast, ist dann weg. Nur deine Monatsgrundlage bleibt.", action: "Alle löschen" }}
                 className={DELETE_CLASS}
               >
                 Alle Monate löschen

@@ -90,7 +90,7 @@ export function SavingsBlockTile({
           <form action={deleteCustomBlock} className="mt-6 border-t border-line pt-3">
             <input type="hidden" name="id" value={blockId} />
             <ConfirmSubmit
-              message={`Block „${title}“ mit allen Einträgen wirklich löschen?`}
+              confirm={{ title: `Block „${title}“ löschen?`, text: "Alle Einträge darin werden mitgelöscht.", action: "Löschen" }}
               className="inline-flex min-h-11 items-center gap-2 rounded-field px-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:text-red-400 dark:hover:bg-red-950/40"
             >
               <IconTrash className="h-4 w-4" />

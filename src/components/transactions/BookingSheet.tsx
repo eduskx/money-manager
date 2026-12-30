@@ -21,7 +21,7 @@ import type { ManualChoice } from "@/lib/transactions";
 import { useSectionLabels } from "@/components/SectionLabelsProvider";
 import { categoryIcon } from "@/components/budget/column-status";
 import { IconChevronLeft } from "@/components/icons";
-import { Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
+import { askConfirm, Button, cx, focusRing, Sheet, Skeleton, TextField } from "@/components/ui";
 
 import { BookingInstallment, NewBookingInstallment } from "./BookingInstallment";
 import { BookingRepeat } from "./BookingRepeat";
@@ -447,8 +447,9 @@ export function BookingSheet({
                 block
                 disabled={busy}
                 className="text-red-700 dark:text-red-400"
-                onClick={() => {
-                  if (window.confirm("Diesen Umsatz löschen? Du hast ihn selbst eingetragen.")) {
+                onClick={async () => {
+                  const text = "Du hast ihn selbst eingetragen.";
+                  if (await askConfirm({ title: "Diesen Umsatz löschen?", text, action: "Löschen" })) {
                     finish(() => deleteManualBooking(head.id), "Umsatz gelöscht");
                   }
                 }}

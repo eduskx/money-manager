@@ -13,7 +13,7 @@ import {
 } from "@/lib/subscription-actions";
 import type { Cadence, Subscription, SubscriptionList as List } from "@/lib/subscriptions";
 import { IconChevronRight } from "@/components/icons";
-import { AmountField, Button, Card, cx, focusRing, SegmentedControl, Sheet, TextField, Toast, useToast } from "@/components/ui";
+import { askConfirm, AmountField, Button, Card, cx, focusRing, SegmentedControl, Sheet, TextField, Toast, useToast } from "@/components/ui";
 
 import { Group, GroupLink } from "./BookingRows";
 import { formatCents } from "./labels";
@@ -393,8 +393,8 @@ function FormSheet({
     });
   }
 
-  function remove() {
-    if (!form?.id || !window.confirm(`${form.name} löschen?`)) return;
+  async function remove() {
+    if (!form?.id || !(await askConfirm({ title: `„${form.name}“ löschen?`, action: "Löschen" }))) return;
     const id = form.id;
     startBusy(async () => {
       if (!(await removeOwnSubscription(id))) {
