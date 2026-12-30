@@ -1,4 +1,5 @@
 import { closeAutofillNote } from "@/lib/month-autofill-actions";
+import { SubmitButton } from "@/components/SubmitButton";
 import { cx, focusRing } from "@/components/ui";
 
 /**
@@ -23,13 +24,12 @@ export function AutofillNote({
       </p>
       <form action={closeAutofillNote} className="absolute top-1 right-1">
         <input type="hidden" name="monthId" value={monthId} />
-        <button
-          type="submit"
+        <SubmitButton
           aria-label="Hinweis schließen"
           className={cx("grid h-11 w-11 place-items-center rounded-full text-lg text-muted hover:text-ink", focusRing)}
         >
           <span aria-hidden>✕</span>
-        </button>
+        </SubmitButton>
       </form>
     </aside>
   );

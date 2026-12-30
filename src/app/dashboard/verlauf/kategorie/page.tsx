@@ -62,7 +62,7 @@ export default async function VerlaufKategoriePage({
           </span>
         }
       />
-      <Card padding="lg" className="mt-5 rounded-[28px]">
+      <Card padding="lg" className="pending-scope mt-5 rounded-[28px]">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-caption font-semibold tracking-[0.08em] text-muted uppercase">{span}</p>
           <RangePicker value={range} hrefs={rangeHrefs(selected, info.name)} />

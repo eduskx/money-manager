@@ -5,6 +5,7 @@ import { formatEuroWhole } from "@/lib/format";
 import { loadMonthPreview } from "@/lib/month";
 import type { SectionLabels } from "@/lib/section-labels";
 import { categoryIcon } from "@/components/budget/column-status";
+import { SubmitButton } from "@/components/SubmitButton";
 import { buttonClasses, cx } from "@/components/ui";
 
 const monthName = new Intl.DateTimeFormat("de-DE", { month: "long" });
@@ -53,9 +54,7 @@ export async function EmptyMonthTile({
         </Link>
         <form action={createMonthPlan}>
           {hidden}
-          <button type="submit" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            Leer starten
-          </button>
+          <SubmitButton className={buttonClasses({ variant: "ghost", size: "sm" })}>Leer starten</SubmitButton>
         </form>
       </div>
     );
@@ -85,9 +84,9 @@ export async function EmptyMonthTile({
 
       <form action={createMonthPlan} className="mt-3">
         {hidden}
-        <button type="submit" className={buttonClasses({ size: "md", block: true })}>
+        <SubmitButton className={buttonClasses({ size: "md", block: true })}>
           {fillsOn ? "Jetzt schon planen" : "Plan anlegen"}
-        </button>
+        </SubmitButton>
       </form>
       <Link href="/dashboard/vorlage" className={cx(buttonClasses({ variant: "ghost", size: "md", block: true }), "mt-1")}>
         Monatsgrundlage {copiedFrom ? "ausfüllen" : "ändern"}

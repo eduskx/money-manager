@@ -4,12 +4,13 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type KeyboardEvent,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
 } from "react";
 import { deleteTagesgeldEntry, updateTagesgeldEntry } from "@/lib/actions";
-import { parseAmount } from "@/lib/calc";
+import { parseAmount, readAmountInput } from "@/lib/calc";
 import { formatAmountInput, formatEuro } from "@/lib/format";
 import { IconCheck, IconTrash } from "@/components/icons";
 
@@ -36,8 +37,12 @@ export function TagesgeldEntryRow({
   const bigRef = useRef<HTMLInputElement>(null);
   const savedLabel = useRef(label);
 
-  const resultText = formatAmountInput(amount);
-  const currentExpr = formula ?? resultText;
+  // What was typed (or deleted) shows at once, the server confirms later.
+  const [shown, setShown] = useOptimistic({ amount, formula });
+  const [deleted, setDeleted] = useOptimistic(false);
+
+  const resultText = formatAmountInput(shown.amount);
+  const currentExpr = shown.formula ?? resultText;
   const liveValue = editing ? parseAmount(draft) : null;
 
   function submitRow(amountRaw: string) {
@@ -45,7 +50,11 @@ export function TagesgeldEntryRow({
     fd.set("id", id);
     fd.set("label", labelRef.current?.value.trim() ?? label);
     fd.set("amount", amountRaw);
-    startTransition(() => updateTagesgeldEntry(fd));
+    const next = readAmountInput(amountRaw);
+    startTransition(async () => {
+      setShown({ amount: next.amount ?? 0, formula: next.formula });
+      await updateTagesgeldEntry(fd);
+    });
   }
 
   function saveLabel() {
@@ -108,6 +117,7 @@ export function TagesgeldEntryRow({
     setRowFocused(false);
   }
 
+  if (deleted) return null;
   return (
     <div
       className="group flex min-w-0 flex-col gap-1"
@@ -138,7 +148,7 @@ export function TagesgeldEntryRow({
           onClick={openEditor}
           inputMode="none"
           aria-label="Betrag in Euro – zum Bearbeiten anklicken"
-          title={formula ? `Formel: ${formula}` : undefined}
+          title={shown.formula ? `Formel: ${shown.formula}` : undefined}
           className="w-20 shrink-0 cursor-pointer rounded-md border border-transparent bg-transparent px-2 py-2 text-right text-sm text-ink tabular-nums outline-none hover:border-line focus:border-accent focus:bg-surface"
         />
 
@@ -153,7 +163,13 @@ export function TagesgeldEntryRow({
             <IconCheck className="h-4 w-4" />
           </button>
         ) : (
-          <form action={deleteTagesgeldEntry} className="shrink-0">
+          <form
+            action={async (fd) => {
+              setDeleted(true);
+              await deleteTagesgeldEntry(fd);
+            }}
+            className="shrink-0"
+          >
             <input type="hidden" name="id" value={id} />
             <button
               type="submit"

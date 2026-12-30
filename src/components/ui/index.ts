@@ -10,6 +10,7 @@ export { ProgressBar, ProgressRing } from "./Progress";
 export { Sheet } from "./Sheet";
 export { Stepper } from "./Stepper";
 export { Skeleton, SkeletonScreen } from "./Skeleton";
+export { Spinner } from "./Spinner";
 export { Switch } from "./Switch";
 export { isNavItemActive, TabBar } from "./TabBar";
 export { Toast, useToast } from "./Toast";

@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import { SubmitButton } from "@/components/SubmitButton";
+
 // Submit-Button mit Sicherheitsabfrage. Sitzt in einem <form action={…}>. Bricht
 // der Nutzer die Rückfrage ab, wird das Absenden verhindert. Für destruktive
 // Aktionen (Löschen), damit nichts versehentlich passiert.
@@ -15,14 +17,13 @@ export function ConfirmSubmit({
   className?: string;
 }) {
   return (
-    <button
-      type="submit"
+    <SubmitButton
       className={className}
       onClick={(e) => {
         if (!window.confirm(message)) e.preventDefault();
       }}
     >
       {children}
-    </button>
+    </SubmitButton>
   );
 }

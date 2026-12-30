@@ -54,7 +54,8 @@ export function TileTrigger({
         "flex min-w-0 flex-col rounded-tile border border-line bg-surface p-4 text-ink shadow-sm",
         "transition duration-(--motion-fast) ease-standard hover:border-accent/60",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-        "active:scale-[0.98] motion-reduce:active:scale-100",
+        // Scaling is its press state; a lifted tile must not fade (globals.css).
+        "active:scale-[0.98] active:opacity-100 motion-reduce:active:scale-100",
         className,
       )}
     >

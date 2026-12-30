@@ -8,6 +8,7 @@ import { householdDisplayName } from "@/lib/household-names";
 import { hasRole, ROLE_HINT, ROLE_LABEL } from "@/lib/household-roles";
 import { getSessionUser } from "@/lib/user";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { SubmitButton } from "@/components/SubmitButton";
 import { EditableHead } from "@/components/EditableHead";
 import { AppHeader } from "@/components/shell/AppHeader";
 import { HouseholdDangerZone } from "@/components/household/HouseholdDangerZone";
@@ -151,15 +152,14 @@ export default async function HouseholdPage({
                         </span>
                         <form action={revokeInvite}>
                           <input type="hidden" name="inviteId" value={invite.id} />
-                          <button
-                            type="submit"
+                          <SubmitButton
                             className={cx(
                               "min-h-11 rounded-full px-4 text-callout font-semibold text-accent hover:bg-sunken",
                               focusRing,
                             )}
                           >
                             Zurückziehen
-                          </button>
+                          </SubmitButton>
                         </form>
                       </li>
                     ))}

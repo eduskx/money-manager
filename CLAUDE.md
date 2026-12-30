@@ -993,6 +993,16 @@ so CSV import and bank sync both get it.
   „Einnahme(n)"/„Rücklage(n)" for the section itself: client `useSectionLabels()`,
   server `loadSectionLabels(householdId)`; `name` = the section, `one` = one
   booking in it. The general words („x % der Einnahmen", money-in filter) stay.
+- **Every tap answers at once** (Edu, 2026-12-30: "das muss sitzen"): (1) press
+  state for buttons and links on `:active` in `globals.css` (`hover:` does
+  nothing on phones); (2) a choice that saves shows the tapped option through
+  `useOptimistic`, never only the stored value; (3) a control that changes the
+  URL of its own page (month, tab, filter) uses `usePendingNavigation`, which
+  also fades the old content (`data-page-pending`, inside a card
+  `.pending-scope`), because `loading.tsx` does not show for a changed query;
+  (4) submit buttons in `<form action>` are `SubmitButton`/`ConfirmSubmit`
+  (locked, spinner). Test with delayed requests, locally the server answers too
+  fast to notice a missing one.
 - **Category order (S6):** hold a category tile in Budget, it lifts, drag it,
   let go (`SortableColumnGrid`, pointer events, no library; a non-passive
   `touchmove` listener stops scrolling while lifted). Keyboard: Alt + arrow

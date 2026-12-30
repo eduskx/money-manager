@@ -214,12 +214,14 @@ function DueSheet({
   recurring: boolean;
 }) {
   const [pending, startTransition] = useTransition();
+  const [dueDay, setDueDay] = useOptimistic(entry.dueDay);
 
   function choose(day: number | null) {
     const fd = new FormData();
     fd.set("id", entry.id);
     fd.set("day", day === null ? "" : String(day));
     startTransition(async () => {
+      setDueDay(day);
       await setEntryDueDay(fd);
       onClose();
     });
@@ -237,7 +239,7 @@ function DueSheet({
       <p className={cx("mx-1 text-callout text-muted", tracking?.active && "mt-5")}>
         Wann ist das jeden Monat fällig?
       </p>
-      <DayGrid value={entry.dueDay} disabled={pending} onChange={choose} />
+      <DayGrid value={dueDay} disabled={pending} onChange={choose} />
       <p className="mx-1 mt-3 text-caption text-muted">
         Gilt auch für die Monatsgrundlage und spätere Monate.
       </p>

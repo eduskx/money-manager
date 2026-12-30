@@ -1,6 +1,7 @@
 import { confirmBudgetDeposit } from "@/lib/savings-actions";
 import { formatEuro } from "@/lib/format";
 import type { Reserve } from "@/lib/savings-movements";
+import { SubmitButton } from "@/components/SubmitButton";
 import { buttonClasses } from "@/components/ui";
 
 const MONTHS = [
@@ -26,9 +27,7 @@ export function ReserveCard({ reserve }: { reserve: Reserve }) {
         </p>
         <p className="text-caption text-muted">Im Budget für {MONTHS[reserve.month - 1]} geplant</p>
       </div>
-      <button type="submit" className={buttonClasses({ size: "sm", className: "shrink-0" })}>
-        Eingezahlt
-      </button>
+      <SubmitButton className={buttonClasses({ size: "sm", className: "shrink-0" })}>Eingezahlt</SubmitButton>
     </form>
   );
 }

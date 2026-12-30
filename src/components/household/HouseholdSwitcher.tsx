@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "@/lib/household-roles";
 import { createHousehold, switchHousehold } from "@/lib/household-actions";
 import { buttonClasses, cx, focusRing, Sheet } from "@/components/ui";
 import { IconChevronDown } from "@/components/icons";
+import { SubmitButton } from "@/components/SubmitButton";
 import { AvatarStack } from "./AvatarStack";
 
 function memberCount(n: number) {
@@ -109,9 +110,9 @@ export function HouseholdSwitcher({
           )}
           {canCreate && (
             <form action={createHousehold}>
-              <button type="submit" className={buttonClasses({ variant: "outline", block: true, className: "px-3" })}>
+              <SubmitButton className={buttonClasses({ variant: "outline", block: true, className: "px-3" })}>
                 Neuer Haushalt
-              </button>
+              </SubmitButton>
             </form>
           )}
         </div>

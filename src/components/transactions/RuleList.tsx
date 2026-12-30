@@ -165,6 +165,13 @@ export function RuleSheet({
   onDelete: (rule: RuleView) => void;
 }) {
   const sections = useSectionLabels();
+  // The target just tapped is marked at once, while the rule still saves.
+  const [tapped, setTapped] = useState<RuleTarget | null>(null);
+  const shown = (busy && tapped) || rule?.target;
+  function choose(from: RuleView, target: RuleTarget) {
+    setTapped(target);
+    onChoose(from, target);
+  }
   // A rule may point to a column the current month no longer has: still
   // offer it, so the sheet shows what the rule does today.
   const current = rule?.target && !rule.target.ignore && rule.target.section === "EXPENSE" ? rule.target.columnName : null;
@@ -191,8 +198,8 @@ export function RuleSheet({
                   return (
                     <Chip
                       key={name}
-                      selected={sameTarget(rule.target, target)}
-                      onClick={() => onChoose(rule, target)}
+                      selected={shown != null && sameTarget(shown, target)}
+                      onClick={() => choose(rule, target)}
                       className={cx(missing && "ring-2 ring-warning ring-inset")}
                     >
                       {name}
@@ -223,8 +230,8 @@ export function RuleSheet({
               ).map((target) => (
                 <Chip
                   key={target.ignore ? "ignore" : target.section}
-                  selected={sameTarget(rule.target, target)}
-                  onClick={() => onChoose(rule, target)}
+                  selected={shown != null && sameTarget(shown, target)}
+                  onClick={() => choose(rule, target)}
                 >
                   {targetLabel(target, sections)}
                 </Chip>
@@ -240,7 +247,10 @@ export function RuleSheet({
             variant="ghost"
             block
             className="mt-3 text-red-700 dark:text-red-400"
-            onClick={() => onDelete(rule)}
+            onClick={() => {
+              setTapped(null);
+              onDelete(rule);
+            }}
             disabled={busy}
           >
             Regel löschen

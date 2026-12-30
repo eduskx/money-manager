@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -54,8 +55,13 @@ export function EstimatePanel({
   /** False when the week boxes below already say what is still to come. */
   showForecast?: boolean;
 }) {
-  const weekly = column.estimateWeekly !== null;
-  const amount = weekly ? column.estimateWeekly : column.budgetLimit;
+  const storedWeekly = column.estimateWeekly !== null;
+  // Both switches move with the tap. The amount in the other unit comes from
+  // the server, until then the field is locked and faded.
+  const [weekly, setWeekly] = useOptimistic(storedWeekly);
+  const [auto, setAuto] = useOptimistic(column.estimateAuto);
+  const converting = weekly !== storedWeekly;
+  const amount = storedWeekly ? column.estimateWeekly : column.budgetLimit;
   const stored = amount === null ? "" : formatAmountInput(amount);
   const [value, setValue] = useState(stored);
   const [insights, setInsights] = useState<WeeklyHistory | null>(null);
@@ -156,6 +162,7 @@ export function EstimatePanel({
             autoComplete="off"
             value={value}
             placeholder={placeholder}
+            readOnly={converting}
             onChange={(e) => change(e.target.value)}
             onBlur={save}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
@@ -167,6 +174,7 @@ export function EstimatePanel({
             }}
             className={cx(
               "h-11 w-28 rounded-field border-[1.5px] border-accent bg-surface pr-7 pl-7 text-right text-body font-bold text-ink tabular-nums",
+              "transition-opacity read-only:opacity-40",
               "outline-none placeholder:font-medium placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/30",
             )}
           />
@@ -190,13 +198,16 @@ export function EstimatePanel({
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() =>
-                  !on &&
-                  column.budgetLimit !== null &&
-                  startTransition(() => send({ id: column.id, period: p }))
-                }
+                disabled={column.budgetLimit === null}
+                onClick={() => {
+                  if (on) return;
+                  startTransition(async () => {
+                    setWeekly(p === "week");
+                    await send({ id: column.id, period: p });
+                  });
+                }}
                 className={cx(
-                  "min-h-10 rounded-[10px] px-2.5 text-callout font-semibold whitespace-nowrap",
+                  "min-h-10 rounded-[10px] px-2.5 text-callout font-semibold whitespace-nowrap disabled:opacity-40",
                   on ? "bg-accent text-on-accent" : "text-muted",
                   focusRing,
                 )}
@@ -220,17 +231,18 @@ export function EstimatePanel({
         <button
           type="button"
           role="switch"
-          aria-checked={column.estimateAuto}
+          aria-checked={auto}
           aria-label="Automatisch anpassen"
           disabled={column.budgetLimit === null}
           onClick={() =>
-            startTransition(() =>
-              send({ id: column.id, auto: column.estimateAuto ? "0" : "1" }),
-            )
+            startTransition(async () => {
+              setAuto(!auto);
+              await send({ id: column.id, auto: auto ? "0" : "1" });
+            })
           }
           className={cx(
             "relative h-8 w-13 shrink-0 rounded-full transition-colors duration-(--motion-fast) disabled:opacity-40",
-            column.estimateAuto ? "bg-accent" : "bg-line",
+            auto ? "bg-accent" : "bg-line",
             focusRing,
           )}
         >
@@ -238,7 +250,7 @@ export function EstimatePanel({
             aria-hidden
             className={cx(
               "absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[left] duration-(--motion-fast)",
-              column.estimateAuto ? "left-6" : "left-1",
+              auto ? "left-6" : "left-1",
             )}
           />
         </button>
